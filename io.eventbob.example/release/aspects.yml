@@ -1,0 +1,53 @@
+# Example aspects definitions for specifying advices on predefined point-cuts:
+# - advice on capabilities: addressing concerns such as logging, end-to-end metrics, tracing, security, transport.
+# - advice on event building (request and response): addressing concerns such as validation, transformation,
+#   correlation, security.
+# - advice on remote dispatching: addressing concerns such as retries, timeouts, circuit-breakers, transit metrics,
+#   logging.
+#
+# Match precedence (decided via /bet, not yet exercised below since every section currently has a single
+# catch-all entry): when multiple entries in a section match the same capability name / route, ALL matching
+# entries' interceptor/policy lists apply (merge-all, declaration order, deduped by interceptor/policy name).
+# An override entry that needs to remove a baseline entry instead of adding to it must do so via an explicit
+# suppress/exclude list (not yet modeled below) rather than by relying on match precedence to drop it silently.
+# Rationale: replace-on-match (most-specific-wins / first-match-wins) risks silently dropping a mandatory
+# baseline interceptor (e.g. security/auth) whenever a more specific override is added, with no visible signal.
+
+aspects:
+
+  # List of transport agnostic interceptors to be applied to all capabilities.
+  capabilities:
+    # Interceptors are applied to all capabilities with the same name (regex).
+    - name: ".*"
+      # The ordered interceptor list.
+      interceptors:
+      # On load, we search by name in the standard interceptors list or by class name for custom interceptors.
+      - tracingInterceptor
+      - basicSecretAuthenticationInterceptor
+      - capabilityLoggingInterceptor
+      - micrometerE2EMetricsInterceptor
+      - micrometerTransitMetricsInterceptor
+
+  # List of policies to be applied to event builders, keyed by route (from/to), not by builder name.
+  eventBuilder:
+    - from: ".*"
+      to: ".*"
+      # The ordered request policy list.
+      requestPolicies:
+      - correlationPropagationPolicy
+      - authorizationPropagationPolicy
+      # The ordered response policy list.
+      responsePolicies:
+      - correlationPropagator
+      - authorizationCleaner
+
+  # Transport-related dispatcher level interceptors, keyed by route (from/to).
+  remoteDispatchers:
+    - from: ".*"
+      to: ".*"
+      transport: http
+      interceptors:
+      - name: basicHttpCircuitBreakerInterceptor
+        parameters:
+          retries: 3
+          timeout: PT1S

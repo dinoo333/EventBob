@@ -72,6 +72,120 @@ deliberately-failing lifecycle). See "As a Developer" below.
 
 ---
 
+### Ensure a configured behavior is invoked for every matching capability invocation
+
+**Value:** so that operators can attach configured behavior to capability invocations,
+matched by capability name, without modifying the capability's own handler code.
+
+**System use cases:** [Process Inbound Event](../docs/architecture.md#use-case-process-inbound-event)
+(carries the "configured cross-cutting behavior... behavior configured for the matched
+capability (by name)..." alternate scenario — this business use case draws only on its
+capability-name-matched, around-invocation portion; the route-matched, request/response-
+construction portion of the same scenario belongs to the business use case below),
+[Dispatch Between Local Capabilities](../docs/architecture.md#use-case-dispatch-between-local-capabilities)
+(carries the "configured cross-cutting behavior... behavior configured for the invoked
+capability's name is invoked around the local invocation, the same as for an inbound HTTP
+invocation" alternate scenario).
+
+**Acceptance criteria:**
+- Given a configured entry matching a capability's name, when that capability is invoked,
+  then the configured behavior is invoked as part of processing that invocation, regardless
+  of which handler implements the capability.
+- Given a capability has multiple versions, when invocation-scoped behavior is matched,
+  then matching is by name alone — all versions receive the same behavior.
+- Given the same behavior is configured by more than one matching entry, when invoked, then
+  it is invoked once, not once per matching entry.
+- Given two different behaviors are configured by different matching entries that both
+  match, when invoked, then both are invoked.
+- Given an entry is intended to remove a baseline behavior, when evaluated, then removal
+  only takes effect if stated explicitly by name — never inferred from specificity.
+- Given no entry matches, when invoked, then no additional behavior is invoked.
+
+**Sequence diagram:** Not yet created — to be added once this mechanism is implemented.
+
+**Code:** Not yet implemented.
+
+**Existing test coverage:** None yet — acceptance tests are the next step after this
+business use case is documented, per the top-down TDD approach.
+
+---
+
+### Ensure correlation, authorization context, validation, and transformation are applied consistently as events are built along a route
+
+**Value:** so a request and its response/downstream calls can be tied together,
+authorization context flows and is cleaned up correctly, and events are
+validated/transformed consistently — based on route, since these concerns depend on where
+an event is going, not which capability it invokes.
+
+**System use cases:** [Process Inbound Event](../docs/architecture.md#use-case-process-inbound-event)
+(carries the "configured cross-cutting behavior... invoked around invocation and around
+request/response construction" alternate scenario).
+
+**Acceptance criteria:**
+- Given an entry matching an event's route, when the outbound request is constructed, then
+  each configured behavior (correlation propagation, authorization propagation,
+  validation, transformation) applies, each producing an effect observable in the
+  constructed event.
+- Given an entry matching a route, when the response (or a downstream call it triggers) is
+  constructed, then each configured behavior applies, including authorization-context
+  cleanup.
+- Given an authorization context was established for a request, when a later, unrelated
+  request is constructed, then that later request does not carry the prior request's
+  authorization context.
+- Given a correlation id was established for a request, when its response or a downstream
+  call is constructed along the same route, then the same correlation id is present.
+- Given the same behavior is configured by more than one matching entry, when constructed,
+  then it is invoked once.
+- Given two different behaviors are configured by different matching entries, when
+  constructed, then both are invoked, following the same explicit-removal rule as Use Case
+  A.
+- Given no entry matches, then no route-scoped construction behavior applies.
+
+**Sequence diagram:** Not yet created — to be added once this mechanism is implemented.
+
+**Code:** Not yet implemented.
+
+**Existing test coverage:** None yet — acceptance tests are the next step after this
+business use case is documented, per the top-down TDD approach.
+
+---
+
+### Ensure calls to remote capabilities can have configured behavior attached
+
+**Value:** so that operators can attach configured behavior to calls made to remote
+capabilities, matched by route and transport, without modifying the calling or called
+capability's own code.
+
+**System use cases:** [Forward Event to Remote Capability](../docs/architecture.md#use-case-forward-event-to-remote-capability)
+(carries the "configured behavior... invoked as part of making the call" alternate
+scenario).
+
+**Acceptance criteria:**
+- Given an entry matching a route over a transport, when a remote call is made, then the
+  configured behavior is invoked as part of making that call.
+- Given the same behavior is configured by more than one matching entry, when a call is
+  made, then it is invoked once.
+- Given two different behaviors are configured by different matching entries, when a call
+  is made, then both are invoked.
+- Given an entry is intended to remove a baseline behavior, when evaluated, then removal
+  only takes effect if stated explicitly by name — never inferred from specificity.
+- Given no entry matches, then no additional behavior is invoked.
+
+**Sequence diagram:** Not yet created — to be added once this mechanism is implemented.
+
+**Code:** Not yet implemented.
+
+**Existing test coverage:** None yet — acceptance tests are the next step after this
+business use case is documented, per the top-down TDD approach.
+
+---
+
+**Cross-cutting composability (applies to Use Cases A, B, and C above):**
+- Given a single event matches more than one of these use cases, when it is processed, then
+  each matching use case's configured behavior applies to it, independently of the others.
+
+---
+
 ## As an HTTP Client
 
 ### Invoke a capability over HTTP and get a result

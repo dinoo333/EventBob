@@ -228,6 +228,9 @@ Scenarios:
   caller.
 - Alternate scenario: handler raises a failure then the error callback is applied; the error event is serialised and
   returned.
+- Alternate scenario: configured cross-cutting behavior then behavior configured for the matched capability (by name)
+  and for the event's route (by source/target) is invoked around invocation and around request/response construction,
+  in addition to the handler's own processing.
 
 ### Use Case: Forward Event to Remote Capability
 
@@ -242,6 +245,8 @@ Scenarios:
   applies the error callback; the error event is returned to the original caller.
 - Alternate scenario: network failure then the transport exception is wrapped in a handling failure; if interrupted the
   interrupt flag is restored; the error is propagated to the caller.
+- Alternate scenario: configured behavior then behavior configured for the route and transport is invoked as part of
+  making the call, in addition to the call's own forwarding logic.
 
 ### Use Case: Dispatch Between Local Capabilities
 
@@ -254,6 +259,8 @@ Scenarios:
   immediately; the caller controls the timeout via the future.
 - Alternate scenario: sync dispatch then the handler calls the dispatcher with a timeout; execution blocks until the
   result is available or the timeout expires; on timeout a handling failure is raised.
+- Alternate scenario: configured cross-cutting behavior then behavior configured for the invoked capability's name is
+  invoked around the local invocation, the same as for an inbound HTTP invocation.
 
 ### Use Case: Shut Down Microlith
 
