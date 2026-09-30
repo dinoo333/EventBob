@@ -27,6 +27,12 @@ capability is co-located or remote.
 - Not a dependency injection container; handler wiring is the handler's own responsibility using whatever framework it
   chooses
 
+"TODO: reconciliation note — the non-goal above disclaims responsibility for how a transport is implemented (wire
+format, protocol mechanics); it is a separate claim from the Ubiquitous Language term 'Transport' below, which names
+which channel a remote dispatch happens over as a matching criterion for configured behavior. The system caring which
+channel (for matching purposes) does not mean it cares how that channel works internally; this non-goal is unaffected
+and stands as written."
+
 ---
 
 ## 2. Ubiquitous Language
@@ -50,6 +56,10 @@ capability is co-located or remote.
 | EventDto                                   | A data transfer object for serializing an event across an HTTP boundary                                                      | HTTP infrastructure           | The anti-corruption layer at the HTTP boundary; translates between domain events and JSON representations                       |
 | Metadata                                   | Infrastructure-level routing and observability data carried in an event                                                      | Routing, observability        | Key-value pairs in an event used for correlation, tracing, and reply routing; not business data                                 |
 | Parameters                                 | Business data carried in an event                                                                                            | Domain                        | Key-value pairs in an event representing the business inputs to a capability                                                    |
+| TODO: Route                                | An event's source/target pairing, used as a matching key for route-scoped configured behavior — distinct from matching by capability name. | Routing, cross-cutting behavior | Provisional (TODO) — pending confirmation via the acceptance tests and implementation that would justify settling this definition. |
+| TODO: Transport                            | The channel a remote dispatch call happens over (e.g. which network/protocol path), used in combination with route as a matching key so behavior can be configured per-channel — not the same claim as the transport-level-concerns non-goal above (see reconciliation note), which is about not caring how a channel is implemented, not about not caring which channel is used for matching. | Cross-cutting behavior, remote dispatch | Provisional (TODO) — pending confirmation via the acceptance tests and implementation that would justify settling this definition. |
+| TODO: Configured aspect (aspect)           | A single configured rule attaching a behavior to a matching key — the matching key is either a capability name, a route, or a route+transport pair, depending on which use case the aspect belongs to; "aspect" is shorthand for the same concept, not a separate one. | Cross-cutting behavior | Provisional (TODO) — pending confirmation via the acceptance tests and implementation that would justify settling this definition; also provisional on whether one uniform aspect concept (vs. three distinct per-matching-key aspect concepts) turns out to hold once implemented. |
+| TODO: Baseline behavior                    | The behavior that would otherwise apply to a match before an explicit, by-name removal rule suppresses it; removal is never inferred from specificity. | Cross-cutting behavior | Provisional (TODO) — pending confirmation via the acceptance tests and implementation that would justify settling this definition. |
 
 ### Commands
 

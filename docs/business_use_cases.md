@@ -17,8 +17,13 @@ architecture.md use case. Such an entry still may not invent or redefine system 
 it may only point at existing system use cases and assert business-level requirements about
 them (e.g., that they hold identically across realizations).
 
-Structure per business use case: **Role → Business Use Case (+ value, linked to
-`architecture.md`) → Acceptance Criteria → Sequence Diagram (code/test citations).**
+Structure per business use case: **Role → Business Use Case (+ Value) → System Use Cases →
+Acceptance Criteria → Sequence Diagram → Code → Existing Test Coverage.**
+
+A cross-cutting entry (documenting a property that holds *across* other use cases rather than
+being a use case of its own) uses **Applies to** in place of **Value**/**System use cases**,
+since it has neither of its own — see "Cross-cutting: Capability Invocation, Event
+Construction, and Remote Dispatch Behavior Compose Independently" below.
 
 > **Status:** Sequence diagrams (layer 4) are now built under `diagrams/businessUseCases/`,
 > each with `alt`/`else` branches matching the acceptance criteria below one-for-one.
@@ -72,7 +77,7 @@ deliberately-failing lifecycle). See "As a Developer" below.
 
 ---
 
-### Ensure a configured behavior is invoked for every matching capability invocation
+### Ensure a configured behavior is invoked for every matching capability invocation (Capability Invocation Behavior)
 
 **Value:** so that operators can attach configured behavior to capability invocations,
 matched by capability name, without modifying the capability's own handler code.
@@ -88,29 +93,29 @@ capability's name is invoked around the local invocation, the same as for an inb
 invocation" alternate scenario).
 
 **Acceptance criteria:**
-- Given a configured entry matching a capability's name, when that capability is invoked,
+- Given a configured aspect matching a capability's name, when that capability is invoked,
   then the configured behavior is invoked as part of processing that invocation, regardless
   of which handler implements the capability.
 - Given a capability has multiple versions, when invocation-scoped behavior is matched,
   then matching is by name alone — all versions receive the same behavior.
-- Given the same behavior is configured by more than one matching entry, when invoked, then
-  it is invoked once, not once per matching entry.
-- Given two different behaviors are configured by different matching entries that both
+- Given the same behavior is configured by more than one matching aspect, when invoked, then
+  it is invoked once, not once per matching aspect.
+- Given two different behaviors are configured by different matching aspects that both
   match, when invoked, then both are invoked.
-- Given an entry is intended to remove a baseline behavior, when evaluated, then removal
+- Given an aspect is intended to remove a baseline behavior, when evaluated, then removal
   only takes effect if stated explicitly by name — never inferred from specificity.
-- Given no entry matches, when invoked, then no additional behavior is invoked.
+- Given no aspect matches, when invoked, then no additional behavior is invoked.
 
-**Sequence diagram:** Not yet created — to be added once this mechanism is implemented.
+**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
 
-**Code:** Not yet implemented.
+**Code:** TODO — not yet implemented.
 
-**Existing test coverage:** None yet — acceptance tests are the next step after this
+**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
 business use case is documented, per the top-down TDD approach.
 
 ---
 
-### Ensure correlation, authorization context, validation, and transformation are applied consistently as events are built along a route
+### Ensure correlation, authorization context, validation, and transformation are applied consistently as events are built along a route (Event Construction Behavior)
 
 **Value:** so a request and its response/downstream calls can be tied together,
 authorization context flows and is cleaned up correctly, and events are
@@ -122,11 +127,11 @@ an event is going, not which capability it invokes.
 request/response construction" alternate scenario).
 
 **Acceptance criteria:**
-- Given an entry matching an event's route, when the outbound request is constructed, then
+- Given an aspect matching an event's route, when the outbound request is constructed, then
   each configured behavior (correlation propagation, authorization propagation,
   validation, transformation) applies, each producing an effect observable in the
   constructed event.
-- Given an entry matching a route, when the response (or a downstream call it triggers) is
+- Given an aspect matching a route, when the response (or a downstream call it triggers) is
   constructed, then each configured behavior applies, including authorization-context
   cleanup.
 - Given an authorization context was established for a request, when a later, unrelated
@@ -134,23 +139,23 @@ request/response construction" alternate scenario).
   authorization context.
 - Given a correlation id was established for a request, when its response or a downstream
   call is constructed along the same route, then the same correlation id is present.
-- Given the same behavior is configured by more than one matching entry, when constructed,
+- Given the same behavior is configured by more than one matching aspect, when constructed,
   then it is invoked once.
-- Given two different behaviors are configured by different matching entries, when
-  constructed, then both are invoked, following the same explicit-removal rule as Use Case
-  A.
-- Given no entry matches, then no route-scoped construction behavior applies.
+- Given two different behaviors are configured by different matching aspects, when
+  constructed, then both are invoked, following the same explicit-removal rule as Capability
+  Invocation Behavior.
+- Given no aspect matches, then no route-scoped construction behavior applies.
 
-**Sequence diagram:** Not yet created — to be added once this mechanism is implemented.
+**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
 
-**Code:** Not yet implemented.
+**Code:** TODO — not yet implemented.
 
-**Existing test coverage:** None yet — acceptance tests are the next step after this
+**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
 business use case is documented, per the top-down TDD approach.
 
 ---
 
-### Ensure calls to remote capabilities can have configured behavior attached
+### Ensure calls to remote capabilities can have configured behavior attached (Remote Dispatch Behavior)
 
 **Value:** so that operators can attach configured behavior to calls made to remote
 capabilities, matched by route and transport, without modifying the calling or called
@@ -161,28 +166,50 @@ capability's own code.
 scenario).
 
 **Acceptance criteria:**
-- Given an entry matching a route over a transport, when a remote call is made, then the
+- Given an aspect matching a route over a transport, when a remote call is made, then the
   configured behavior is invoked as part of making that call.
-- Given the same behavior is configured by more than one matching entry, when a call is
+- Given the same behavior is configured by more than one matching aspect, when a call is
   made, then it is invoked once.
-- Given two different behaviors are configured by different matching entries, when a call
+- Given two different behaviors are configured by different matching aspects, when a call
   is made, then both are invoked.
-- Given an entry is intended to remove a baseline behavior, when evaluated, then removal
+- Given an aspect is intended to remove a baseline behavior, when evaluated, then removal
   only takes effect if stated explicitly by name — never inferred from specificity.
-- Given no entry matches, then no additional behavior is invoked.
+- Given no aspect matches, then no additional behavior is invoked.
 
-**Sequence diagram:** Not yet created — to be added once this mechanism is implemented.
+**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
 
-**Code:** Not yet implemented.
+**Code:** TODO — not yet implemented.
 
-**Existing test coverage:** None yet — acceptance tests are the next step after this
+**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
 business use case is documented, per the top-down TDD approach.
 
 ---
 
-**Cross-cutting composability (applies to Use Cases A, B, and C above):**
-- Given a single event matches more than one of these use cases, when it is processed, then
-  each matching use case's configured behavior applies to it, independently of the others.
+### Cross-cutting: Capability Invocation, Event Construction, and Remote Dispatch Behavior Compose Independently
+
+**Applies to:** [Capability Invocation Behavior](#ensure-a-configured-behavior-is-invoked-for-every-matching-capability-invocation-capability-invocation-behavior),
+[Event Construction Behavior](#ensure-correlation-authorization-context-validation-and-transformation-are-applied-consistently-as-events-are-built-along-a-route-event-construction-behavior),
+[Remote Dispatch Behavior](#ensure-calls-to-remote-capabilities-can-have-configured-behavior-attached-remote-dispatch-behavior)
+above — this entry documents a property of those three use cases, not a business want of its
+own; it has no Role or Value of its own.
+
+**Acceptance criteria:**
+- Given a single event's processing involves configured aspects organized under more than one
+  of the three use cases above, when it is processed, then each matching configured aspect's
+  behavior applies, independently of the others.
+- Given capability-invocation, event-construction, and remote-dispatch behavior attach at
+  different stages of request processing (around a capability invocation, around
+  request/response construction along a route, and around an eventual remote call,
+  respectively), when a single real request passes through more than one of those stages, then
+  all three kinds of configured behavior may legitimately apply to it — they are not mutually
+  exclusive alternatives.
+
+**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
+
+**Code:** TODO — not yet implemented.
+
+**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
+business use case is documented, per the top-down TDD approach.
 
 ---
 
@@ -389,10 +416,13 @@ top-level system use cases, collectively.
   whole "echo" response (not just the "upper" half) resolves as a top-level error event, since
   the timeout is thrown directly out of `EchoService#processEcho`'s uncaught outer
   `dispatcher.send(...)` call rather than being caught and concatenated like the HTTP-error
-  cases above. The async-dispatch-returns-a-future-immediately criterion is proven at unit
-  level by a new `EventBobTest` test exercising the real `EventBob#processEvent` with a
-  `CountDownLatch`-blocked handler, asserting the returned future is not done immediately after
-  the call returns.
+  cases above. The async-dispatch-returns-a-future-immediately criterion is **not yet proven**
+  against `Dispatcher#send` directly, despite this business use case's own "Code:" field
+  naming `Dispatcher` as the mechanism: the only test exercising this shape, a new `EventBobTest`
+  test with a `CountDownLatch`-blocked handler asserting the returned future is not done
+  immediately after the call returns, exercises `EventBob#processEvent` (the inbound-HTTP entry
+  point) — a related but distinct entry point, not `Dispatcher#send`'s bare async variant. Open
+  gap, not yet closed.
 - Given "Check that the microlith is alive" (Process Inbound Event), when checked for
   Dropwizard-realized acceptance proof, then it is proven by `HealthcheckAcceptanceTest`
   (`io.eventbob.acceptance`), covering payload-omitted and explicit-null-payload cases in both

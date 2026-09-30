@@ -231,6 +231,10 @@ Scenarios:
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the matched capability (by name)
   and for the event's route (by source/target) is invoked around invocation and around request/response construction,
   in addition to the handler's own processing.
+  "TODO: composition rule for configured cross-cutting behavior — when multiple configured aspects match the same
+  capability or route, all of them apply together (merge-all); the same configured behavior matched more than once
+  applies only once; suppressing a baseline configured behavior requires an explicit, named removal override, never
+  inferred from a more specific match taking precedence."
 
 ### Use Case: Forward Event to Remote Capability
 
@@ -247,6 +251,10 @@ Scenarios:
   interrupt flag is restored; the error is propagated to the caller.
 - Alternate scenario: configured behavior then behavior configured for the route and transport is invoked as part of
   making the call, in addition to the call's own forwarding logic.
+  "TODO: composition rule for configured behavior — when multiple configured aspects match the same route, all of them
+  apply together (merge-all); the same configured behavior matched more than once applies only once; suppressing a
+  baseline configured behavior requires an explicit, named removal override, never inferred from a more specific
+  match taking precedence."
 
 ### Use Case: Dispatch Between Local Capabilities
 
@@ -261,6 +269,10 @@ Scenarios:
   result is available or the timeout expires; on timeout a handling failure is raised.
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the invoked capability's name is
   invoked around the local invocation, the same as for an inbound HTTP invocation.
+  "TODO: composition rule for configured cross-cutting behavior — when multiple configured aspects match the same
+  capability, all of them apply together (merge-all); the same configured behavior matched more than once applies
+  only once; suppressing a baseline configured behavior requires an explicit, named removal override, never inferred
+  from a more specific match taking precedence."
 
 ### Use Case: Shut Down Microlith
 
