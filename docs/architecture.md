@@ -211,6 +211,9 @@ Scenarios:
   startup aborts; the process exits without accepting requests.
 - Alternate scenario: duplicate capability names across sources then the wiring configuration detects the conflict
   before building the router; startup aborts.
+- "TODO: alternate scenario — aspect configuration present then configured aspects are loaded as an ordered sequence
+  per aspect set, preserving the order declared in configuration as the evaluation order used at matching time;
+  nothing re-orders, merges, or de-duplicates entries."
 
 ### Use Case: Process Inbound Event
 
@@ -231,10 +234,21 @@ Scenarios:
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the matched capability (by name)
   and for the event's route (by source/target) is invoked around invocation and around request/response construction,
   in addition to the handler's own processing.
-  "TODO: composition rule for configured cross-cutting behavior — when multiple configured aspects match the same
-  capability or route, all of them apply together (merge-all); the same configured behavior matched more than once
-  applies only once; suppressing a baseline configured behavior requires an explicit, named removal override, never
-  inferred from a more specific match taking precedence."
+  "TODO: composition rule for configured cross-cutting behavior — configured aspects are evaluated in their declared
+  configuration order, and the first aspect whose pattern matches the key is the only one that applies; no other
+  matching aspect contributes any behavior. The applying aspect's own configured behaviors all apply, in the order
+  that aspect states them. A narrower match therefore replaces a broader baseline aspect outright rather than adding
+  to it, so no separate removal statement exists or is needed; ordering entries most-specific-first is the
+  configuration author's responsibility and is not derived by the system. Selection happens once per matching key
+  within that key's own aspect set: capability-name-keyed aspects select one applying aspect for the invocation, and
+  route-keyed aspects select their own applying aspect for request/response construction, independently of each
+  other. For the invocation-wrapping behaviors only, the stated order is a nesting order, outermost first: the first
+  behavior the applying aspect states wraps all those stated after it, so it is entered first and left last. The
+  route-keyed construction behaviors carry no such nesting — they act in stated order on an event being constructed
+  rather than wrapping an invocation. The applying route-keyed aspect keeps its request-construction and
+  response-construction behaviors as independent lists, each applying at its own construction step; that independence
+  is of the two lists only, not of the selection — one aspect applies per route, and the response step does not select
+  again."
 
 ### Use Case: Forward Event to Remote Capability
 
@@ -251,10 +265,11 @@ Scenarios:
   interrupt flag is restored; the error is propagated to the caller.
 - Alternate scenario: configured behavior then behavior configured for the route and transport is invoked as part of
   making the call, in addition to the call's own forwarding logic.
-  "TODO: composition rule for configured behavior — when multiple configured aspects match the same route, all of them
-  apply together (merge-all); the same configured behavior matched more than once applies only once; suppressing a
-  baseline configured behavior requires an explicit, named removal override, never inferred from a more specific
-  match taking precedence."
+  "TODO: composition rule for configured behavior — the same composition rule as for an inbound event's configured
+  cross-cutting behavior, with route and transport together as the matching key: the first matching aspect in declared
+  configuration order is the only one that applies, and its own configured behaviors all apply in the order it states
+  them, nesting outermost first. Selection is made within the route-and-transport-keyed aspect set alone,
+  independently of the aspects selected for the invocation or for event construction."
 
 ### Use Case: Dispatch Between Local Capabilities
 
@@ -269,10 +284,11 @@ Scenarios:
   result is available or the timeout expires; on timeout a handling failure is raised.
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the invoked capability's name is
   invoked around the local invocation, the same as for an inbound HTTP invocation.
-  "TODO: composition rule for configured cross-cutting behavior — when multiple configured aspects match the same
-  capability, all of them apply together (merge-all); the same configured behavior matched more than once applies
-  only once; suppressing a baseline configured behavior requires an explicit, named removal override, never inferred
-  from a more specific match taking precedence."
+  "TODO: composition rule for configured cross-cutting behavior — the same composition rule as for an inbound HTTP
+  invocation, with the invoked capability's name as the matching key: the first matching aspect in declared
+  configuration order is the only one that applies, and its own configured behaviors all apply in the order it states
+  them, nesting outermost first. A locally dispatched invocation and the inbound invocation that triggered it each
+  select independently, from the same capability-name-keyed aspect set."
 
 ### Use Case: Shut Down Microlith
 

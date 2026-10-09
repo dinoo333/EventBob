@@ -80,7 +80,10 @@ deliberately-failing lifecycle). See "As a Developer" below.
 ### Ensure a configured behavior is invoked for every matching capability invocation (Capability Invocation Behavior)
 
 **Value:** so that operators can attach configured behavior to capability invocations,
-matched by capability name, without modifying the capability's own handler code.
+matched by capability name, without modifying the capability's own handler code — and so
+that turning a baseline behavior off for a subset of capabilities is done by declaring a
+narrower aspect earlier in the same aspect set, there being no suppress/exclude construct in
+the configuration at all.
 
 **System use cases:** [Process Inbound Event](../docs/architecture.md#use-case-process-inbound-event)
 (carries the "configured cross-cutting behavior... behavior configured for the matched
@@ -98,12 +101,19 @@ invocation" alternate scenario).
   of which handler implements the capability.
 - Given a capability has multiple versions, when invocation-scoped behavior is matched,
   then matching is by name alone — all versions receive the same behavior.
-- Given the same behavior is configured by more than one matching aspect, when invoked, then
-  it is invoked once, not once per matching aspect.
-- Given two different behaviors are configured by different matching aspects that both
-  match, when invoked, then both are invoked.
-- Given an aspect is intended to remove a baseline behavior, when evaluated, then removal
-  only takes effect if stated explicitly by name — never inferred from specificity.
+- Given more than one capability-invocation aspect's pattern matches a capability's name,
+  when that capability is invoked, then exactly one of the capability-invocation aspects
+  applies — the first matching aspect in declaration order — and the other matching aspects
+  are ignored entirely: none of their behaviors or behavior settings take effect.
+- Given the aspect that applies declares several behaviors, when that capability is invoked,
+  then all of them are invoked, in the order that winning aspect's own behavior list declares
+  them — including any behavior its list declares more than once, which is invoked once per
+  occurrence; where a behavior wraps the invocation, the first-declared behavior is the
+  outermost.
+- Given an aspect intended to match broadly and an aspect intended to match narrowly both
+  match a capability's name, and the narrowly-intended aspect is declared first, when that
+  capability is invoked, then none of the broadly-intended aspect's behaviors are invoked —
+  the earlier-declared aspect replaces it outright rather than adding to it.
 - Given no aspect matches, when invoked, then no additional behavior is invoked.
 
 **Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
@@ -128,22 +138,30 @@ request/response construction" alternate scenario).
 
 **Acceptance criteria:**
 - Given an aspect matching an event's route, when the outbound request is constructed, then
-  each configured behavior (correlation propagation, authorization propagation,
-  validation, transformation) applies, each producing an effect observable in the
-  constructed event.
+  each behavior that aspect configures (correlation propagation, authorization propagation,
+  validation, transformation) applies, each producing an effect observable in the constructed
+  event.
 - Given an aspect matching a route, when the response (or a downstream call it triggers) is
-  constructed, then each configured behavior applies, including authorization-context
-  cleanup.
+  constructed, then each behavior that aspect configures applies, including
+  authorization-context cleanup.
 - Given an authorization context was established for a request, when a later, unrelated
   request is constructed, then that later request does not carry the prior request's
   authorization context.
 - Given a correlation id was established for a request, when its response or a downstream
   call is constructed along the same route, then the same correlation id is present.
-- Given the same behavior is configured by more than one matching aspect, when constructed,
-  then it is invoked once.
-- Given two different behaviors are configured by different matching aspects, when
-  constructed, then both are invoked, following the same explicit-removal rule as Capability
-  Invocation Behavior.
+- Given more than one event-construction aspect's pattern matches an event's route, when the
+  event is constructed, then exactly one of the event-construction aspects applies — the
+  first matching aspect in declaration order — and the other matching aspects are ignored
+  entirely: none of their behaviors or behavior settings take effect.
+- Given the event-construction aspect that applies declares behaviors for request
+  construction, for response construction, or for only one of the two, when the event is
+  constructed, then both construction phases draw on that same single aspect — one aspect is
+  selected per route, not one per phase, and an empty list for a phase means no behavior
+  applies in that phase rather than selection falling through to another aspect.
+- Given an aspect intended to match broadly and an aspect intended to match narrowly both
+  match a route, and the narrowly-intended aspect is declared first, when the event is
+  constructed, then none of the broadly-intended aspect's behaviors apply — the same
+  replacement rule as Capability Invocation Behavior.
 - Given no aspect matches, then no route-scoped construction behavior applies.
 
 **Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
@@ -168,12 +186,18 @@ scenario).
 **Acceptance criteria:**
 - Given an aspect matching a route over a transport, when a remote call is made, then the
   configured behavior is invoked as part of making that call.
-- Given the same behavior is configured by more than one matching aspect, when a call is
-  made, then it is invoked once.
-- Given two different behaviors are configured by different matching aspects, when a call
-  is made, then both are invoked.
-- Given an aspect is intended to remove a baseline behavior, when evaluated, then removal
-  only takes effect if stated explicitly by name — never inferred from specificity.
+- Given more than one remote-dispatch aspect's pattern matches a route over a transport, when
+  a remote call is made, then exactly one of the remote-dispatch aspects applies — the first
+  matching aspect in declaration order — and the other matching aspects are ignored entirely:
+  none of their behaviors or behavior settings take effect.
+- Given the aspect that applies declares several behaviors, when a remote call is made, then
+  all of them are invoked, in the order that winning aspect's own behavior list declares them
+  — including any behavior its list declares more than once, which is invoked once per
+  occurrence; where a behavior wraps the call, the first-declared behavior is the outermost.
+- Given an aspect intended to match broadly and an aspect intended to match narrowly both
+  match a route over a transport, and the narrowly-intended aspect is declared first, when a
+  remote call is made, then none of the broadly-intended aspect's behaviors are invoked — the
+  same replacement rule as Capability Invocation Behavior.
 - Given no aspect matches, then no additional behavior is invoked.
 
 **Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
@@ -195,8 +219,9 @@ own; it has no Role or Value of its own.
 
 **Acceptance criteria:**
 - Given a single event's processing involves configured aspects organized under more than one
-  of the three use cases above, when it is processed, then each matching configured aspect's
-  behavior applies, independently of the others.
+  of the three use cases above, when it is processed, then each of those use cases
+  independently applies its own single winning aspect — first-match-wins selects one aspect
+  within a single aspect set, never one aspect across the three.
 - Given capability-invocation, event-construction, and remote-dispatch behavior attach at
   different stages of request processing (around a capability invocation, around
   request/response construction along a route, and around an eventual remote call,

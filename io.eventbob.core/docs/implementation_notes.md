@@ -85,6 +85,12 @@ loaders.
   for resolving absolute vs relative paths. No built-in classpath-relative or home-directory-relative resolution.
   Status: known limitation.
 
+- "TODO: `EventBuilder`'s policy sets are keyed by an exact `RouteKey(source, target)` record and resolved by map
+  lookup, which cannot serve first-match-wins over route *patterns*: pattern-based aspect matching requires an ordered
+  scan of declared entries, so whichever slice implements route-matched aspects must decide whether patterns are
+  resolved to concrete routes above `EventBuilder` (leaving today's exact-key map untouched) or `EventBuilder`'s own
+  keying changes. Status: open — undecided, and the choice is an architecture-boundary question, not a local one."
+
 ### 4 Release notes
 
 - 2026-03-24 / dino: Moved `Dispatcher` to call-time injection; `LifecycleContext.of` now accepts null dispatcher.
@@ -119,3 +125,10 @@ loaders.
   threads because `processEvent` is stateless with respect to the dispatcher reference.
 - Test stubs for `EventHandler` should record the received `Event` and `Dispatcher` rather than using mocking
   frameworks; state-recording stubs are simpler and reveal exactly what the router passed.
+- "TODO: when the aspect-configuration loader is built, the same behavior name appearing more than once inside one
+  aspect's own behavior list must be invoked once per occurrence, in list order — it is neither rejected at
+  config-load time nor collapsed to a single invocation. The business-level composition rule is first-match-wins
+  across aspects, so only the single winning aspect's list is ever read; `business_use_cases.md` settles the
+  within-list case explicitly ('invoked once per occurrence'), superseding the merge-all 'deduped by
+  interceptor/policy name' clause in `io.eventbob.example/release/aspects.yml`'s header, which that same change
+  removes. A loader that de-duplicates by name would silently violate this."
