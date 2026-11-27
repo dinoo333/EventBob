@@ -99,8 +99,6 @@ invocation" alternate scenario).
 - Given a configured aspect matching a capability's name, when that capability is invoked,
   then the configured behavior is invoked as part of processing that invocation, regardless
   of which handler implements the capability.
-- Given a capability has multiple versions, when invocation-scoped behavior is matched,
-  then matching is by name alone — all versions receive the same behavior.
 - Given more than one capability-invocation aspect's pattern matches a capability's name,
   when that capability is invoked, then exactly one of the capability-invocation aspects
   applies — the first matching aspect in declaration order — and the other matching aspects
@@ -116,12 +114,67 @@ invocation" alternate scenario).
   the earlier-declared aspect replaces it outright rather than adding to it.
 - Given no aspect matches, when invoked, then no additional behavior is invoked.
 
-**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
+> **Retired criterion (not dropped by accident):** an earlier acceptance criterion here read
+> "Given a capability has multiple versions, when invocation-scoped behavior is matched, then
+> matching is by name alone — all versions receive the same behavior." A capability is
+> identified by name alone and carries no version (see `domain_spec.md`'s Capability entry and
+> its capability-uniqueness invariant; `Capability.version()` was removed in commit
+> `6122b1e`), so that criterion has nothing left to contrast name-only matching against.
+> Routing, discovery, and duplicate detection are keyed on the capability's name alone. The
+> criterion's surviving content is already guaranteed above: the first criterion keys matching
+> on the capability's name and holds regardless of which handler implements it, and the second
+> states the name-keyed selection rule among competing aspects. No guarantee was lost.
 
-**Code:** TODO — not yet implemented.
+**Sequence diagram:** TODO — not yet created. The mechanism is now implemented (see Code
+below), so this is an open documentation gap rather than a pending dependency.
 
-**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
-business use case is documented, per the top-down TDD approach.
+**Code:** `io.eventbob.core.EventBob` (`Builder#capabilityAspect` registration,
+`EventBob.CapabilityAspect` — a pattern plus that aspect's own ordered behavior list —
+`selectInterceptors`, `weave`, `weaveAll`), `io.eventbob.core.CapabilityInterceptor`.
+**Scope limit:** aspects are registered programmatically only, by whoever assembles the
+microlith in Java. There is no configuration-loading mechanism yet, so the Value's
+operator-facing half — an operator attaching behavior without writing code — is not yet
+delivered; `io.eventbob.example/release/aspects.yml` is read by no code today. Tracked as a
+`TODO` forward note in `io.eventbob.core/docs/implementation_notes.md` (interceptor loading
+mechanism, decided via `/bet`, not yet implemented).
+
+**Existing test coverage:** `EventBobTest` (`io.eventbob.core`), unit level only — no
+acceptance-level (real-Docker) coverage yet. Per acceptance criterion:
+- "configured behavior is invoked... regardless of which handler implements the capability" —
+  `interceptorRunsAroundHandlerRegardlessOfWhichHandlerImplementsCapability`. Evidences the
+  provable reading of this criterion: one aspect pattern spanning two capability names backed
+  by two different handlers yields the same behavior for each. The stricter reading — one
+  capability name, two different handlers — cannot be exercised, since a name maps to exactly
+  one handler by construction.
+- "exactly one... the first matching aspect in declaration order... the other matching aspects
+  are ignored entirely" — `firstMatchingAspectWinsAndLaterMatchingAspectContributesNothing`.
+  Evidences the "none of their behaviors take effect" half. The "or behavior settings" half has
+  no evidence yet and cannot have any today: a behavior carries no settings to leak. The clause
+  stands because it states what the selection guarantees, not what is currently observable.
+- "all of them are invoked, in the order that winning aspect's own behavior list declares
+  them... invoked once per occurrence... the first-declared behavior is the outermost" —
+  `winningAspectBehaviorsNestOutermostFirstIncludingDuplicates`, asserting an exact
+  enter/exit/handler trace for a list declaring one behavior twice.
+- "the earlier-declared aspect replaces it outright rather than adding to it" —
+  `broadAspectDeclaredAfterNarrowOneDoesNotApply`, which also evidences that the
+  later-declared aspect is merely unselected rather than disabled, by showing it still applies
+  to a capability no earlier aspect matches.
+- "Given no aspect matches... no additional behavior is invoked" —
+  `noMatchingAspectInvokesNoAdditionalBehavior`.
+
+Proven behavior that no acceptance criterion above claims:
+- The Value's second half — turning a baseline behavior off by declaring a narrower aspect
+  earlier, with no suppress/exclude construct — is evidenced by
+  `emptyInterceptorListStillWinsSelectionAndSuppressesTheBaseline`. This traces to the Value
+  text, not to any criterion.
+- `aspectPatternRequiresFullMatchNotPrefixMatch` and `interceptorFailureFlowsThroughOnErrorPath`
+  evidence behavior that no criterion here states and no canonical doc yet defines. Both are
+  known documentation gaps owned elsewhere (`architecture.md`'s composition-rule wording;
+  `io.eventbob.core/docs/implementation_notes.md` §5) and are deliberately not defined here —
+  this file points at canonical docs, it does not originate them.
+- Configuration-time validation: `builderValidatesCapabilityAspectPatternNotBlank`,
+  `builderValidatesCapabilityAspectInterceptorsNotNull`,
+  `builderRejectsMalformedCapabilityAspectPatternAtConfigurationTime`.
 
 ---
 
