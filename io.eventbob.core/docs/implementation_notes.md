@@ -171,3 +171,8 @@ loaders.
   (`Matcher.matches()`), not a prefix or substring search: the pattern `echo` does not apply to the capability
   `echo-service`. Selection is positional only — no code computes, compares or ranks pattern specificity, so ordering
   entries narrowest-first is the caller's responsibility.
+- An interceptor that throws `EventHandlingException` is indistinguishable from a handler failure: the woven chain
+  runs inside `EventBob.processEvent`'s own `CompletableFuture`, so the exception flows through its existing
+  `.exceptionally()` to the caller-supplied `onError` callback with the original event, and the intercepted handler
+  itself never runs. `EventBobTest.interceptorFailureFlowsThroughOnErrorPath` pins this: it asserts the callback
+  receives the original event, the callback's return value becomes the result, and `handlerRan` stays `false`.

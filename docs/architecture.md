@@ -236,7 +236,8 @@ Scenarios:
   in addition to the handler's own processing.
   Composition rule for capability-name-keyed configured cross-cutting behavior — configured aspects are evaluated in
   their declared configuration order, and the first aspect whose pattern matches the capability name is the only one
-  that applies; no other matching aspect contributes any behavior. The applying aspect's own configured behaviors all
+  that applies; matching is against the capability's whole name, not a prefix or substring, so a pattern of `echo`
+  does not apply to the capability `echo-service`. No other matching aspect contributes any behavior. The applying aspect's own configured behaviors all
   apply, in the order that aspect states them. A narrower match therefore replaces a broader baseline aspect outright
   rather than adding to it, so no separate removal statement exists or is needed; ordering entries most-specific-first
   is the configuration author's responsibility and is not derived by the system. Selection happens once per matching
