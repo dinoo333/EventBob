@@ -85,11 +85,45 @@ loaders.
   for resolving absolute vs relative paths. No built-in classpath-relative or home-directory-relative resolution.
   Status: known limitation.
 
+- **Stale merge-all clause in the example aspect configuration — resolved**: `io.eventbob.example/release/aspects.yml`'s
+  header previously described composition as merge-all, "declaration order, deduped by interceptor/policy name",
+  superseded by the implemented first-match-wins rule with no de-duplication at all. It had survived commit `62848cc`
+  ("Switch aspect composition from merge-all to first-match-wins") unchanged, since that commit did not touch
+  `aspects.yml`. The header (and its separate "standard list or by class name" resolution comment, which described a
+  hybrid resolution scheme rejected by the interceptor-loading `/bet` below) were rewritten with developer approval.
+  Status: closed.
+
 - "TODO: `EventBuilder`'s policy sets are keyed by an exact `RouteKey(source, target)` record and resolved by map
   lookup, which cannot serve first-match-wins over route *patterns*: pattern-based aspect matching requires an ordered
   scan of declared entries, so whichever slice implements route-matched aspects must decide whether patterns are
   resolved to concrete routes above `EventBuilder` (leaving today's exact-key map untouched) or `EventBuilder`'s own
   keying changes. Status: open — undecided, and the choice is an architecture-boundary question, not a local one."
+
+- "TODO: interceptor loading mechanism — decided via `/bet` (2026-11), not yet implemented. `aspects.yml`'s
+  interceptor entries resolve through a `Map<String, Supplier<CapabilityInterceptor>>` registry, not a shared JAR
+  pool and not classpath/jar scanning. A JAR-pool alternative (interceptor JARs in a mounted volume, with new
+  `aspects.yml` syntax naming where to load each from) and a hybrid standard-list-plus-custom-JAR alternative were
+  both rejected: the JAR pool builds on `JarHandlerLoader`'s classloader mechanics with no production caller and no
+  deployment layout, and moves a provisioning concern across the Operator/Orchestrator system border documented in
+  `docs/architecture.md` §2; the hybrid additionally requires a standard-vs-custom namespace split with an
+  undetectable wrong-resolution failure mode (a typo or short-name collision silently resolves to the wrong
+  interceptor). The registry should be one flat namespace populated from two merged sources — framework-shipped
+  entries (hardcoded, extended only by a core-adjacent code change and release) and application-supplied entries
+  (contributed via the microlith's own wiring) — resolved behind a single name-to-instance seam living in infra, not
+  core, and deliberately not generalized to the still-unimplemented route-keyed or route+transport-keyed aspect
+  sets. A lookup miss must fail at configuration time, matching the eager-pattern-compilation invariant below.
+  No annotation exists or is planned on `CapabilityInterceptor` for scan-based discovery — its javadoc states
+  interceptors carry no name or identity, and an annotation-based auto-discovery scheme (mirroring
+  `JarHandlerLoader`'s `@Capability` pattern) was considered and rejected for now specifically because it would
+  reverse that invariant; scanning a jar by interface alone cannot supply a config-referenceable name either way.
+  If fully-qualified-class-name resolution is ever preferred over short names, no scanning is needed at all — a
+  single `classLoader.loadClass(fqcn)` plus a `CapabilityInterceptor.class.isAssignableFrom(...)` guard resolves one
+  specific class without discovering a set of candidates. Access control over which interceptor actually runs on a
+  capability is not a mechanism this framework builds: it is gated entirely by whoever can edit or deploy
+  `aspects.yml`, the same boundary already accepted for the first-match-wins baseline-shadowing risk — the registry
+  may safely contain every interceptor available to the microlith, since only a name referenced by a declared aspect
+  has any effect. Status: open — undecided which module owns the resolver seam (spring/dropwizard infra, most
+  likely), and whether the two registry sources compose by simple map-merge or need an explicit precedence rule."
 
 ### 4 Release notes
 
@@ -125,10 +159,15 @@ loaders.
   threads because `processEvent` is stateless with respect to the dispatcher reference.
 - Test stubs for `EventHandler` should record the received `Event` and `Dispatcher` rather than using mocking
   frameworks; state-recording stubs are simpler and reveal exactly what the router passed.
-- "TODO: when the aspect-configuration loader is built, the same behavior name appearing more than once inside one
-  aspect's own behavior list must be invoked once per occurrence, in list order — it is neither rejected at
-  config-load time nor collapsed to a single invocation. The business-level composition rule is first-match-wins
-  across aspects, so only the single winning aspect's list is ever read; `business_use_cases.md` settles the
-  within-list case explicitly ('invoked once per occurrence'), superseding the merge-all 'deduped by
-  interceptor/policy name' clause in `io.eventbob.example/release/aspects.yml`'s header, which that same change
-  removes. A loader that de-duplicates by name would silently violate this."
+- A behavior appearing more than once inside one aspect's own interceptor list is invoked once per occurrence, in list
+  order — never collapsed to a single invocation. `EventBob.weave` folds the list in reverse, producing one wrapper
+  layer per occurrence, so the duplicate falls out of the data structure rather than needing a guard;
+  `EventBobTest.winningAspectBehaviorsNestOutermostFirstIncludingDuplicates` pins the exact trace for the list
+  `[A, B, A]`. Because selection is first-match-wins across aspects, only the single selected aspect's list is ever
+  read, so there is no cross-aspect de-duplication to perform either. An aspect-configuration loader that de-duplicates
+  by behavior name would silently violate this.
+- `EventBob.Builder#capabilityAspect` compiles its capability-name pattern eagerly, so a malformed pattern raises
+  `PatternSyntaxException` at configuration time and never while an event is being routed. Matching is a full match
+  (`Matcher.matches()`), not a prefix or substring search: the pattern `echo` does not apply to the capability
+  `echo-service`. Selection is positional only — no code computes, compares or ranks pattern specificity, so ordering
+  entries narrowest-first is the caller's responsibility.

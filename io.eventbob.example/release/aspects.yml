@@ -5,13 +5,19 @@
 # - advice on remote dispatching: addressing concerns such as retries, timeouts, circuit-breakers, transit metrics,
 #   logging.
 #
-# Match precedence (decided via /bet, not yet exercised below since every section currently has a single
-# catch-all entry): when multiple entries in a section match the same capability name / route, ALL matching
-# entries' interceptor/policy lists apply (merge-all, declaration order, deduped by interceptor/policy name).
-# An override entry that needs to remove a baseline entry instead of adding to it must do so via an explicit
-# suppress/exclude list (not yet modeled below) rather than by relying on match precedence to drop it silently.
-# Rationale: replace-on-match (most-specific-wins / first-match-wins) risks silently dropping a mandatory
-# baseline interceptor (e.g. security/auth) whenever a more specific override is added, with no visible signal.
+# Match precedence (decided via /bet): first-match-wins. Entries in a section are evaluated in the order they are
+# declared; the first entry whose pattern matches wins outright, and its own interceptor/policy list applies in
+# full, in the order it states them. No other matching entry in that section contributes anything — not merged,
+# not deduplicated, not deprioritised. A later, narrower entry therefore replaces an earlier, broader one outright
+# when declared first; there is no separate suppress/exclude construct, because specificity-by-declaration-order
+# is itself the removal mechanism.
+# Ordering entries most-specific-first is the responsibility of whoever writes this file — the system never
+# computes, compares, or ranks pattern specificity.
+# Accepted risk: an overly broad entry declared earlier than a more specific one will silently shadow it (e.g. a
+# catch-all auth interceptor placed before a narrower logging-only entry would never apply to names the narrower
+# entry already matches). This trades the earlier design's protection against that exact mistake for a materially
+# simpler mental model: reading one matching entry tells you everything that runs, with no cross-entry composition
+# to also check — proven at scale in prior experience with this pattern.
 
 aspects:
 
@@ -21,7 +27,9 @@ aspects:
     - name: ".*"
       # The ordered interceptor list.
       interceptors:
-      # On load, we search by name in the standard interceptors list or by class name for custom interceptors.
+      # On load, each name resolves against one name-to-instance registry (framework-provided and
+      # application-supplied entries merged into one namespace) — not yet implemented; see
+      # io.eventbob.core/docs/implementation_notes.md.
       - tracingInterceptor
       - basicSecretAuthenticationInterceptor
       - capabilityLoggingInterceptor

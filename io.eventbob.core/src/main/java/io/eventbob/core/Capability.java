@@ -12,8 +12,7 @@ import java.lang.annotation.Target;
  * <pre>
  * &#64;Capabilities({
  *  &#64;Capability("get-message-content"),
- *  &#64;Capability("create-message", version = 1)
- *  &#64;Capability("create-message", version = 2)
+ *  &#64;Capability("create-message")
  * })
  * public class MessageContentResource implements EventHandler {
  *   &#64;Override
@@ -32,12 +31,4 @@ public @interface Capability {
    * Capability this handler provides.
    */
   String value();
-
-  /**
-   * Version of this capability contract.
-   *
-   * <p>Increment when operation signatures change (new fields, different semantics).
-   * Must be positive integer.
-   */
-  int version() default 1;
 }

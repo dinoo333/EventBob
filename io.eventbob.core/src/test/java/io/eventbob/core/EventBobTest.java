@@ -3,12 +3,17 @@ package io.eventbob.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.PatternSyntaxException;
 import org.junit.jupiter.api.Test;
 
 class EventBobTest {
@@ -618,5 +623,282 @@ class EventBobTest {
     assertThat(capturedError.get()).isNotNull();
     assertThat(capturedError.get()).hasCauseInstanceOf(HandlerNotFoundException.class);
     assertThat(errorResult.getPayload()).isEqualTo("handler not found error handled");
+  }
+
+  @Test
+  void interceptorRunsAroundHandlerRegardlessOfWhichHandlerImplementsCapability() throws Exception {
+    List<String> trace = Collections.synchronizedList(new ArrayList<>());
+
+    EventHandler oneHandler = (event, eventBuilder, dispatcher) -> event
+        .toBuilder()
+        .payload("one")
+        .build();
+    EventHandler twoHandler = (event, eventBuilder, dispatcher) -> event
+        .toBuilder()
+        .payload("two")
+        .build();
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("cap-one", oneHandler)
+        .handler("cap-two", twoHandler)
+        .capabilityAspect("cap-.*", List.of(tracingInterceptor(trace, "A")))
+        .build();
+
+    assertThat(invoke(bob, "cap-one").getPayload()).isEqualTo("one");
+    assertThat(trace).containsExactly("A-in", "A-out");
+
+    trace.clear();
+
+    assertThat(invoke(bob, "cap-two").getPayload()).isEqualTo("two");
+    assertThat(trace).containsExactly("A-in", "A-out");
+  }
+
+  @Test
+  void firstMatchingAspectWinsAndLaterMatchingAspectContributesNothing() throws Exception {
+    List<String> trace = Collections.synchronizedList(new ArrayList<>());
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("echo", (event, eventBuilder, dispatcher) -> event)
+        .capabilityAspect("echo", List.of(tracingInterceptor(trace, "first")))
+        .capabilityAspect("e.*", List.of(tracingInterceptor(trace, "second")))
+        .build();
+
+    invoke(bob, "echo");
+
+    assertThat(trace).containsExactly("first-in", "first-out");
+  }
+
+  @Test
+  void winningAspectBehaviorsNestOutermostFirstIncludingDuplicates() throws Exception {
+    List<String> trace = Collections.synchronizedList(new ArrayList<>());
+    CapabilityInterceptor interceptorA = tracingInterceptor(trace, "A");
+    CapabilityInterceptor interceptorB = tracingInterceptor(trace, "B");
+
+    EventHandler tracingHandler = (event, eventBuilder, dispatcher) -> {
+      trace.add("handler");
+      return event;
+    };
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("echo", tracingHandler)
+        .capabilityAspect("echo", List.of(interceptorA, interceptorB, interceptorA))
+        .build();
+
+    invoke(bob, "echo");
+
+    assertThat(trace).containsExactly(
+        "A-in", "B-in", "A-in", "handler", "A-out", "B-out", "A-out");
+  }
+
+  @Test
+  void broadAspectDeclaredAfterNarrowOneDoesNotApply() throws Exception {
+    List<String> trace = Collections.synchronizedList(new ArrayList<>());
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("echo", (event, eventBuilder, dispatcher) -> event)
+        .handler("other", (event, eventBuilder, dispatcher) -> event)
+        .capabilityAspect("echo", List.of(tracingInterceptor(trace, "narrow")))
+        .capabilityAspect(".*", List.of(tracingInterceptor(trace, "baseline")))
+        .build();
+
+    invoke(bob, "echo");
+
+    assertThat(trace).containsExactly("narrow-in", "narrow-out");
+
+    trace.clear();
+
+    // The baseline aspect is not deprioritised, only unselected: it still applies wherever no
+    // earlier-declared aspect matches, which proves the narrow aspect replaced it rather than
+    // the baseline having been disabled outright.
+    invoke(bob, "other");
+
+    assertThat(trace).containsExactly("baseline-in", "baseline-out");
+  }
+
+  @Test
+  void emptyInterceptorListStillWinsSelectionAndSuppressesTheBaseline() throws Exception {
+    List<String> trace = Collections.synchronizedList(new ArrayList<>());
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("echo", (event, eventBuilder, dispatcher) -> event)
+        .capabilityAspect("echo", List.of())
+        .capabilityAspect(".*", List.of(tracingInterceptor(trace, "baseline")))
+        .build();
+
+    invoke(bob, "echo");
+
+    // An aspect with no configured interceptors still wins first-match-wins selection: this is
+    // the mechanism an operator uses to turn a baseline behavior off for one capability, with no
+    // separate suppress/exclude construct required.
+    assertThat(trace).isEmpty();
+  }
+
+  @Test
+  void noMatchingAspectInvokesNoAdditionalBehavior() throws Exception {
+    List<String> trace = Collections.synchronizedList(new ArrayList<>());
+
+    EventHandler echoHandler = (event, eventBuilder, dispatcher) -> event
+        .toBuilder()
+        .payload("echo: " + event.getPayload())
+        .build();
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("echo", echoHandler)
+        .capabilityAspect("something-else", List.of(tracingInterceptor(trace, "A")))
+        .build();
+
+    Event result = invoke(bob, "echo");
+
+    assertThat(trace).isEmpty();
+    assertThat(result.getPayload()).isEqualTo("echo: hello");
+  }
+
+  @Test
+  void aspectPatternRequiresFullMatchNotPrefixMatch() throws Exception {
+    List<String> trace = Collections.synchronizedList(new ArrayList<>());
+
+    EventHandler echoHandler = (event, eventBuilder, dispatcher) -> event
+        .toBuilder()
+        .payload("echo: " + event.getPayload())
+        .build();
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("echo-service", echoHandler)
+        .capabilityAspect("echo", List.of(tracingInterceptor(trace, "A")))
+        .build();
+
+    Event result = invoke(bob, "echo-service");
+
+    assertThat(trace).isEmpty();
+    assertThat(result.getPayload()).isEqualTo("echo: hello");
+  }
+
+  @Test
+  void interceptorFailureFlowsThroughOnErrorPath() throws Exception {
+    AtomicReference<Boolean> handlerRan = new AtomicReference<>(false);
+
+    EventHandler handler = (event, eventBuilder, dispatcher) -> {
+      handlerRan.set(true);
+      return event;
+    };
+
+    CapabilityInterceptor failingInterceptor = (event, eventBuilder, dispatcher, next) -> {
+      throw new EventHandlingException("Simulated interceptor failure");
+    };
+
+    EventBob bob = EventBob
+        .builder()
+        .handler("echo", handler)
+        .capabilityAspect("echo", List.of(failingInterceptor))
+        .build();
+
+    Event event = Event
+        .builder()
+        .source("s")
+        .target("echo")
+        .build();
+
+    AtomicReference<Throwable> capturedError = new AtomicReference<>();
+    AtomicReference<Event> capturedEvent = new AtomicReference<>();
+
+    CompletableFuture<Event> result = bob.processEvent(event, (err, evt) -> {
+      capturedError.set(err);
+      capturedEvent.set(evt);
+      return evt
+          .toBuilder()
+          .payload("error handled")
+          .build();
+    });
+
+    Event errorResult = result.get(1, TimeUnit.SECONDS);
+
+    assertThat(capturedError.get()).isNotNull();
+    assertThat(capturedError.get()).hasCauseInstanceOf(EventHandlingException.class);
+    assertThat(capturedError
+        .get()
+        .getCause())
+        .hasMessage("Simulated interceptor failure");
+    assertThat(capturedEvent.get()).isEqualTo(event);
+    assertThat(errorResult.getPayload()).isEqualTo("error handled");
+    assertThat(handlerRan.get()).isFalse();
+  }
+
+  @Test
+  void builderValidatesCapabilityAspectPatternNotBlank() {
+    EventBob.Builder builder = EventBob.builder();
+    List<CapabilityInterceptor> interceptors =
+        List.of((event, eventBuilder, dispatcher, next) -> event);
+
+    assertThatThrownBy(() -> builder.capabilityAspect(null, interceptors))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("namePattern");
+
+    assertThatThrownBy(() -> builder.capabilityAspect("", interceptors))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("namePattern");
+
+    assertThatThrownBy(() -> builder.capabilityAspect("   ", interceptors))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("namePattern");
+  }
+
+  @Test
+  void builderValidatesCapabilityAspectInterceptorsNotNull() {
+    EventBob.Builder builder = EventBob.builder();
+    CapabilityInterceptor passThrough =
+        (event, eventBuilder, dispatcher, next) -> next.handle(event, eventBuilder, dispatcher);
+
+    assertThatThrownBy(() -> builder.capabilityAspect("echo", null))
+        .isInstanceOf(NullPointerException.class)
+        .hasMessageContaining("interceptors");
+
+    assertThatThrownBy(() -> builder.capabilityAspect("echo", Arrays.asList(passThrough, null)))
+        .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void builderRejectsMalformedCapabilityAspectPatternAtConfigurationTime() {
+    List<CapabilityInterceptor> interceptors =
+        List.of((event, eventBuilder, dispatcher, next) -> event);
+
+    assertThatThrownBy(() -> EventBob
+        .builder()
+        .handler("echo", (event, eventBuilder, dispatcher) -> event)
+        .capabilityAspect("[unclosed", interceptors)
+        .build())
+        .isInstanceOf(PatternSyntaxException.class);
+  }
+
+  private static CapabilityInterceptor tracingInterceptor(List<String> trace, String label) {
+    return (event, eventBuilder, dispatcher, next) -> {
+      trace.add(label + "-in");
+      try {
+        return next.handle(event, eventBuilder, dispatcher);
+      } finally {
+        trace.add(label + "-out");
+      }
+    };
+  }
+
+  private static Event invoke(EventBob bob, String target) throws Exception {
+    Event event = Event
+        .builder()
+        .source("test")
+        .target(target)
+        .payload("hello")
+        .build();
+
+    return bob
+        .processEvent(event, (err, evt) -> {
+          throw new AssertionError("unexpected failure", err);
+        })
+        .get(1, TimeUnit.SECONDS);
   }
 }

@@ -234,21 +234,21 @@ Scenarios:
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the matched capability (by name)
   and for the event's route (by source/target) is invoked around invocation and around request/response construction,
   in addition to the handler's own processing.
-  "TODO: composition rule for configured cross-cutting behavior — configured aspects are evaluated in their declared
-  configuration order, and the first aspect whose pattern matches the key is the only one that applies; no other
-  matching aspect contributes any behavior. The applying aspect's own configured behaviors all apply, in the order
-  that aspect states them. A narrower match therefore replaces a broader baseline aspect outright rather than adding
-  to it, so no separate removal statement exists or is needed; ordering entries most-specific-first is the
-  configuration author's responsibility and is not derived by the system. Selection happens once per matching key
-  within that key's own aspect set: capability-name-keyed aspects select one applying aspect for the invocation, and
-  route-keyed aspects select their own applying aspect for request/response construction, independently of each
-  other. For the invocation-wrapping behaviors only, the stated order is a nesting order, outermost first: the first
-  behavior the applying aspect states wraps all those stated after it, so it is entered first and left last. The
-  route-keyed construction behaviors carry no such nesting — they act in stated order on an event being constructed
-  rather than wrapping an invocation. The applying route-keyed aspect keeps its request-construction and
-  response-construction behaviors as independent lists, each applying at its own construction step; that independence
-  is of the two lists only, not of the selection — one aspect applies per route, and the response step does not select
-  again."
+  Composition rule for capability-name-keyed configured cross-cutting behavior — configured aspects are evaluated in
+  their declared configuration order, and the first aspect whose pattern matches the capability name is the only one
+  that applies; no other matching aspect contributes any behavior. The applying aspect's own configured behaviors all
+  apply, in the order that aspect states them. A narrower match therefore replaces a broader baseline aspect outright
+  rather than adding to it, so no separate removal statement exists or is needed; ordering entries most-specific-first
+  is the configuration author's responsibility and is not derived by the system. Selection happens once per matching
+  key within that key's own aspect set, so the capability-name-keyed aspects select one applying aspect for the
+  invocation. For these invocation-wrapping behaviors the stated order is a nesting order, outermost first: the first
+  behavior the applying aspect states wraps all those stated after it, so it is entered first and left last.
+  "TODO: the route-keyed half of the same composition rule — route-keyed aspects select their own applying aspect for
+  request/response construction, independently of the capability-name-keyed selection stated above. The route-keyed
+  construction behaviors carry no such nesting — they act in stated order on an event being constructed rather than
+  wrapping an invocation. The applying route-keyed aspect keeps its request-construction and response-construction
+  behaviors as independent lists, each applying at its own construction step; that independence is of the two lists
+  only, not of the selection — one aspect applies per route, and the response step does not select again."
 
 ### Use Case: Forward Event to Remote Capability
 
@@ -284,11 +284,11 @@ Scenarios:
   result is available or the timeout expires; on timeout a handling failure is raised.
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the invoked capability's name is
   invoked around the local invocation, the same as for an inbound HTTP invocation.
-  "TODO: composition rule for configured cross-cutting behavior — the same composition rule as for an inbound HTTP
+  Composition rule for configured cross-cutting behavior — the same composition rule as for an inbound HTTP
   invocation, with the invoked capability's name as the matching key: the first matching aspect in declared
   configuration order is the only one that applies, and its own configured behaviors all apply in the order it states
   them, nesting outermost first. A locally dispatched invocation and the inbound invocation that triggered it each
-  select independently, from the same capability-name-keyed aspect set."
+  select independently, from the same capability-name-keyed aspect set.
 
 ### Use Case: Shut Down Microlith
 

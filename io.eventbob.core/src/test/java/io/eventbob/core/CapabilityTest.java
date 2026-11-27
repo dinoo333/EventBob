@@ -17,25 +17,12 @@ class CapabilityTest {
     Capability annotation = SingleCapabilityHandler.class.getAnnotation(Capability.class);
     assertThat(annotation).isNotNull();
     assertThat(annotation.value()).isEqualTo("get-user");
-    assertThat(annotation.version()).isEqualTo(1);
   }
 
   @Test
   void capabilityAnnotationCanReadValueAttribute() {
     Capability annotation = SingleCapabilityHandler.class.getAnnotation(Capability.class);
     assertThat(annotation.value()).isEqualTo("get-user");
-  }
-
-  @Test
-  void capabilityAnnotationCanReadVersionAttribute() {
-    Capability annotation = VersionedCapabilityHandler.class.getAnnotation(Capability.class);
-    assertThat(annotation.version()).isEqualTo(2);
-  }
-
-  @Test
-  void capabilityVersionDefaultsToOne() {
-    Capability annotation = SingleCapabilityHandler.class.getAnnotation(Capability.class);
-    assertThat(annotation.version()).isEqualTo(1);
   }
 
   @Test
@@ -55,11 +42,8 @@ class CapabilityTest {
 
     Capability[] capabilities = container.value();
     assertThat(capabilities[0].value()).isEqualTo("get-message");
-    assertThat(capabilities[0].version()).isEqualTo(1);
     assertThat(capabilities[1].value()).isEqualTo("create-message");
-    assertThat(capabilities[1].version()).isEqualTo(1);
-    assertThat(capabilities[2].value()).isEqualTo("create-message");
-    assertThat(capabilities[2].version()).isEqualTo(2);
+    assertThat(capabilities[2].value()).isEqualTo("delete-message");
   }
 
   @Test
@@ -79,19 +63,10 @@ class CapabilityTest {
     }
   }
 
-  @Capability(value = "update-user", version = 2)
-  static class VersionedCapabilityHandler implements EventHandler {
-    @Override
-    public Event handle(Event event, EventBuilder eventBuilder, Dispatcher dispatcher)
-        throws EventHandlingException {
-      return event;
-    }
-  }
-
   @Capabilities({
       @Capability("get-message"),
       @Capability("create-message"),
-      @Capability(value = "create-message", version = 2)
+      @Capability("delete-message")
   })
   static class MultiCapabilityHandler implements EventHandler {
     @Override
