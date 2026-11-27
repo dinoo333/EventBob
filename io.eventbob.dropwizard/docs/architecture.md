@@ -92,14 +92,17 @@ graph TD
     ServerAdapter["Server Adapter"]
     ClientAdapter["Client Adapter"]
     Handlers["Built-in Handlers"]
+    AspectConfig["Aspect Configuration"]
     Core["io.eventbob.core"]
     Bundle -->|uses| ClientAdapter
     Bundle -->|uses| Handlers
+    Bundle -->|uses| AspectConfig
     Bundle -->|depends on| Core
     ServerAdapter -->|depends on| Bundle
     ServerAdapter -->|depends on| Core
     ClientAdapter -->|depends on| Core
     Handlers -->|depends on| Core
+    AspectConfig -->|depends on| Core
 ```
 
 ### Layer: Bundle
@@ -110,12 +113,42 @@ applications interact with by passing constructor arguments and registering the 
 **Components:**
 
 - EventBobBundle: accepts handler sources via nullable constructor arguments, loads and de-duplicates them, wires the
-  router, and manages inline lifecycle teardown via a registered `Managed` instance.
+  router, and manages inline lifecycle teardown via a registered `Managed` instance. It also owns the interceptor
+  registry — one flat name-to-instance namespace merged from the behaviors this library ships and the
+  `NamedInterceptor`s the application contributes — and attaches the resolved aspects to the router before building it.
 
 **Inbound dependencies:** Dropwizard bootstrap/run lifecycle; constructor arguments from the importing microlith
-application.
+application, including the path naming the aspects configuration file.
 **Outbound dependencies:** io.eventbob.core (router, handler loader, lifecycle contracts), Client Adapter layer,
-Built-in Handlers layer.
+Built-in Handlers layer, Aspect Configuration layer.
+
+### Layer: Aspect Configuration
+
+**Description:** Turns the capability-name-keyed section of an aspects configuration file into aspects the router can
+be given, so cross-cutting behavior can be attached by whoever deploys the microlith rather than only by whoever
+compiles it.
+
+**Components:**
+
+- AspectsConfigLoader: reads the `aspects:` → `capabilities:` section in declared order, via SnakeYAML restricted to
+  plain data. Other top-level sections — `eventBuilder:` and `remoteDispatchers:` — are never navigated, so a
+  configuration file declaring them stays loadable. An aspect declaring an empty interceptor list is kept as declared:
+  under first-match-wins that is how a broader aspect declared after it is shadowed, so dropping it would change which
+  aspect applies.
+- CapabilityAspectDefinition: a configuration value object pairing a capability-name pattern, kept as the raw string it
+  was written as and deliberately never compiled here, with the interceptor names declared for it, in order and with
+  repetition intact.
+- CapabilityAspectResolver: a pure function from definitions plus the registry to resolved aspects. Order and
+  repetition are preserved at both levels; an interceptor named twice by one aspect resolves to the same instance
+  twice, which the router applies once per occurrence. A name the registry does not hold is a failure, never a
+  skip-with-warning.
+- ResolvedCapabilityAspect: a configuration value object pairing the still-uncompiled pattern with the resolved
+  interceptor instances, in declared order.
+- NamedInterceptor: a carrier pairing an application-contributed interceptor with the name configuration refers to it
+  by. The name exists only long enough to populate the registry and never reaches the core.
+
+**Inbound dependencies:** SnakeYAML (plain-data parsing only); the Bundle layer.
+**Outbound dependencies:** io.eventbob.core (`CapabilityInterceptor`).
 
 ### Layer: Server Adapter
 
@@ -154,15 +187,20 @@ handling failure type).
 
 ### Layer: Built-in Handlers
 
-**Description:** Infrastructure-owned capabilities that ship with the library.
+**Description:** Infrastructure-owned capabilities and cross-cutting behaviors that ship with the library.
 
 **Components:**
 
 - HealthcheckHandler: implements the handler integration contract under the "healthcheck" capability; returns health
   status; registered unconditionally by EventBobBundle.
+- CapabilityLoggingInterceptor: implements `CapabilityInterceptor`; records entry to, and completion or failure of, the
+  capability invocations an aspect attaches it to. Purely observational — it passes the event onward and the result
+  back unaltered and re-raises a failure unchanged — so attaching it cannot change what a capability does. It is the
+  one interceptor the library ships, registered under the name `capabilityLoggingInterceptor`, so an aspects
+  configuration file can name a real interceptor without the application contributing one.
 
 **Inbound dependencies:** none beyond core contracts.
-**Outbound dependencies:** io.eventbob.core (handler integration contract, routing envelope).
+**Outbound dependencies:** io.eventbob.core (handler integration contract, `CapabilityInterceptor`, routing envelope).
 
 ---
 
@@ -195,6 +233,15 @@ sources, initialises them, and registers a ready EventBob router with Jersey.
 - Alternate: hybrid sources → any combination of the three sources; EventBobBundle merges all maps and throws
   `IllegalStateException` on any duplicate capability name across sources, in the inline → JAR → remote registration
   order.
+- Alternate: aspect configuration requested → `aspectsConfigPath` is non-blank; the file's `capabilities:` section is
+  read in declared order; each declared interceptor name is resolved against the interceptor registry; the resolved
+  aspects are attached to the router in that same order before it is built.
+- Alternate: no aspect configuration requested → `aspectsConfigPath` is null or blank; nothing is read and no aspect is
+  attached; assembly proceeds normally. Deliberately a different outcome from a requested configuration that cannot be
+  honoured, so a mistyped path cannot produce a silently aspect-less microlith.
+- Alternate: aspect configuration cannot be honoured → assembly fails before the router is built, whether the file is
+  absent or unreadable, not well-formed, wrongly shaped, naming an unregistered interceptor, declaring an invalid
+  capability-name pattern, or claiming an interceptor name already claimed by the other registry source.
 
 ### Use Case: Process Inbound HTTP Event
 
@@ -254,3 +301,12 @@ down inline lifecycle holders in registration order, then closes the router.
   names indistinguishable from local handler registrations. The core router must not and cannot observe the difference.
 - Duplicate capability detection: EventBobBundle must detect and reject duplicate capability names across all three
   handler sources before building the router.
+- Aspect configuration failures are configuration-time failures: every way aspect loading can fail must surface before
+  the router is built, never while an event is being routed.
+- Capability-name patterns are compiled once, by the router's own registration step, and never by the aspect
+  configuration layer. A malformed pattern must therefore reach the caller as the pattern failure it is, so no broad
+  error handling may be introduced around the aspect registration call that would re-report it as something else.
+- No de-duplication in aspect loading: neither reading nor resolving may collapse a repeated interceptor name, reorder
+  aspects, or merge aspects. The router's own first-match-wins selection is the only composition rule.
+- One flat interceptor namespace: library-shipped and application-contributed interceptors share a single namespace,
+  and a name claimed by both must fail rather than let either silently override the other.

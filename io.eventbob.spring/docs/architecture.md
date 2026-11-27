@@ -81,15 +81,18 @@ graph TD
     ServerAdapter["Server Adapter"]
     ClientAdapter["Client Adapter"]
     Handlers["Built-in Handlers"]
+    AspectConfig["Aspect Configuration"]
     Core["io.eventbob.core"]
 
     Config -->|uses| ClientAdapter
     Config -->|uses| Handlers
+    Config -->|uses| AspectConfig
     Config -->|depends on| Core
     ServerAdapter -->|depends on| Config
     ServerAdapter -->|depends on| Core
     ClientAdapter -->|depends on| Core
     Handlers -->|depends on| Core
+    AspectConfig -->|depends on| Core
 ```
 
 ### Layer: Configuration
@@ -100,11 +103,37 @@ microlith applications interact with through the framework's dependency injectio
 **Components:**
 
 - Wiring configuration: accepts handler sources via optional constructor injection, loads and de-duplicates them, wires
-  the router, and manages inline lifecycle teardown on context close.
+  the router, and manages inline lifecycle teardown on context close. It also owns the interceptor registry — one flat
+  name-to-instance namespace merged from the behaviors this library ships and the named behaviors the application
+  contributes — and attaches the resolved aspects to the router before building it.
 
-**Inbound dependencies:** Spring Boot dependency injection; beans from the importing microlith application.
+**Inbound dependencies:** Spring Boot dependency injection; beans from the importing microlith application; the
+property naming the aspects configuration file.
 **Outbound dependencies:** io.eventbob.core (router, handler loader, lifecycle contracts), Client Adapter layer,
-Built-in Handlers layer.
+Built-in Handlers layer, Aspect Configuration layer.
+
+### Layer: Aspect Configuration
+
+**Description:** Turns the capability-name-keyed section of an aspects configuration file into aspects the router can
+be given, so cross-cutting behavior can be attached by whoever deploys the microlith rather than only by whoever
+compiles it.
+
+**Components:**
+
+- Aspect configuration reader: reads the capability-name-keyed section in declared order. Sections belonging to aspect
+  kinds that are not yet implemented are read past in silence rather than rejected, so a configuration file declaring
+  them stays loadable. An aspect declaring no behaviors is kept as declared: under first-match-wins that is how a
+  broader aspect declared after it is shadowed, so dropping it would change which aspect applies.
+- Declared aspect: a configuration value object pairing a capability-name pattern, kept as written and deliberately
+  never compiled here, with the behavior names declared for it, in order and with repetition intact.
+- Aspect resolver: a pure function from declared aspects plus the registry to resolved aspects. Order and repetition
+  are preserved at both levels; a behavior named twice by one aspect resolves to the same instance twice, which the
+  router applies once per occurrence. A name the registry does not hold is a failure, never a skip-with-warning.
+- Resolved aspect: a configuration value object pairing the still-uncompiled pattern with the resolved behavior
+  instances, in declared order.
+
+**Inbound dependencies:** the Configuration layer; a YAML parser restricted to plain data.
+**Outbound dependencies:** io.eventbob.core (cross-cutting behavior contract).
 
 ### Layer: Server Adapter
 
@@ -143,15 +172,21 @@ handling failure type).
 
 ### Layer: Built-in Handlers
 
-**Description:** Infrastructure-owned capabilities that ship with the library.
+**Description:** Infrastructure-owned capabilities and cross-cutting behaviors that ship with the library.
 
 **Components:**
 
 - Healthcheck handler: implements the handler integration contract under the "healthcheck" capability; returns health
   status; registered unconditionally by the wiring configuration.
+- Logging interceptor: implements the cross-cutting behavior contract; records entry to, and completion or failure of,
+  the capability invocations an aspect attaches it to. Purely observational — it passes the event onward and the result
+  back unaltered and re-raises a failure unchanged — so attaching it cannot change what a capability does. It is the
+  one behavior the library ships, so an aspects configuration file can name a real behavior without the application
+  contributing one.
 
 **Inbound dependencies:** none beyond core contracts.
-**Outbound dependencies:** io.eventbob.core (handler integration contract, routing envelope).
+**Outbound dependencies:** io.eventbob.core (handler integration contract, cross-cutting behavior contract, routing
+envelope).
 
 ---
 
@@ -184,6 +219,15 @@ them, and produces a ready router instance.
   configuration creates the remote loader, receives an adapter map, registers all entries.
 - Alternate: hybrid sources → any combination of the three sources; wiring configuration merges all maps and causes a
   hard failure on any duplicate capability name across sources.
+- Alternate: aspect configuration requested → the configured file's capability-name-keyed section is read in declared
+  order; each declared behavior name is resolved against the interceptor registry; the resolved aspects are attached to
+  the router in that same order before it is built.
+- Alternate: no aspect configuration requested → nothing is read and no aspect is attached; assembly proceeds
+  normally. Deliberately a different outcome from a requested configuration that cannot be honoured, so a mistyped
+  path cannot produce a silently aspect-less microlith.
+- Alternate: aspect configuration cannot be honoured → assembly fails before the router is built, whether the file is
+  absent or unreadable, not well-formed, wrongly shaped, naming an unregistered behavior, declaring an invalid
+  capability-name pattern, or claiming a behavior name already claimed by the other registry source.
 
 ### Use Case: Process Inbound HTTP Event
 
@@ -238,3 +282,12 @@ registration order.
   indistinguishable from local handler registrations. The core router must not and cannot observe the difference.
 - Duplicate capability detection: the wiring configuration must detect and reject duplicate capability names across all
   three handler sources before building the router.
+- Aspect configuration failures are configuration-time failures: every way aspect loading can fail must surface before
+  the router is built, never while an event is being routed.
+- Capability-name patterns are compiled once, by the router's own registration step, and never by the aspect
+  configuration layer. A malformed pattern must therefore reach the caller as the pattern failure it is, so the aspect
+  registration call must sit outside any handler-loading error handling that would re-report it as something else.
+- No de-duplication in aspect loading: neither reading nor resolving may collapse a repeated behavior name, reorder
+  aspects, or merge aspects. The router's own first-match-wins selection is the only composition rule.
+- One flat behavior namespace: library-shipped and application-contributed behaviors share a single namespace, and a
+  name claimed by both must fail rather than let either silently override the other.

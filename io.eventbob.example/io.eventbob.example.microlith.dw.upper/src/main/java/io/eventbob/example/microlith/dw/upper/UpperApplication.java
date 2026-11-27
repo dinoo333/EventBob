@@ -20,6 +20,8 @@ public class UpperApplication extends Application<Configuration> {
   private final EventBobBundle bundle = new EventBobBundle(
       null,
       List.of(new UpperHandlerLifecycle()),
+      null,
+      null,
       null
   );
 

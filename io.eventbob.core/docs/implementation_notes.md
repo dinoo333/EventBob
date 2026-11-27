@@ -99,31 +99,35 @@ loaders.
   resolved to concrete routes above `EventBuilder` (leaving today's exact-key map untouched) or `EventBuilder`'s own
   keying changes. Status: open — undecided, and the choice is an architecture-boundary question, not a local one."
 
-- "TODO: interceptor loading mechanism — decided via `/bet` (2026-11), not yet implemented. `aspects.yml`'s
-  interceptor entries resolve through a `Map<String, Supplier<CapabilityInterceptor>>` registry, not a shared JAR
-  pool and not classpath/jar scanning. A JAR-pool alternative (interceptor JARs in a mounted volume, with new
-  `aspects.yml` syntax naming where to load each from) and a hybrid standard-list-plus-custom-JAR alternative were
-  both rejected: the JAR pool builds on `JarHandlerLoader`'s classloader mechanics with no production caller and no
-  deployment layout, and moves a provisioning concern across the Operator/Orchestrator system border documented in
-  `docs/architecture.md` §2; the hybrid additionally requires a standard-vs-custom namespace split with an
-  undetectable wrong-resolution failure mode (a typo or short-name collision silently resolves to the wrong
-  interceptor). The registry should be one flat namespace populated from two merged sources — framework-shipped
-  entries (hardcoded, extended only by a core-adjacent code change and release) and application-supplied entries
-  (contributed via the microlith's own wiring) — resolved behind a single name-to-instance seam living in infra, not
-  core, and deliberately not generalized to the still-unimplemented route-keyed or route+transport-keyed aspect
-  sets. A lookup miss must fail at configuration time, matching the eager-pattern-compilation invariant below.
-  No annotation exists or is planned on `CapabilityInterceptor` for scan-based discovery — its javadoc states
-  interceptors carry no name or identity, and an annotation-based auto-discovery scheme (mirroring
-  `JarHandlerLoader`'s `@Capability` pattern) was considered and rejected for now specifically because it would
-  reverse that invariant; scanning a jar by interface alone cannot supply a config-referenceable name either way.
-  If fully-qualified-class-name resolution is ever preferred over short names, no scanning is needed at all — a
-  single `classLoader.loadClass(fqcn)` plus a `CapabilityInterceptor.class.isAssignableFrom(...)` guard resolves one
-  specific class without discovering a set of candidates. Access control over which interceptor actually runs on a
-  capability is not a mechanism this framework builds: it is gated entirely by whoever can edit or deploy
-  `aspects.yml`, the same boundary already accepted for the first-match-wins baseline-shadowing risk — the registry
-  may safely contain every interceptor available to the microlith, since only a name referenced by a declared aspect
-  has any effect. Status: open — undecided which module owns the resolver seam (spring/dropwizard infra, most
-  likely), and whether the two registry sources compose by simple map-merge or need an explicit precedence rule."
+- **Interceptor loading mechanism — decided via `/bet` (2026-11), implemented for the `capabilities:` section**:
+  `aspects.yml`'s interceptor entries resolve through a `Map<String, CapabilityInterceptor>` registry holding shared
+  instances, not a shared JAR pool and not classpath/jar scanning. A JAR-pool alternative (interceptor JARs in a
+  mounted volume, with new `aspects.yml` syntax naming where to load each from) and a hybrid
+  standard-list-plus-custom-JAR alternative were both rejected: the JAR pool builds on `JarHandlerLoader`'s
+  classloader mechanics with no production caller and no deployment layout, and moves a provisioning concern across
+  the Operator/Orchestrator system border documented in `docs/architecture.md` §2; the hybrid additionally requires a
+  standard-vs-custom namespace split with an undetectable wrong-resolution failure mode (a typo or short-name
+  collision silently resolves to the wrong interceptor). The registry is one flat namespace populated from two merged
+  sources — framework-shipped entries (hardcoded, extended only by a code change and release) and application-supplied
+  entries (contributed via the microlith's own wiring) — and a lookup miss fails at configuration time, matching the
+  eager-pattern-compilation invariant below. The two sub-questions this note previously left open are both settled:
+  the resolver seam lives in the infrastructure library modules, duplicated per module alongside the other loaders
+  rather than shared or pulled into core; and the two registry sources do not compose by silent map-merge — a name
+  claimed by both is a configuration-time failure, since either silent override would make the configuration file say
+  one thing and the running system do another. The mechanism is deliberately not generalized to the
+  still-unimplemented route-keyed or route+transport-keyed aspect sets. No annotation exists or is planned on
+  `CapabilityInterceptor` for scan-based discovery — its javadoc states interceptors carry no name or identity, and an
+  annotation-based auto-discovery scheme (mirroring `JarHandlerLoader`'s `@Capability` pattern) was considered and
+  rejected for now specifically because it would reverse that invariant; scanning a jar by interface alone cannot
+  supply a config-referenceable name either way. The configuration-visible name is therefore carried beside the
+  instance only while the registry is being built, and never reaches core. If fully-qualified-class-name resolution is
+  ever preferred over short names, no scanning is needed at all — a single `classLoader.loadClass(fqcn)` plus a
+  `CapabilityInterceptor.class.isAssignableFrom(...)` guard resolves one specific class without discovering a set of
+  candidates. Access control over which interceptor actually runs on a capability is not a mechanism this framework
+  builds: it is gated entirely by whoever can edit or deploy `aspects.yml`, the same boundary already accepted for the
+  first-match-wins baseline-shadowing risk — the registry may safely contain every interceptor available to the
+  microlith, since only a name referenced by a declared aspect has any effect. Status: closed for the `capabilities:`
+  section; the `eventBuilder:` and `remoteDispatchers:` sections remain unimplemented and are ignored on load.
 
 ### 4 Release notes
 

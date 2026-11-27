@@ -133,6 +133,14 @@ Components:
   declaration.
 - Remote capability declaration: a configuration value object mapping a capability name to a remote endpoint URI.
 - Healthcheck handler: a built-in capability registered unconditionally by the wiring configuration.
+- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file, in
+  declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
+- Interceptor registry: one flat name-to-instance namespace, merged from the cross-cutting behaviors the library ships
+  and those the importing application contributes; a name claimed by both sources is a configuration failure.
+- Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
+  and fails on a name the registry does not hold.
+- Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
+  capability invocations an aspect attaches it to, without altering them.
 
 Inbound Layer Dependencies: io.eventbob.example.microlith.*
 Outbound Layer Dependencies: io.eventbob.core
@@ -159,6 +167,14 @@ Components:
   declaration.
 - RemoteCapability: a configuration value object mapping a capability name to a remote endpoint URI.
 - HealthcheckHandler: a built-in capability registered unconditionally by EventBobBundle.
+- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file, in
+  declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
+- Interceptor registry: one flat name-to-instance namespace, merged from the cross-cutting behaviors the library ships
+  and those the importing application contributes; a name claimed by both sources is a configuration failure.
+- Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
+  and fails on a name the registry does not hold.
+- Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
+  capability invocations an aspect attaches it to, without altering them.
 
 Inbound Layer Dependencies: io.eventbob.example.microlith.dw.*
 Outbound Layer Dependencies: io.eventbob.core
@@ -211,9 +227,23 @@ Scenarios:
   startup aborts; the process exits without accepting requests.
 - Alternate scenario: duplicate capability names across sources then the wiring configuration detects the conflict
   before building the router; startup aborts.
-- "TODO: alternate scenario — aspect configuration present then configured aspects are loaded as an ordered sequence
-  per aspect set, preserving the order declared in configuration as the evaluation order used at matching time;
-  nothing re-orders, merges, or de-duplicates entries."
+- Alternate scenario: aspect configuration present then the capability-name-keyed aspects are loaded as an ordered
+  sequence, preserving the order declared in configuration as the evaluation order used at matching time; nothing
+  re-orders, merges, or de-duplicates entries, and a behavior name repeated within one aspect stays repeated; each
+  declared behavior name is resolved against the interceptor registry; the resolved aspects are attached to the router
+  before it is built.
+- Alternate scenario: no aspect configuration requested then no aspect is attached and nothing is read; the microlith
+  starts normally. This is a distinct outcome from an aspect configuration that was requested but could not be
+  honoured, below — a deployment that asked for aspects never silently starts without them.
+- Alternate scenario: aspect configuration cannot be honoured then startup aborts before the router is built, for any
+  of: the requested configuration file is absent or unreadable; it is not well-formed; its capability-name-keyed
+  section is not shaped as required; it names a behavior the registry does not hold; it declares a capability-name
+  pattern that is not a valid pattern; or the library-shipped and application-contributed behaviors claim the same
+  name. Every one of these is reported at configuration time rather than when an event is first routed.
+- "TODO: alternate scenario — route-keyed and route-and-transport-keyed aspect sets are loaded on the same terms as
+  the capability-name-keyed set above, each as its own ordered sequence. Both sets remain unimplemented: their
+  sections are currently read past in silence rather than rejected, so a configuration file declaring them loads
+  without error and without effect."
 
 ### Use Case: Process Inbound Event
 

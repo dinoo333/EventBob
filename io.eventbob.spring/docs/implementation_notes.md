@@ -11,6 +11,11 @@
   by the consuming Spring Boot application.
 - **`jakarta.annotation.PreDestroy`**: Used in `EventBobConfig.shutdownInlineLifecycles()` for Spring-managed lifecycle
   teardown of inline handler lifecycles. Requires Jakarta EE annotations on the classpath (provided by Spring Boot).
+- **SnakeYAML (`org.yaml:snakeyaml`)**: Used only in `AspectsConfigLoader`, via `new Yaml(new SafeConstructor(new
+  LoaderOptions()))`. `SafeConstructor` restricts parsing to plain data, so a configuration file cannot name arbitrary
+  types to instantiate. Pinned explicitly at `2.4` — the version Spring Boot already resolved transitively — so the
+  module declares the dependency it actually compiles against rather than inheriting it by accident. The library's
+  `YAMLException` is caught at the one `load` call and never crosses `AspectsConfigLoader`'s API.
 
 ### 2 Coding patterns
 
@@ -39,6 +44,33 @@
   parameter of `handle(Event, EventBuilder, Dispatcher)` at event-processing time. JAR-based loaders are constructed with
   `HandlerLoader.lifecycleLoader(handlerJarPaths, null)` for the same reason.
 
+- **Aspect registration kept outside the handler-loading `try`**: in `EventBobConfig.eventBob(...)`, the
+  `resolvedAspects.forEach(...)` call that registers aspects sits *before* the `try { ... } catch (Exception e)` block
+  that wraps handler loading, not inside it. `EventBob.Builder.capabilityAspect` compiles each capability-name pattern,
+  so a malformed pattern raises `PatternSyntaxException` from that call; inside the block, `catch (Exception e)` would
+  swallow it and re-throw `IllegalStateException("Handler loading failed: ...")`, losing both the exception's identity
+  and the fact that nothing was wrong with handler loading at all.
+  `EventBobConfigTest.shouldReportMalformedCapabilityNamePatternAsPatternSyntaxError` and
+  `shouldFailWhenTheConfiguredAspectsFileDoesNotExist` both fail if the call is moved inside the block.
+
+- **Aspects path injected as a `String` property, not a `Path` bean**: `EventBobConfig`'s `aspectsConfigPath` parameter
+  is `@Value("${eventbob.aspects.config:}")`, which resolves to the empty string when the property is unset. A
+  `Path`-typed `@Autowired` parameter was deliberately not used: the constructor already takes `List<Path>
+  handlerJarPaths` by type, and adding a second `Path`-typed injection point would compound that existing
+  ambiguous-bean-type smell.
+
+- **Application interceptors contributed as `List<NamedInterceptor>`, not `Map<String, CapabilityInterceptor>`**: the
+  name-to-instance registry is a `Map`, but it is built inside `EventBobConfig` rather than injected as one. Injecting
+  a `Map<String, CapabilityInterceptor>` would make Spring populate it with *bean names* as keys, which is a
+  Spring-specific resolution rule with no Dropwizard equivalent — the configuration-visible interceptor name would
+  silently become "whatever the bean happens to be called". The `NamedInterceptor` carrier keeps the name explicit and
+  keeps both infrastructure modules structurally identical.
+
+- **Interceptor registry built only when an aspects path is configured**: `interceptorRegistry()` is called from
+  `loadCapabilityAspects()` after the blank-path early return, so a deployment that contributes interceptors but
+  configures no aspects file builds no registry and validates no names. Nothing can reference those interceptors
+  without a configuration file, so there is no collision to report yet.
+
 - **Fail-fast duplicate capability detection across sources**: `EventBobConfig.loadAllHandlers()` checks for duplicate
   capability names across inline lifecycles, JAR handlers, and remote handlers. The first duplicate found throws
   `IllegalStateException`, which propagates out of the `@Bean eventBob(...)` method and prevents application startup.
@@ -63,8 +95,17 @@
   `healthcheck` loaded from any other source would silently overwrite it without triggering duplicate detection — the
   uniqueness invariant is not enforced for this built-in capability name.
 
+- **`aspects.yml` is not wired into the example Spring applications**: neither example microlith sets the
+  `eventbob.aspects.config` property, so `io.eventbob.example/release/aspects.yml` is still read by no running
+  application. The loading mechanism is covered by unit tests only; there is no acceptance-level (real-Docker)
+  coverage proving an operator-edited file takes effect in a deployed microlith. Status: open, known coverage gap.
+
 ### 4 Release notes
 
+- 2026-11-27 / dino: Added capability aspect loading from `aspects.yml` — `AspectsConfigLoader`,
+  `CapabilityAspectDefinition`, `CapabilityAspectResolver`, `ResolvedCapabilityAspect`, `NamedInterceptor`, and the
+  shipped `CapabilityLoggingInterceptor`. `EventBobConfig`'s constructor gained `aspectsConfigPath` and
+  `applicationInterceptors` parameters; explicit `org.yaml:snakeyaml:2.4` dependency added.
 - 2026-03-24 / dino: Added inline lifecycle registration path to `EventBobConfig`; `List<HandlerLifecycle>` constructor
   parameter collects `HandlerLifecycle` beans; `@PreDestroy shutdownInlineLifecycles()` added for clean teardown.
 - 2026-03-24 / dino: Moved Dispatcher to call-time injection; both inline and JAR-based loaders now pass null dispatcher
@@ -89,3 +130,19 @@
   capabilities.
 - `EventDto` normalises null maps to `Collections.emptyMap()` at record construction time; downstream `toEvent()` passes
   these directly to `Event.Builder.parameters()` and `Event.Builder.metadata()`, which accept empty maps without error.
+- `AspectsConfigLoader` must never compile a capability-name pattern. `Pattern.compile` belongs solely to
+  `EventBob.Builder.capabilityAspect`, and the `PatternSyntaxException` it raises must reach the caller unchanged —
+  neither pre-empted by the loader nor caught and rewrapped by `EventBobConfig`.
+- "No aspects path configured" and "configured aspects path cannot be read" are distinct states with distinct code
+  paths. The first is the blank-string early return in `EventBobConfig.loadCapabilityAspects()`; the second is the
+  `IOException` catch in `AspectsConfigLoader.loadCapabilityAspects(Path)`, which wraps `NoSuchFileException` in
+  `IllegalStateException`. A blanket `if (!Files.exists(path)) return List.of();` would collapse them and turn a
+  mistyped path into a silently aspect-less microlith; it must not be introduced.
+- Nothing in the aspect loading or resolution path may de-duplicate interceptor names. An interceptor name repeated
+  within one aspect's list must survive as repeated entries all the way to `capabilityAspect`, because `EventBob.weave`
+  produces one wrapper layer per occurrence. No `Set`, no `distinct()`, and no name-keyed `Map` may be introduced for
+  the interceptor list itself — the registry is name-keyed, the resolved list is not.
+- An aspect declaring an empty interceptor list is meaningful and must be preserved: under first-match-wins it is how a
+  broader aspect declared later is shadowed. Skipping such an entry would silently change which aspect applies.
+- A name claimed by both the framework-shipped and the application-supplied registry source must fail at configuration
+  time. Neither source may silently win, in either direction.

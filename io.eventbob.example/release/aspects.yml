@@ -27,14 +27,12 @@ aspects:
     - name: ".*"
       # The ordered interceptor list.
       interceptors:
-      # On load, each name resolves against one name-to-instance registry (framework-provided and
-      # application-supplied entries merged into one namespace) — not yet implemented; see
-      # io.eventbob.core/docs/implementation_notes.md.
-      - tracingInterceptor
-      - basicSecretAuthenticationInterceptor
+      # On load, each name resolves against one name-to-instance registry — the interceptors the
+      # infrastructure library ships and the ones the application contributes, merged into a single
+      # namespace. A name with no entry in that registry fails startup, and so does a name declared
+      # by both sources, so every name below has to be one the deployment actually provides.
+      # capabilityLoggingInterceptor is the only interceptor shipped today.
       - capabilityLoggingInterceptor
-      - micrometerE2EMetricsInterceptor
-      - micrometerTransitMetricsInterceptor
 
   # List of policies to be applied to event builders, keyed by route (from/to), not by builder name.
   eventBuilder:
