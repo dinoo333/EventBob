@@ -130,51 +130,125 @@ below), so this is an open documentation gap rather than a pending dependency.
 
 **Code:** `io.eventbob.core.EventBob` (`Builder#capabilityAspect` registration,
 `EventBob.CapabilityAspect` — a pattern plus that aspect's own ordered behavior list —
-`selectInterceptors`, `weave`, `weaveAll`), `io.eventbob.core.CapabilityInterceptor`.
-**Scope limit:** aspects are registered programmatically only, by whoever assembles the
-microlith in Java. There is no configuration-loading mechanism yet, so the Value's
-operator-facing half — an operator attaching behavior without writing code — is not yet
-delivered; `io.eventbob.example/release/aspects.yml` is read by no code today. Tracked as a
-`TODO` forward note in `io.eventbob.core/docs/implementation_notes.md` (interceptor loading
-mechanism, decided via `/bet`, not yet implemented).
+`selectInterceptors`, `weave`, `weaveAll`), `io.eventbob.core.CapabilityInterceptor`. The
+configuration-driven path lives in the infrastructure library modules, duplicated per module:
+`AspectsConfigLoader` (reads the `capabilities:` section), `CapabilityAspectResolver`
+(resolves declared interceptor names against one flat name-to-instance registry),
+`NamedInterceptor` (the name an application attaches to an interceptor it contributes), and
+the wiring that calls them — `EventBobConfig` (`io.eventbob.spring`, path from the
+`eventbob.aspects.config` property) and `EventBobBundle` (`io.eventbob.dropwizard`, path from
+its `aspectsConfigPath` argument).
+**Scope limit:** the Value's operator-facing half is delivered for the one interceptor the
+framework ships, `capabilityLoggingInterceptor`: an operator attaches it to whichever
+capability names they choose by editing the aspects file alone, with no Java change and no
+redeployment of handler code. It is not delivered for a custom interceptor, which still needs
+a one-time Java-side `NamedInterceptor` registration in the application's own wiring before
+any name in the aspects file can resolve to it; once registered, which capabilities it applies
+to is configuration alone again. Two further limits: only the `capabilities:` section is
+implemented — `eventBuilder:` and `remoteDispatchers:` are read past in silence — and
+`io.eventbob.example/release/aspects.yml` is read by no code today, since no example or
+acceptance application names an aspects path, so every one of them runs with no aspects at
+all. The loading mechanism, decided via `/bet`, is documented in
+`io.eventbob.core/docs/implementation_notes.md` §3 (status: closed for the `capabilities:`
+section).
 
-**Existing test coverage:** `EventBobTest` (`io.eventbob.core`), unit level only — no
-acceptance-level (real-Docker) coverage yet. Per acceptance criterion:
+**Existing test coverage:** unit level only — no acceptance-level (real-Docker) coverage yet.
+Two registration paths are evidenced separately, and each citation below is labelled with the
+one it belongs to. **Programmatic path** (Java-side `Builder#capabilityAspect`): `EventBobTest`
+(`io.eventbob.core`). **Configuration-driven path** (aspects file): `AspectsConfigLoaderTest`,
+`CapabilityAspectResolverTest`, and `EventBobBundleTest`/`EventBobConfigTest` — each existing
+in both `io.eventbob.dropwizard` and `io.eventbob.spring`; the two loader/resolver test classes
+are identical per module down to method names and bodies, so a single method name below names
+both copies. Per acceptance criterion:
 - "configured behavior is invoked... regardless of which handler implements the capability" —
+  *programmatic:*
   `interceptorRunsAroundHandlerRegardlessOfWhichHandlerImplementsCapability`. Evidences the
   provable reading of this criterion: one aspect pattern spanning two capability names backed
   by two different handlers yields the same behavior for each. The stricter reading — one
   capability name, two different handlers — cannot be exercised, since a name maps to exactly
-  one handler by construction.
+  one handler by construction. *Configuration-driven:*
+  `shouldInvokeInterceptorConfiguredInTheAspectsFile`, the strongest evidence for this path —
+  it writes a real aspects file to a temporary directory declaring one aspect for the
+  capability name `stub`, registers no aspect programmatically at all, builds the real router
+  through the production wiring method, dispatches a real event to `stub`, and asserts both
+  that the behavior ran exactly once and that its effect reached the response payload. The
+  interceptor it attaches is application-contributed, so this evidences attachment driven by
+  configuration — not a Java-free path for a custom interceptor, which the Scope limit above
+  states it is not.
 - "exactly one... the first matching aspect in declaration order... the other matching aspects
-  are ignored entirely" — `firstMatchingAspectWinsAndLaterMatchingAspectContributesNothing`.
+  are ignored entirely" — *programmatic:*
+  `firstMatchingAspectWinsAndLaterMatchingAspectContributesNothing`.
   Evidences the "none of their behaviors take effect" half. The "or behavior settings" half has
   no evidence yet and cannot have any today: a behavior carries no settings to leak. The clause
   stands because it states what the selection guarantees, not what is currently observable.
+  *Configuration-driven:* the selection rule itself is core's and is not re-proven here; what
+  the configuration path adds is that the declared order first-match-wins depends on survives
+  loading intact — `shouldLoadDeclaredAspectsInDeclarationOrder` (parsed aspects come out in
+  file order) and `shouldPreserveAspectDeclarationOrder` (resolution preserves that order).
 - "all of them are invoked, in the order that winning aspect's own behavior list declares
   them... invoked once per occurrence... the first-declared behavior is the outermost" —
-  `winningAspectBehaviorsNestOutermostFirstIncludingDuplicates`, asserting an exact
-  enter/exit/handler trace for a list declaring one behavior twice.
+  *programmatic:* `winningAspectBehaviorsNestOutermostFirstIncludingDuplicates`, asserting an
+  exact enter/exit/handler trace for a list declaring one behavior twice.
+  *Configuration-driven:* the per-occurrence invocation is core's, as above; the configuration
+  path evidences that nothing is collapsed on the way in — `shouldResolveEachNameToItsRegisteredInstance`
+  (within-aspect declared order preserved), `shouldKeepRepeatedInterceptorNameAsSeparateEntries`
+  (a name declared twice inside one aspect stays two parsed entries, never deduped) and
+  `shouldKeepRepeatedNameWithinOneAspectAsRepeatedInstances` (those entries resolve to the same
+  shared instance, once per occurrence).
 - "the earlier-declared aspect replaces it outright rather than adding to it" —
-  `broadAspectDeclaredAfterNarrowOneDoesNotApply`, which also evidences that the
+  *programmatic:* `broadAspectDeclaredAfterNarrowOneDoesNotApply`, which also evidences that the
   later-declared aspect is merely unselected rather than disabled, by showing it still applies
-  to a capability no earlier aspect matches.
-- "Given no aspect matches... no additional behavior is invoked" —
-  `noMatchingAspectInvokesNoAdditionalBehavior`.
+  to a capability no earlier aspect matches. *Configuration-driven:* no separate evidence; this
+  criterion rests entirely on declaration order, whose survival through loading is cited under
+  the second criterion above.
+- "Given no aspect matches... no additional behavior is invoked" — *programmatic:*
+  `noMatchingAspectInvokesNoAdditionalBehavior`. *Configuration-driven:*
+  `shouldAttachNoAspectsWhenNoAspectsFileIsConfigured` evidences the adjacent — not identical —
+  case of no aspects file being configured at all, asserting end-to-end that the response
+  payload passes through unchanged. The declared-but-unmatched case is the programmatic
+  citation's.
 
 Proven behavior that no acceptance criterion above claims:
 - The Value's second half — turning a baseline behavior off by declaring a narrower aspect
   earlier, with no suppress/exclude construct — is evidenced by
   `emptyInterceptorListStillWinsSelectionAndSuppressesTheBaseline`. This traces to the Value
-  text, not to any criterion.
+  text, not to any criterion. That the idiom is expressible from configuration — an aspect
+  declaring an empty interceptor list is kept rather than dropped, which is what makes it able
+  to shadow a broader aspect declared after it — is evidenced by
+  `shouldKeepAspectDeclaringAnEmptyInterceptorList`, `shouldKeepAspectOmittingTheInterceptorsKey`
+  and `shouldKeepAspectWithNoInterceptors`.
 - `aspectPatternRequiresFullMatchNotPrefixMatch` and `interceptorFailureFlowsThroughOnErrorPath`
   evidence behavior that no criterion here states and no canonical doc yet defines. Both are
   known documentation gaps owned elsewhere (`architecture.md`'s composition-rule wording;
   `io.eventbob.core/docs/implementation_notes.md` §5) and are deliberately not defined here —
   this file points at canonical docs, it does not originate them.
-- Configuration-time validation: `builderValidatesCapabilityAspectPatternNotBlank`,
+- Configuration-time validation, programmatic path:
+  `builderValidatesCapabilityAspectPatternNotBlank`,
   `builderValidatesCapabilityAspectInterceptorsNotNull`,
   `builderRejectsMalformedCapabilityAspectPatternAtConfigurationTime`.
+- Configuration-time validation, configuration-driven path — every one of these fails before
+  the router is built, never while an event is being routed, which no criterion above states:
+  a configured file that cannot be read (`shouldFailWhenTheConfiguredAspectsFileDoesNotExist`,
+  `shouldFailWhenTheConfiguredFileDoesNotExist`), malformed YAML
+  (`shouldRejectMalformedYamlWithoutLeakingTheYamlLibrarysException`), a section not shaped as
+  required (`shouldRejectEntryMissingTheNameKey`, `shouldRejectNonStringName`,
+  `shouldRejectNonStringInterceptorListElement`, `shouldRejectCapabilitiesThatIsNotList`,
+  `shouldRejectEntryThatIsNotMapping`, `shouldRejectInterceptorsThatIsNotList`), a declared
+  interceptor name the registry does not hold (`shouldRejectUnknownInterceptorNameNamingItAndTheKnownNames`,
+  `shouldRejectUnknownInterceptorNameAgainstAnEmptyRegistry`), an application-supplied name
+  colliding with a shipped one (`shouldFailWhenApplicationInterceptorNameCollidesWithShippedOne`),
+  and a malformed capability-name pattern reaching core's eager compilation
+  (`shouldReportMalformedCapabilityNamePatternAsPatternSyntaxError`).
+- Loader shape tolerance, also claimed by no criterion: `shouldLoadAspectsFromFileOnDisk`,
+  `shouldIgnoreSectionsBelongingToOtherAspectKinds` (the unimplemented `eventBuilder:` and
+  `remoteDispatchers:` sections load cleanly rather than failing),
+  `shouldNotCompileTheCapabilityNamePattern` (pattern compilation stays core's, so the loader
+  reports shape errors and core reports pattern errors), `shouldShareTheSameInstanceAcrossAspects`,
+  and the no-aspects-declared family (`shouldLoadNoAspectsWhenAspectsKeyIsMissing`,
+  `shouldLoadNoAspectsWhenCapabilitiesKeyIsAbsent`, `shouldLoadNoAspectsWhenCapabilitiesKeyIsNull`,
+  `shouldLoadNoAspectsWhenCapabilitiesListIsEmpty`, `shouldLoadNoAspectsFromAnEmptyDocument`,
+  `shouldResolveNoAspectsFromNoDefinitions`). These belong to the loading mechanism documented
+  in `io.eventbob.core/docs/implementation_notes.md` §3, not to any criterion here.
 
 ---
 
