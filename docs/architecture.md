@@ -133,11 +133,14 @@ Components:
   declaration.
 - Remote capability declaration: a configuration value object mapping a capability name to a remote endpoint URI.
 - Healthcheck handler: a built-in capability registered unconditionally by the wiring configuration.
-- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file, in
+- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file (`aspects.yml`, kept outside every
+  JAR), in
   declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
 - Interceptor registry: one flat namespace mapping each interceptor name to one instance. It holds the interceptors
   the library ships and the interceptors the importing application contributes. Two interceptors with the same name
   fail startup, whether the library and the application both use it or the application uses it twice.
+  TODO (planned, not yet implemented): the registry is to be filled only by the JAR scanner, from interceptors that
+  deployed JARs declare by name. The library-versus-application merge then disappears.
 - Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
   and fails on a name the registry does not hold.
 - Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
@@ -168,11 +171,14 @@ Components:
   declaration.
 - RemoteCapability: a configuration value object mapping a capability name to a remote endpoint URI.
 - HealthcheckHandler: a built-in capability registered unconditionally by EventBobBundle.
-- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file, in
+- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file (`aspects.yml`, kept outside every
+  JAR), in
   declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
 - Interceptor registry: one flat namespace mapping each interceptor name to one instance. It holds the interceptors
   the library ships and the interceptors the importing application contributes. Two interceptors with the same name
   fail startup, whether the library and the application both use it or the application uses it twice.
+  TODO (planned, not yet implemented): the registry is to be filled only by the JAR scanner, from interceptors that
+  deployed JARs declare by name. The library-versus-application merge then disappears.
 - Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
   and fails on a name the registry does not hold.
 - Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the

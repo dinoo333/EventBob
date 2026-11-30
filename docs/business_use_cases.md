@@ -102,6 +102,11 @@ invocation" alternate scenario).
 - Given a configured aspect whose pattern is `echo` and a capability named `echo-service`,
   when that capability is invoked, then that aspect does not apply — a pattern applies only
   when it matches the capability's entire name, not a prefix or any other part of it.
+- Given an interceptor is packaged in a JAR the microlith lists, and the aspects file
+  (`aspects.yml`) names that interceptor for a capability-name pattern, when a capability
+  matching the pattern is invoked, then the interceptor is invoked. The aspects file is the
+  only thing the operator edits to choose which capabilities the interceptor applies to, and
+  it is kept outside every JAR.
 - Given more than one capability-invocation aspect's pattern matches a capability's name,
   when that capability is invoked, then exactly one of the capability-invocation aspects
   applies — the first matching aspect in declaration order — and the other matching aspects
@@ -182,6 +187,10 @@ both copies. Per acceptance criterion:
   `aspectPatternRequiresFullMatchNotPrefixMatch`, which attaches a pattern `echo` and invokes
   `echo-service`. *Configuration-driven:* no separate evidence; matching is core's and is not
   re-proven here.
+- "an interceptor packaged in a listed JAR is attached by the aspects file alone" — **not
+  delivered yet, no coverage.** Today a custom interceptor needs a one-time Java-side
+  registration before any name in the aspects file can resolve to it (see the Scope limit
+  below). The criterion states the intended product behavior; the code is to change to meet it.
 - "exactly one... the first matching aspect in declaration order... the other matching aspects
   are ignored entirely" — *programmatic:*
   `firstMatchingAspectWinsAndLaterMatchingAspectContributesNothing`.
