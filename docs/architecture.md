@@ -135,8 +135,9 @@ Components:
 - Healthcheck handler: a built-in capability registered unconditionally by the wiring configuration.
 - Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file, in
   declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
-- Interceptor registry: one flat name-to-instance namespace, merged from the cross-cutting behaviors the library ships
-  and those the importing application contributes; a name claimed by both sources is a configuration failure.
+- Interceptor registry: one flat namespace mapping each interceptor name to one instance. It holds the interceptors
+  the library ships and the interceptors the importing application contributes. Two interceptors with the same name
+  fail startup, whether the library and the application both use it or the application uses it twice.
 - Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
   and fails on a name the registry does not hold.
 - Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
@@ -169,8 +170,9 @@ Components:
 - HealthcheckHandler: a built-in capability registered unconditionally by EventBobBundle.
 - Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file, in
   declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
-- Interceptor registry: one flat name-to-instance namespace, merged from the cross-cutting behaviors the library ships
-  and those the importing application contributes; a name claimed by both sources is a configuration failure.
+- Interceptor registry: one flat namespace mapping each interceptor name to one instance. It holds the interceptors
+  the library ships and the interceptors the importing application contributes. Two interceptors with the same name
+  fail startup, whether the library and the application both use it or the application uses it twice.
 - Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
   and fails on a name the registry does not hold.
 - Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the

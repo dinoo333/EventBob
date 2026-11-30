@@ -197,13 +197,11 @@ public class EventBobBundle implements ConfiguredBundle<Configuration> {
    * Builds the one flat name-to-instance interceptor registry that aspect configuration
    * resolves against.
    *
-   * <p>Two sources populate it: the interceptors this library ships, and the interceptors the
-   * application contributed. They share a single namespace, so a name declared by both is a
-   * wiring error and fails here — the application does not get to shadow a shipped
-   * interceptor, and the shipped one does not get to shadow the application's, because
-   * either silent outcome would make the configuration file say one thing and the running
-   * system do another. Two application-supplied interceptors sharing a name fail on the same
-   * basis.
+   * <p>The registry holds the interceptors this library ships and the interceptors the
+   * application contributed. All of them share one namespace. Two interceptors with the same
+   * name fail here, whether the library and the application both use it or the application
+   * uses it twice. Neither side may shadow the other, because the configuration file would
+   * then say one thing and the running system do another.
    */
   private Map<String, CapabilityInterceptor> interceptorRegistry() {
     Map<String, CapabilityInterceptor> registry = new LinkedHashMap<>();
