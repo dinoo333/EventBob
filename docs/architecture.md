@@ -133,14 +133,10 @@ Components:
   declaration.
 - Remote capability declaration: a configuration value object mapping a capability name to a remote endpoint URI.
 - Healthcheck handler: a built-in capability registered unconditionally by the wiring configuration.
-- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file (`aspects.yml`, kept outside every
-  JAR), in
-  declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
-- Interceptor registry: one flat namespace mapping each interceptor name to one instance. It holds the interceptors
-  the library ships and the interceptors the importing application contributes. Two interceptors with the same name
-  fail startup, whether the library and the application both use it or the application uses it twice.
-  TODO (planned, not yet implemented): the registry is to be filled only by the JAR scanner, from interceptors that
-  deployed JARs declare by name. The library-versus-application merge then disappears.
+- Aspect configuration reader: reads the capability-name-keyed aspect section of `aspects.yml`, in declared order.
+  It ignores the sections for aspect kinds that are not yet implemented.
+- Interceptor registry: maps each interceptor name to one instance. Today it holds the library's interceptors and the
+  application's. The JAR scanner is planned to fill it instead (TODO, not yet implemented).
 - Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
   and fails on a name the registry does not hold.
 - Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
@@ -171,14 +167,10 @@ Components:
   declaration.
 - RemoteCapability: a configuration value object mapping a capability name to a remote endpoint URI.
 - HealthcheckHandler: a built-in capability registered unconditionally by EventBobBundle.
-- Aspect configuration reader: reads the capability-name-keyed aspect section of the aspects configuration file (`aspects.yml`, kept outside every
-  JAR), in
-  declared order, and ignores the sections belonging to aspect kinds that are not yet implemented.
-- Interceptor registry: one flat namespace mapping each interceptor name to one instance. It holds the interceptors
-  the library ships and the interceptors the importing application contributes. Two interceptors with the same name
-  fail startup, whether the library and the application both use it or the application uses it twice.
-  TODO (planned, not yet implemented): the registry is to be filled only by the JAR scanner, from interceptors that
-  deployed JARs declare by name. The library-versus-application merge then disappears.
+- Aspect configuration reader: reads the capability-name-keyed aspect section of `aspects.yml`, in declared order.
+  It ignores the sections for aspect kinds that are not yet implemented.
+- Interceptor registry: maps each interceptor name to one instance. Today it holds the library's interceptors and the
+  application's. The JAR scanner is planned to fill it instead (TODO, not yet implemented).
 - Aspect resolver: resolves each declared behavior name against the registry, preserving declared order and repetition,
   and fails on a name the registry does not hold.
 - Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
@@ -272,19 +264,10 @@ Scenarios:
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the matched capability (by name)
   and for the event's route (by source/target) is invoked around invocation and around request/response construction,
   in addition to the handler's own processing.
-  Capability-name-keyed behavior follows the aspect-selection rule of the domain spec:
-  - The router checks the configured aspects in declaration order.
-  - The first aspect whose pattern matches the capability name applies, by the whole-name rule of the business use
-    cases. No other aspect contributes.
-  - The applying aspect's behaviors all run, in the order it lists them.
-  - The first-listed behavior wraps the rest: it is entered first and left last.
-  - A narrower aspect replaces a broader one only when it is declared earlier. The system never ranks specificity.
-
-  TODO (the route-keyed half of the same rule, still provisional):
-  - Route-keyed aspects select their own applying aspect, independently of the capability-name selection.
-  - Their behaviors do not wrap anything. They run in the order stated, while the event is being built.
-  - The applying aspect keeps separate request-construction and response-construction lists.
-  - One aspect applies per route. The response step does not select again.
+  Capability-name-keyed interceptors wrap the invocation. Selection and order follow *Aspect selection* in the domain
+  spec and the Capability Invocation Behavior criteria in the business use cases.
+  TODO: the route-keyed half (request and response construction) is provisional. The domain spec's *Aspect set* row
+  holds its rules.
 
 ### Use Case: Forward Event to Remote Capability
 
@@ -301,11 +284,8 @@ Scenarios:
   interrupt flag is restored; the error is propagated to the caller.
 - Alternate scenario: configured behavior then behavior configured for the route and transport is invoked as part of
   making the call, in addition to the call's own forwarding logic.
-  "TODO: composition rule for configured behavior — the same composition rule as for an inbound event's configured
-  cross-cutting behavior, with route and transport together as the matching key: the first matching aspect in declared
-  configuration order is the only one that applies, and its own configured behaviors all apply in the order it states
-  them, nesting outermost first. Selection is made within the route-and-transport-keyed aspect set alone,
-  independently of the aspects selected for the invocation or for event construction."
+  TODO: selection and order follow the inbound rule, with route and transport together as the matching key. The domain
+  spec's *Aspect set* row holds the provisional rules.
 
 ### Use Case: Dispatch Between Local Capabilities
 
@@ -320,11 +300,8 @@ Scenarios:
   result is available or the timeout expires; on timeout a handling failure is raised.
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the invoked capability's name is
   invoked around the local invocation, the same as for an inbound HTTP invocation.
-  Composition rule for configured cross-cutting behavior — the same composition rule as for an inbound HTTP
-  invocation, with the invoked capability's name as the matching key: the first matching aspect in declared
-  configuration order is the only one that applies, and its own configured behaviors all apply in the order it states
-  them, nesting outermost first. A locally dispatched invocation and the inbound invocation that triggered it each
-  select independently, from the same capability-name-keyed aspect set.
+  Selection and order follow the inbound rule, with the invoked capability's name as the key. The local invocation and
+  the inbound invocation that triggered it each select independently.
 
 ### Use Case: Shut Down Microlith
 
