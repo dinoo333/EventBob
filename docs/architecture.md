@@ -264,22 +264,18 @@ Scenarios:
 - Alternate scenario: configured cross-cutting behavior then behavior configured for the matched capability (by name)
   and for the event's route (by source/target) is invoked around invocation and around request/response construction,
   in addition to the handler's own processing.
-  Composition rule for capability-name-keyed configured cross-cutting behavior — configured aspects are evaluated in
-  their declared configuration order, and the first aspect whose pattern matches the capability name is the only one
-  that applies; matching is against the capability's whole name, not a prefix or substring, so a pattern of `echo`
-  does not apply to the capability `echo-service`. No other matching aspect contributes any behavior. The applying aspect's own configured behaviors all
-  apply, in the order that aspect states them. A narrower match therefore replaces a broader baseline aspect outright
-  rather than adding to it, so no separate removal statement exists or is needed; ordering entries most-specific-first
-  is the configuration author's responsibility and is not derived by the system. Selection happens once per matching
-  key within that key's own aspect set, so the capability-name-keyed aspects select one applying aspect for the
-  invocation. For these invocation-wrapping behaviors the stated order is a nesting order, outermost first: the first
-  behavior the applying aspect states wraps all those stated after it, so it is entered first and left last.
-  "TODO: the route-keyed half of the same composition rule — route-keyed aspects select their own applying aspect for
-  request/response construction, independently of the capability-name-keyed selection stated above. The route-keyed
-  construction behaviors carry no such nesting — they act in stated order on an event being constructed rather than
-  wrapping an invocation. The applying route-keyed aspect keeps its request-construction and response-construction
-  behaviors as independent lists, each applying at its own construction step; that independence is of the two lists
-  only, not of the selection — one aspect applies per route, and the response step does not select again."
+  Capability-name-keyed behavior follows the aspect-selection rule of the domain spec:
+  - The router checks the configured aspects in declaration order.
+  - The first aspect whose pattern matches the whole capability name applies. No other aspect contributes.
+  - The applying aspect's behaviors all run, in the order it lists them.
+  - The first-listed behavior wraps the rest: it is entered first and left last.
+  - A narrower aspect replaces a broader one only when it is declared earlier. The system never ranks specificity.
+
+  TODO (the route-keyed half of the same rule, still provisional):
+  - Route-keyed aspects select their own applying aspect, independently of the capability-name selection.
+  - Their behaviors do not wrap anything. They run in the order stated, while the event is being built.
+  - The applying aspect keeps separate request-construction and response-construction lists.
+  - One aspect applies per route. The response step does not select again.
 
 ### Use Case: Forward Event to Remote Capability
 
