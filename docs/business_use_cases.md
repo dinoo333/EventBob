@@ -104,9 +104,9 @@ invocation" alternate scenario).
   when it matches the capability's entire name, not a prefix or any other part of it.
 - Given an interceptor is packaged in a JAR the microlith lists, and the aspects file
   (`aspects.yml`) names that interceptor for a capability-name pattern, when a capability
-  matching the pattern is invoked, then the interceptor is invoked. The aspects file is the
-  only thing the operator edits to choose which capabilities the interceptor applies to, and
-  it is kept outside every JAR.
+  matching the pattern is invoked, then the interceptor is invoked. The operator chooses which
+  capabilities it applies to by editing the aspects file only. That file is kept outside
+  every JAR.
 - Given more than one capability-invocation aspect's pattern matches a capability's name,
   when that capability is invoked, then exactly one of the capability-invocation aspects
   applies — the first matching aspect in declaration order — and the other matching aspects
