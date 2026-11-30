@@ -266,7 +266,8 @@ Scenarios:
   in addition to the handler's own processing.
   Capability-name-keyed behavior follows the aspect-selection rule of the domain spec:
   - The router checks the configured aspects in declaration order.
-  - The first aspect whose pattern matches the whole capability name applies. No other aspect contributes.
+  - The first aspect whose pattern matches the capability name applies, by the whole-name rule of the business use
+    cases. No other aspect contributes.
   - The applying aspect's behaviors all run, in the order it lists them.
   - The first-listed behavior wraps the rest: it is entered first and left last.
   - A narrower aspect replaces a broader one only when it is declared earlier. The system never ranks specificity.

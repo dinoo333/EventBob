@@ -99,6 +99,9 @@ invocation" alternate scenario).
 - Given a configured aspect matching a capability's name, when that capability is invoked,
   then the configured behavior is invoked as part of processing that invocation, regardless
   of which handler implements the capability.
+- Given a configured aspect whose pattern is `echo` and a capability named `echo-service`,
+  when that capability is invoked, then that aspect does not apply — a pattern applies only
+  when it matches the capability's entire name, not a prefix or any other part of it.
 - Given more than one capability-invocation aspect's pattern matches a capability's name,
   when that capability is invoked, then exactly one of the capability-invocation aspects
   applies — the first matching aspect in declaration order — and the other matching aspects
@@ -175,6 +178,10 @@ both copies. Per acceptance criterion:
   interceptor it attaches is application-contributed, so this evidences attachment driven by
   configuration — not a Java-free path for a custom interceptor, which the Scope limit above
   states it is not.
+- "applies only when it matches the capability's entire name" — *programmatic:*
+  `aspectPatternRequiresFullMatchNotPrefixMatch`, which attaches a pattern `echo` and invokes
+  `echo-service`. *Configuration-driven:* no separate evidence; matching is core's and is not
+  re-proven here.
 - "exactly one... the first matching aspect in declaration order... the other matching aspects
   are ignored entirely" — *programmatic:*
   `firstMatchingAspectWinsAndLaterMatchingAspectContributesNothing`.
@@ -217,11 +224,10 @@ Proven behavior that no acceptance criterion above claims:
   to shadow a broader aspect declared after it — is evidenced by
   `shouldKeepAspectDeclaringAnEmptyInterceptorList`, `shouldKeepAspectOmittingTheInterceptorsKey`
   and `shouldKeepAspectWithNoInterceptors`.
-- `aspectPatternRequiresFullMatchNotPrefixMatch` and `interceptorFailureFlowsThroughOnErrorPath`
-  evidence behavior that no criterion here states and no canonical doc yet defines. Both are
-  known documentation gaps owned elsewhere (`architecture.md`'s composition-rule wording;
-  `io.eventbob.core/docs/implementation_notes.md` §5) and are deliberately not defined here —
-  this file points at canonical docs, it does not originate them.
+- `interceptorFailureFlowsThroughOnErrorPath` evidences behavior that no criterion here
+  states and no canonical doc yet defines. It is a known documentation gap owned elsewhere
+  (`io.eventbob.core/docs/implementation_notes.md` §5) and is deliberately not defined
+  here — this file points at canonical docs, it does not originate them.
 - Configuration-time validation, programmatic path:
   `builderValidatesCapabilityAspectPatternNotBlank`,
   `builderValidatesCapabilityAspectInterceptorsNotNull`,
