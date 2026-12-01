@@ -26,6 +26,7 @@ capability is co-located or remote.
   infrastructure adapters
 - Not a dependency injection container; handler wiring is the handler's own responsibility using whatever framework it
   chooses
+- "TODO: Not a guarantor of shared libraries on the host classpath; a capabilities JAR's own libraries take precedence over them, and EventBob promises nothing about a JAR that relies on them."
 
 ---
 
@@ -35,10 +36,13 @@ capability is co-located or remote.
 
 | Term (synonyms)                            | Definition                                                                                                                   | Context                       | Canonical Definition                                                                                                            |
 |--------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| Microlith                                  | A deployment unit that bundles multiple microservice capabilities into a single process                                      | Deployment, routing           | A process hosting an EventBob router loaded with one or more capability handlers                                                |
-| Microservice                               | Code packaged in a JAR that integrates with EventBob by implementing one or more capability handlers                         | Integration                   | An independently developed and versioned unit of business capability, delivered as a JAR                                        |
+| Microlith                                  | A deployment unit that bundles capabilities from one or more capabilities JARs into a single process                         | Deployment, routing           | A process hosting an EventBob router loaded with one or more capability handlers                                                |
+| TODO: Capabilities JAR | The packaging in which one or more capabilities and their handlers are delivered to a microlith | Integration, deployment | A JAR with no dependencies outside itself: it integrates only against EventBob's contracts; its third-party libraries travel inside it, shaded (flattened into the JAR itself; nested library JARs are not part of the meaning), take precedence over the host classpath's copies, and are invisible to other capabilities JARs; calling another capability through the Dispatcher is runtime collaboration, not a dependency; the host application's framework and configuration, and external systems it reaches itself, are outside it. Which capabilities it holds is its maintainer's choice; EventBob attaches no meaning to the grouping |
+| TODO: Host application (host)              | The Dropwizard or Spring application that runs a microlith                                                                   | Deployment                    | The realization-specific application hosting a microlith; its framework and configuration are outside any capabilities JAR; its classpath may supply shared libraries that a capabilities JAR does not carry      |
+| TODO: Operator                             | The party who runs a microlith and supplies the capabilities JARs it hosts                                                   | Deployment                    | The role that supplies a capabilities JAR's location to the host application; may add shared libraries to the host classpath at its own risk |
+| TODO: Shutdown grace period                | The bounded time a stopping microlith allows in-flight work to finish                                                        | Shutdown                      | In-flight handler executions that finish within it complete before the microlith stops; work exceeding it is not guaranteed |
 | Capability (capability identifier)         | The named contract that a handler declares it can fulfill, identified by a string name and version                           | Routing, discovery            | A unique, versioned identifier binding an event target to a handler within a microlith                                          |
-| EventHandler (handler)                     | The integration contract that a microservice implements to process events for a declared capability                          | Integration, routing          | The single-method contract all handlers — local or remote — must satisfy                                                        |
+| EventHandler (handler)                     | The integration contract that a capability's handler class implements to process events for a declared capability                 | Integration, routing          | The single-method contract all handlers — local or remote — must satisfy                                                        |
 | Event (routing envelope, message envelope) | An immutable transport envelope carrying routing information and a payload, passed between handlers                          | Routing                       | An immutable message with source, target, metadata, parameters, and an optional payload                                         |
 | Dispatcher                                 | A facility provided to a handler at call time that allows it to send events to other capabilities                            | Handler execution             | The outbound-event facility enabling a handler to delegate to other capabilities, locally or remotely                           |
 | Router                                     | The component that receives inbound events, resolves the target capability, and delivers the event to the registered handler | Routing                       | The single entry point for event processing within a microlith; owns the capability-to-handler registry                         |
@@ -88,7 +92,7 @@ graph LR
     Core["Event Routing Core\n(io.eventbob.core)"]
     Spring["HTTP Integration\n(io.eventbob.spring)"]
     Dropwizard["HTTP Integration\n(io.eventbob.dropwizard)"]
-    HandlerJAR["Microservice JAR\n(handler implementation)"]
+    HandlerJAR["Capabilities JAR\n(handler implementations)"]
     RemoteMicrolith["Remote Microlith\n(another EventBob process)"]
     Spring -->|depends on| Core
     HandlerJAR -->|implements contracts from| Core
@@ -149,8 +153,8 @@ classDiagram
   HandlerLifecycle ..> LifecycleContext : initialized with
   LifecycleContext ..> Dispatcher : carries
   RemoteCapability ..> EventHandler : realized as adapter
-  Microservice ..> EventHandler : implements
-  Microservice ..> Capability : declares
+  CapabilitiesJAR ..> EventHandler : packages
+  CapabilitiesJAR ..> Capability : declares
 ```
 
 ---
@@ -171,6 +175,7 @@ classDiagram
   when it is shut down; handlers do not self-initialize
 - Shutdown ordering is deterministic: the router must complete all in-flight handler executions before handler loaders
   are closed; lifecycle shutdown must complete before the handler's class loader is released
+- "TODO: EventBob gives a handler no initialize or shutdown hook."
 - Routing envelopes are not domain events: the term "event" in EventBob refers to a routing envelope (request/response
   wrapper), not to a domain occurrence in the event-sourcing sense; this distinction must be preserved in all
   documentation and code

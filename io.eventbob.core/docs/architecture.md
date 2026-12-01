@@ -21,7 +21,7 @@ graph TD
     end
 
     Infrastructure["Infrastructure\n(io.eventbob.spring, adapters)"] -->|depends on| core
-    HandlerJAR["Handler JAR\n(microservice)"] -->|fulfils contracts of| core
+    HandlerJAR["Capabilities JAR\n(handler implementations)"] -->|fulfils contracts of| core
 ```
 
 ### Border: Domain Kernel

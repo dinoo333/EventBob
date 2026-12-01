@@ -81,7 +81,7 @@ other modules depend inward on these contracts; this module depends on nothing o
 graph LR
   Core["Event Routing Core\n(io.eventbob.core)"]
   Spring["HTTP Integration\n(io.eventbob.spring)"]
-  HandlerJAR["Handler JAR\n(microservice)"]
+  HandlerJAR["Capabilities JAR\n(handler implementations)"]
   RemoteMicrolith["Remote Microlith\n(another EventBob process)"]
 
   Spring -->|depends on contracts from| Core
