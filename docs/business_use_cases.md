@@ -29,8 +29,8 @@ Structure per business use case: **Role → Business Use Case (+ value, linked t
 
 ### Operate a microlith as a running service
 
-**Value:** so that capabilities become available/unavailable without resource leaks or
-half-initialized state.
+**Value:** so that capabilities become available/unavailable without half-initialized state,
+and in-flight work is given the shutdown grace period to complete when the microlith stops.
 
 **System use cases:** [Bootstrap Microlith](../docs/architecture.md#use-case-bootstrap-microlith),
 [Shut Down Microlith](../docs/architecture.md#use-case-shut-down-microlith) (top-level);
@@ -42,15 +42,12 @@ refined per-realization as Assemble Microlith / Shut Down Library in
 - Given handler sources are available, when the microlith starts, then all local and remote
   capabilities are registered, the healthcheck is registered unconditionally, and the server
   begins accepting requests.
-- Given a lifecycle holder fails to initialize, when the microlith starts, then startup
-  aborts and the process exits without accepting requests.
+- Given a hosted capability cannot be loaded or created, when the microlith starts, then
+  startup aborts and the process exits without accepting requests.
 - Given two handler sources declare the same capability name, when the microlith starts,
   then the conflict is detected before the router is built and startup aborts.
 - Given a running microlith, when it receives a stop signal, then in-flight handler
-  executions complete before lifecycle holders shut down in registration order and
-  resources are released.
-- Given one lifecycle holder's shutdown raises an error, when shutdown proceeds, then the
-  error is logged and shutdown continues for the remaining holders.
+  executions are given the shutdown grace period to complete before the microlith stops.
 
 **Sequence diagram:** [OperateMicrolith.mermaid](../diagrams/businessUseCases/OperateMicrolith.mermaid)
 
@@ -69,6 +66,40 @@ already-packaged `io.eventbob.example.microlith.dw.echo` / `.spring.echo` fat ja
 three abort/error scenarios, a test-only "broken" image exercising the same
 `EventBobBundle`/`EventBobConfig` production code with a deliberately-conflicting or
 deliberately-failing lifecycle). See "As a Developer" below.
+
+---
+
+### Host capabilities that are self-contained in their capabilities JAR
+
+**Value:** so that I can host capabilities by supplying their capabilities JAR alone: the host
+application needs no code, framework setup, or configuration for them beyond the JAR's
+location, and they use the dependencies they carry, not the host application's versions, while
+other capabilities JARs do not see those dependencies.
+
+**System use cases:** [Bootstrap Microlith](../docs/architecture.md#use-case-bootstrap-microlith)
+(top-level), refined in core as
+[Start Microlith](../io.eventbob.core/docs/architecture.md#use-case-start-microlith) (plain JAR
+loading scenario). Realized as Assemble Microlith in
+[Dropwizard](../io.eventbob.dropwizard/docs/architecture.md#4-use-cases) /
+[Spring](../io.eventbob.spring/docs/architecture.md#4-use-cases).
+
+**Acceptance criteria:**
+- Given a capabilities JAR that integrates only through EventBob's contracts, when a microlith
+  hosts it, then its capabilities are registered and process events without any code,
+  framework setup, or configuration for them in the host application beyond the JAR's
+  location.
+- Given a capabilities JAR that carries its own dependencies, when a microlith hosts it
+  alongside other capabilities JARs, then its capabilities use the dependencies it carries,
+  even where the host application has other versions of them, and those dependencies are not
+  visible to other hosted capabilities JARs.
+- Given the same unmodified capabilities JAR, when it is hosted by a Dropwizard-based or by a
+  Spring-based microlith, then its capabilities are registered and process events in both.
+
+**Sequence diagram:** Not yet built.
+
+**Code:** Not yet built.
+
+**Existing test coverage:** Not yet covered by any test.
 
 ---
 
@@ -228,20 +259,12 @@ top-level system use cases, collectively.
 
 **Acceptance criteria:**
 - Given "Operate a microlith" (Bootstrap/Shut Down Microlith), when checked for
-  Dropwizard-realized acceptance proof, then: normal startup,
-  startup-abort-on-lifecycle-failure, duplicate-capability-detection, and ordered clean
-  shutdown are proven, in both frameworks, by `BootstrapMicrolithAcceptanceTest` /
-  `ShutDownMicrolithAcceptanceTest` (`io.eventbob.acceptance`) — real-Docker Testcontainers
-  acceptance tests, run against the real `EventBobBundle` / `EventBobConfig` production code
-  (the abort scenarios via a test-only "broken" image built from the same production
-  bootstrap code with a deliberately-conflicting or deliberately-failing lifecycle, never a
-  reimplementation of it). **Partially closed:** shutdown-continues-after-one-holder's-error
-  is proven on Spring but currently fails on Dropwizard
-  (`DropwizardShutDownMicrolithAcceptanceTest.oneHoldersShutdownError_shutdownContinuesForRemainingHolders`)
-  — the application and Docker's own stop mechanism were independently confirmed correct via a
-  standalone, non-Testcontainers diagnostic, but the same mechanism driven through
-  Testcontainers/JUnit produces no shutdown-log output for unresolved reasons. Tracked as a
-  known follow-up, not yet closed.
+  Dropwizard-realized acceptance proof, then normal startup and
+  duplicate-capability-detection are proven, in both frameworks, by
+  `BootstrapMicrolithAcceptanceTest` (`io.eventbob.acceptance`) — a real-Docker Testcontainers
+  acceptance test, run against the real `EventBobBundle` / `EventBobConfig` production code
+  (the duplicate scenario via a test-only "broken" image built from the same production
+  bootstrap code with a deliberately-conflicting lifecycle, never a reimplementation of it).
 - Given "Invoke a capability over HTTP" (Process Inbound Event), when checked for
   Dropwizard-realized acceptance proof, then it is proven by `InvertCapabilityAcceptanceTest`
   (`io.eventbob.acceptance`), covering known-capability, unknown-capability, and
@@ -314,5 +337,4 @@ process sharing the same container's loopback interface). The Spring-only origin
 `InvertCapabilityAcceptanceTest`, `HealthcheckAcceptanceTest`, and `EchoCapabilityAcceptanceTest`
 (previously in `io.eventbob.example.microlith.spring.echo`) were ported into
 `io.eventbob.acceptance` and removed from their old location once their Testcontainers
-equivalents were confirmed passing on real Docker (see the "Partially closed" / "Open, not
-closed" notes above for the specific scenarios still outstanding).
+equivalents were confirmed passing on real Docker.

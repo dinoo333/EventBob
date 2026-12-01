@@ -4,7 +4,7 @@
 
 EventBob is a container framework for bundling multiple microservices into a single deployable process (a microlith) to
 eliminate the chatty-application anti-pattern caused by excessive inter-microservice network calls. It loads
-microservice JARs in-process, discovers their declared capabilities, and routes events to them without network overhead.
+capabilities JARs in-process, discovers their declared capabilities, and routes events to them without network overhead.
 It also supports location transparency: capabilities hosted in remote microliths are registered and routed identically
 to local ones, so the routing layer is agnostic to handler location.
 
@@ -211,6 +211,12 @@ Scenarios:
   startup aborts; the process exits without accepting requests.
 - Alternate scenario: duplicate capability names across sources then the wiring configuration detects the conflict
   before building the router; startup aborts.
+- "TODO: alternate scenario — a self-contained capabilities JAR is hosted: then the JAR is loaded in its own class
+  loader that delegates child-first, except for EventBob's contracts and the JDK, which always resolve from the host;
+  its capabilities are registered using only EventBob's contracts; its own libraries take precedence over the host's
+  copies and are invisible to other capabilities JARs."
+- "TODO: alternate scenario — a hosted capability cannot be loaded or created: then startup aborts; the process exits
+  without accepting requests."
 
 ### Use Case: Process Inbound Event
 
@@ -294,5 +300,9 @@ Scenarios:
   loader is closed, so handlers can reference their own classes during cleanup.
 - Blocking close contract: the router's close operation must await completion of in-flight handlers before returning, so
   callers can safely invoke lifecycle shutdown and release class loaders without use-after-free on handler classes.
+  "TODO: close awaits only in-flight handlers that finish within the shutdown grace period."
 - Isolated lifecycle contexts per capability: each lifecycle holder in a microlith application creates its own isolated
   framework context; no beans are shared between lifecycle holders.
+- "TODO: invariant — self-contained capabilities JARs: a hosted capabilities JAR depends on nothing outside itself
+  except EventBob's contracts and the JDK; its own libraries take precedence over the host's copies and are invisible to
+  other capabilities JARs, while EventBob's contracts and the JDK always resolve from the host."

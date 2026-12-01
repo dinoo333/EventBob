@@ -80,6 +80,23 @@ loaders.
   `URLClassLoader` instances created during `processJar()` are not tracked and are not closed explicitly. They are
   garbage-collected when no longer reachable, which is acceptable for the current POJO-handler use case but means JAR
   file handles are held until GC. Status: known limitation.
+  "TODO: 'Host capabilities that are self-contained in their capabilities JAR' requires each per-JAR class loader to
+  stay open while its capabilities are registered; `JarHandlerLoader.processJar()` actually closes it right after
+  scanning (try-with-resources), contrary to this bullet, so resources in that JAR (and any class not already defined
+  during scanning) are unavailable when events are processed."
+
+- "TODO: 'Host capabilities that are self-contained in their capabilities JAR' requires a capabilities JAR's own
+  libraries to take precedence over the host classpath's copies, while EventBob's contracts and the JDK always resolve
+  from the host; both per-JAR loaders delegate parent-first to the class loader of `EventHandler`/`HandlerLifecycle`,
+  so the host classpath's copies take precedence today: classes present in both resolve from the host, the rest from
+  the JAR."
+
+- "TODO: the revised 'Operate a microlith as a running service' startup-abort criterion requires startup to abort when
+  a hosted capability's class or its capabilities JAR cannot be loaded; `JarHandlerLoader.processClassEntry()` logs
+  `ClassNotFoundException`/`NoClassDefFoundError` at FINE and skips the class, and since a shaded capabilities JAR may
+  legitimately contain unloadable classes of optional library features, only capability classes may trigger the
+  abort. `JarHandlerLoader.processJar()` catches `ZipException` for a malformed JAR, logs WARNING
+  `Malformed JAR file, skipping` and continues, which the criterion forbids."
 
 - **JAR paths have no resolution strategy**: Both loaders accept `Collection<Path>` directly. Callers are responsible
   for resolving absolute vs relative paths. No built-in classpath-relative or home-directory-relative resolution.

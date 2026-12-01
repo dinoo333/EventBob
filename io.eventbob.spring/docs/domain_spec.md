@@ -17,7 +17,7 @@ serves as the microlith's internal routing hub.
 ### Explicit non-goals
 
 - Not responsible for event routing logic; that belongs to the Event Routing Core context
-- Not a handler implementation; handler business logic ships in separate microservice JARs
+- Not a handler implementation; handler business logic ships in separate capabilities JARs
 - Not a general HTTP proxy or API gateway; it exposes exactly one routing endpoint
 - Not responsible for authentication, authorisation, or rate-limiting at the HTTP boundary
 - Not a configuration system; all handler sources are provided by the importing microlith application
