@@ -17,8 +17,13 @@ architecture.md use case. Such an entry still may not invent or redefine system 
 it may only point at existing system use cases and assert business-level requirements about
 them (e.g., that they hold identically across realizations).
 
-Structure per business use case: **Role → Business Use Case (+ value, linked to
-`architecture.md`) → Acceptance Criteria → Sequence Diagram (code/test citations).**
+Structure per business use case: **Role → Business Use Case (+ Value) → System Use Cases →
+Acceptance Criteria → Sequence Diagram → Code → Existing Test Coverage.**
+
+A cross-cutting entry (documenting a property that holds *across* other use cases rather than
+being a use case of its own) uses **Applies to** in place of **Value**/**System use cases**,
+since it has neither of its own — see "Cross-cutting: Capability Invocation, Event
+Construction, and Remote Dispatch Behavior Compose Independently" below.
 
 > **Status:** Sequence diagrams (layer 4) are now built under `diagrams/businessUseCases/`,
 > each with `alt`/`else` branches matching the acceptance criteria below one-for-one.
@@ -69,6 +74,309 @@ already-packaged `io.eventbob.example.microlith.dw.echo` / `.spring.echo` fat ja
 three abort/error scenarios, a test-only "broken" image exercising the same
 `EventBobBundle`/`EventBobConfig` production code with a deliberately-conflicting or
 deliberately-failing lifecycle). See "As a Developer" below.
+
+---
+
+### Ensure a configured behavior is invoked for every matching capability invocation (Capability Invocation Behavior)
+
+**Value:** so that operators can attach configured behavior to capability invocations,
+matched by capability name, without modifying the capability's own handler code — and so
+that turning a baseline behavior off for a subset of capabilities is done by declaring a
+narrower aspect earlier in the same aspect set, there being no suppress/exclude construct in
+the configuration at all.
+
+**System use cases:** [Process Inbound Event](../docs/architecture.md#use-case-process-inbound-event)
+(carries the "configured cross-cutting behavior... behavior configured for the matched
+capability (by name)..." alternate scenario — this business use case draws only on its
+capability-name-matched, around-invocation portion; the route-matched, request/response-
+construction portion of the same scenario belongs to the business use case below),
+[Dispatch Between Local Capabilities](../docs/architecture.md#use-case-dispatch-between-local-capabilities)
+(carries the "configured cross-cutting behavior... behavior configured for the invoked
+capability's name is invoked around the local invocation, the same as for an inbound HTTP
+invocation" alternate scenario).
+
+**Acceptance criteria:**
+- Given a configured aspect matching a capability's name, when that capability is invoked,
+  then the configured behavior is invoked as part of processing that invocation, regardless
+  of which handler implements the capability.
+- Given a configured aspect whose pattern is `echo` and a capability named `echo-service`,
+  when that capability is invoked, then that aspect does not apply — a pattern applies only
+  when it matches the capability's entire name, not a prefix or any other part of it.
+- Given an interceptor is packaged in a JAR the microlith lists, and the aspects file
+  (`aspects.yml`) names that interceptor for a capability-name pattern, when a capability
+  matching the pattern is invoked, then the interceptor is invoked. The operator chooses which
+  capabilities it applies to by editing the aspects file only. That file is kept outside
+  every JAR.
+- Given more than one capability-invocation aspect's pattern matches a capability's name,
+  when that capability is invoked, then exactly one of the capability-invocation aspects
+  applies — the first matching aspect in declaration order — and the other matching aspects
+  are ignored entirely: none of their behaviors or behavior settings take effect.
+- Given the aspect that applies declares several behaviors, when that capability is invoked,
+  then all of them are invoked, in the order that winning aspect's own behavior list declares
+  them — including any behavior its list declares more than once, which is invoked once per
+  occurrence; where a behavior wraps the invocation, the first-declared behavior is the
+  outermost.
+- Given an aspect intended to match broadly and an aspect intended to match narrowly both
+  match a capability's name, and the narrowly-intended aspect is declared first, when that
+  capability is invoked, then none of the broadly-intended aspect's behaviors are invoked —
+  the earlier-declared aspect replaces it outright rather than adding to it.
+- Given no aspect matches, when invoked, then no additional behavior is invoked.
+
+> **Retired criterion (not dropped by accident):** an earlier acceptance criterion here read
+> "Given a capability has multiple versions, when invocation-scoped behavior is matched, then
+> matching is by name alone — all versions receive the same behavior." A capability is
+> identified by name alone and carries no version (see `domain_spec.md`'s Capability entry and
+> its capability-uniqueness invariant; `Capability.version()` was removed in commit
+> `6122b1e`), so that criterion has nothing left to contrast name-only matching against.
+> Routing, discovery, and duplicate detection are keyed on the capability's name alone. The
+> criterion's surviving content is already guaranteed above: the first criterion keys matching
+> on the capability's name and holds regardless of which handler implements it, and the second
+> states the name-keyed selection rule among competing aspects. No guarantee was lost.
+
+**Sequence diagram:** TODO — not yet created. The mechanism is now implemented (see Code
+below), so this is an open documentation gap rather than a pending dependency.
+
+**Code:** `io.eventbob.core.EventBob` (`Builder#capabilityAspect` registration,
+`EventBob.CapabilityAspect` — a pattern plus that aspect's own ordered behavior list —
+`selectInterceptors`, `weave`, `weaveAll`), `io.eventbob.core.CapabilityInterceptor`. The
+configuration-driven path lives in the infrastructure library modules, duplicated per module:
+`AspectsConfigLoader` (reads the `capabilities:` section), `CapabilityAspectResolver`
+(resolves declared interceptor names against one flat name-to-instance registry),
+`NamedInterceptor` (the name an application attaches to an interceptor it contributes), and
+the wiring that calls them — `EventBobConfig` (`io.eventbob.spring`, path from the
+`eventbob.aspects.config` property) and `EventBobBundle` (`io.eventbob.dropwizard`, path from
+its `aspectsConfigPath` argument).
+**Scope limit:** the Value's operator-facing half is delivered for the one interceptor the
+framework ships, `capabilityLoggingInterceptor`: an operator attaches it to whichever
+capability names they choose by editing the aspects file alone, with no Java change and no
+redeployment of handler code. It is not delivered for a custom interceptor, which still needs
+a one-time Java-side `NamedInterceptor` registration in the application's own wiring before
+any name in the aspects file can resolve to it; once registered, which capabilities it applies
+to is configuration alone again. Two further limits: only the `capabilities:` section is
+implemented — `eventBuilder:` and `remoteDispatchers:` are read past in silence — and
+`io.eventbob.example/release/aspects.yml` is read by no code today, since no example or
+acceptance application names an aspects path, so every one of them runs with no aspects at
+all. The loading mechanism, decided via `/bet`, is documented in
+`io.eventbob.core/docs/implementation_notes.md` §3 (status: closed for the `capabilities:`
+section).
+
+**Existing test coverage:** unit level only — no acceptance-level (real-Docker) coverage yet.
+Two registration paths are evidenced separately, and each citation below is labelled with the
+one it belongs to. **Programmatic path** (Java-side `Builder#capabilityAspect`): `EventBobTest`
+(`io.eventbob.core`). **Configuration-driven path** (aspects file): `AspectsConfigLoaderTest`,
+`CapabilityAspectResolverTest`, and `EventBobBundleTest`/`EventBobConfigTest` — each existing
+in both `io.eventbob.dropwizard` and `io.eventbob.spring`; the two loader/resolver test classes
+are identical per module down to method names and bodies, so a single method name below names
+both copies. Per acceptance criterion:
+- "configured behavior is invoked... regardless of which handler implements the capability" —
+  *programmatic:*
+  `interceptorRunsAroundHandlerRegardlessOfWhichHandlerImplementsCapability`. Evidences the
+  provable reading of this criterion: one aspect pattern spanning two capability names backed
+  by two different handlers yields the same behavior for each. The stricter reading — one
+  capability name, two different handlers — cannot be exercised, since a name maps to exactly
+  one handler by construction. *Configuration-driven:*
+  `shouldInvokeInterceptorConfiguredInTheAspectsFile`, the strongest evidence for this path —
+  it writes a real aspects file to a temporary directory declaring one aspect for the
+  capability name `stub`, registers no aspect programmatically at all, builds the real router
+  through the production wiring method, dispatches a real event to `stub`, and asserts both
+  that the behavior ran exactly once and that its effect reached the response payload. The
+  interceptor it attaches is application-contributed, so this evidences attachment driven by
+  configuration — not a Java-free path for a custom interceptor, which the Scope limit above
+  states it is not.
+- "applies only when it matches the capability's entire name" — *programmatic:*
+  `aspectPatternRequiresFullMatchNotPrefixMatch`, which attaches a pattern `echo` and invokes
+  `echo-service`. *Configuration-driven:* no separate evidence; matching is core's and is not
+  re-proven here.
+- "an interceptor packaged in a listed JAR is attached by the aspects file alone" — **not
+  delivered yet, no coverage.** Today a custom interceptor needs a one-time Java-side
+  registration before any name in the aspects file can resolve to it (see the Scope limit
+  below). The criterion states the intended product behavior; the code is to change to meet it.
+- "exactly one... the first matching aspect in declaration order... the other matching aspects
+  are ignored entirely" — *programmatic:*
+  `firstMatchingAspectWinsAndLaterMatchingAspectContributesNothing`.
+  Evidences the "none of their behaviors take effect" half. The "or behavior settings" half has
+  no evidence yet and cannot have any today: a behavior carries no settings to leak. The clause
+  stands because it states what the selection guarantees, not what is currently observable.
+  *Configuration-driven:* the selection rule itself is core's and is not re-proven here; what
+  the configuration path adds is that the declared order first-match-wins depends on survives
+  loading intact — `shouldLoadDeclaredAspectsInDeclarationOrder` (parsed aspects come out in
+  file order) and `shouldPreserveAspectDeclarationOrder` (resolution preserves that order).
+- "all of them are invoked, in the order that winning aspect's own behavior list declares
+  them... invoked once per occurrence... the first-declared behavior is the outermost" —
+  *programmatic:* `winningAspectBehaviorsNestOutermostFirstIncludingDuplicates`, asserting an
+  exact enter/exit/handler trace for a list declaring one behavior twice.
+  *Configuration-driven:* the per-occurrence invocation is core's, as above; the configuration
+  path evidences that nothing is collapsed on the way in — `shouldResolveEachNameToItsRegisteredInstance`
+  (within-aspect declared order preserved), `shouldKeepRepeatedInterceptorNameAsSeparateEntries`
+  (a name declared twice inside one aspect stays two parsed entries, never deduped) and
+  `shouldKeepRepeatedNameWithinOneAspectAsRepeatedInstances` (those entries resolve to the same
+  shared instance, once per occurrence).
+- "the earlier-declared aspect replaces it outright rather than adding to it" —
+  *programmatic:* `broadAspectDeclaredAfterNarrowOneDoesNotApply`, which also evidences that the
+  later-declared aspect is merely unselected rather than disabled, by showing it still applies
+  to a capability no earlier aspect matches. *Configuration-driven:* no separate evidence; this
+  criterion rests entirely on declaration order, whose survival through loading is cited under
+  the second criterion above.
+- "Given no aspect matches... no additional behavior is invoked" — *programmatic:*
+  `noMatchingAspectInvokesNoAdditionalBehavior`. *Configuration-driven:*
+  `shouldAttachNoAspectsWhenNoAspectsFileIsConfigured` evidences the adjacent — not identical —
+  case of no aspects file being configured at all, asserting end-to-end that the response
+  payload passes through unchanged. The declared-but-unmatched case is the programmatic
+  citation's.
+
+Proven behavior that no acceptance criterion above claims:
+- The Value's second half — turning a baseline behavior off by declaring a narrower aspect
+  earlier, with no suppress/exclude construct — is evidenced by
+  `emptyInterceptorListStillWinsSelectionAndSuppressesTheBaseline`. This traces to the Value
+  text, not to any criterion. That the idiom is expressible from configuration — an aspect
+  declaring an empty interceptor list is kept rather than dropped, which is what makes it able
+  to shadow a broader aspect declared after it — is evidenced by
+  `shouldKeepAspectDeclaringAnEmptyInterceptorList`, `shouldKeepAspectOmittingTheInterceptorsKey`
+  and `shouldKeepAspectWithNoInterceptors`.
+- `interceptorFailureFlowsThroughOnErrorPath` evidences behavior that no criterion here
+  states and no canonical doc yet defines. It is a known documentation gap owned elsewhere
+  (`io.eventbob.core/docs/implementation_notes.md` §5) and is deliberately not defined
+  here — this file points at canonical docs, it does not originate them.
+- Configuration-time validation, programmatic path:
+  `builderValidatesCapabilityAspectPatternNotBlank`,
+  `builderValidatesCapabilityAspectInterceptorsNotNull`,
+  `builderRejectsMalformedCapabilityAspectPatternAtConfigurationTime`.
+- Configuration-time validation, configuration-driven path — every one of these fails before
+  the router is built, never while an event is being routed, which no criterion above states:
+  a configured file that cannot be read (`shouldFailWhenTheConfiguredAspectsFileDoesNotExist`,
+  `shouldFailWhenTheConfiguredFileDoesNotExist`), malformed YAML
+  (`shouldRejectMalformedYamlWithoutLeakingTheYamlLibrarysException`), a section not shaped as
+  required (`shouldRejectEntryMissingTheNameKey`, `shouldRejectNonStringName`,
+  `shouldRejectNonStringInterceptorListElement`, `shouldRejectCapabilitiesThatIsNotList`,
+  `shouldRejectEntryThatIsNotMapping`, `shouldRejectInterceptorsThatIsNotList`), a declared
+  interceptor name the registry does not hold (`shouldRejectUnknownInterceptorNameNamingItAndTheKnownNames`,
+  `shouldRejectUnknownInterceptorNameAgainstAnEmptyRegistry`), an application-supplied name
+  colliding with a shipped one (`shouldFailWhenApplicationInterceptorNameCollidesWithShippedOne`),
+  and a malformed capability-name pattern reaching core's eager compilation
+  (`shouldReportMalformedCapabilityNamePatternAsPatternSyntaxError`).
+- Loader shape tolerance, also claimed by no criterion: `shouldLoadAspectsFromFileOnDisk`,
+  `shouldIgnoreSectionsBelongingToOtherAspectKinds` (the unimplemented `eventBuilder:` and
+  `remoteDispatchers:` sections load cleanly rather than failing),
+  `shouldNotCompileTheCapabilityNamePattern` (pattern compilation stays core's, so the loader
+  reports shape errors and core reports pattern errors), `shouldShareTheSameInstanceAcrossAspects`,
+  and the no-aspects-declared family (`shouldLoadNoAspectsWhenAspectsKeyIsMissing`,
+  `shouldLoadNoAspectsWhenCapabilitiesKeyIsAbsent`, `shouldLoadNoAspectsWhenCapabilitiesKeyIsNull`,
+  `shouldLoadNoAspectsWhenCapabilitiesListIsEmpty`, `shouldLoadNoAspectsFromAnEmptyDocument`,
+  `shouldResolveNoAspectsFromNoDefinitions`). These belong to the loading mechanism documented
+  in `io.eventbob.core/docs/implementation_notes.md` §3, not to any criterion here.
+
+---
+
+### Ensure correlation, authorization context, validation, and transformation are applied consistently as events are built along a route (Event Construction Behavior)
+
+**Value:** so a request and its response/downstream calls can be tied together,
+authorization context flows and is cleaned up correctly, and events are
+validated/transformed consistently — based on route, since these concerns depend on where
+an event is going, not which capability it invokes.
+
+**System use cases:** [Process Inbound Event](../docs/architecture.md#use-case-process-inbound-event)
+(carries the "configured cross-cutting behavior... invoked around invocation and around
+request/response construction" alternate scenario).
+
+**Acceptance criteria:**
+- Given an aspect matching an event's route, when the outbound request is constructed, then
+  each behavior that aspect configures (correlation propagation, authorization propagation,
+  validation, transformation) applies, each producing an effect observable in the constructed
+  event.
+- Given an aspect matching a route, when the response (or a downstream call it triggers) is
+  constructed, then each behavior that aspect configures applies, including
+  authorization-context cleanup.
+- Given an authorization context was established for a request, when a later, unrelated
+  request is constructed, then that later request does not carry the prior request's
+  authorization context.
+- Given a correlation id was established for a request, when its response or a downstream
+  call is constructed along the same route, then the same correlation id is present.
+- Given more than one event-construction aspect's pattern matches an event's route, when the
+  event is constructed, then exactly one of the event-construction aspects applies — the
+  first matching aspect in declaration order — and the other matching aspects are ignored
+  entirely: none of their behaviors or behavior settings take effect.
+- Given the event-construction aspect that applies declares behaviors for request
+  construction, for response construction, or for only one of the two, when the event is
+  constructed, then both construction phases draw on that same single aspect — one aspect is
+  selected per route, not one per phase, and an empty list for a phase means no behavior
+  applies in that phase rather than selection falling through to another aspect.
+- Given an aspect intended to match broadly and an aspect intended to match narrowly both
+  match a route, and the narrowly-intended aspect is declared first, when the event is
+  constructed, then none of the broadly-intended aspect's behaviors apply — the same
+  replacement rule as Capability Invocation Behavior.
+- Given no aspect matches, then no route-scoped construction behavior applies.
+
+**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
+
+**Code:** TODO — not yet implemented.
+
+**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
+business use case is documented, per the top-down TDD approach.
+
+---
+
+### Ensure calls to remote capabilities can have configured behavior attached (Remote Dispatch Behavior)
+
+**Value:** so that operators can attach configured behavior to calls made to remote
+capabilities, matched by route and transport, without modifying the calling or called
+capability's own code.
+
+**System use cases:** [Forward Event to Remote Capability](../docs/architecture.md#use-case-forward-event-to-remote-capability)
+(carries the "configured behavior... invoked as part of making the call" alternate
+scenario).
+
+**Acceptance criteria:**
+- Given an aspect matching a route over a transport, when a remote call is made, then the
+  configured behavior is invoked as part of making that call.
+- Given more than one remote-dispatch aspect's pattern matches a route over a transport, when
+  a remote call is made, then exactly one of the remote-dispatch aspects applies — the first
+  matching aspect in declaration order — and the other matching aspects are ignored entirely:
+  none of their behaviors or behavior settings take effect.
+- Given the aspect that applies declares several behaviors, when a remote call is made, then
+  all of them are invoked, in the order that winning aspect's own behavior list declares them
+  — including any behavior its list declares more than once, which is invoked once per
+  occurrence; where a behavior wraps the call, the first-declared behavior is the outermost.
+- Given an aspect intended to match broadly and an aspect intended to match narrowly both
+  match a route over a transport, and the narrowly-intended aspect is declared first, when a
+  remote call is made, then none of the broadly-intended aspect's behaviors are invoked — the
+  same replacement rule as Capability Invocation Behavior.
+- Given no aspect matches, then no additional behavior is invoked.
+
+**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
+
+**Code:** TODO — not yet implemented.
+
+**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
+business use case is documented, per the top-down TDD approach.
+
+---
+
+### Cross-cutting: Capability Invocation, Event Construction, and Remote Dispatch Behavior Compose Independently
+
+**Applies to:** [Capability Invocation Behavior](#ensure-a-configured-behavior-is-invoked-for-every-matching-capability-invocation-capability-invocation-behavior),
+[Event Construction Behavior](#ensure-correlation-authorization-context-validation-and-transformation-are-applied-consistently-as-events-are-built-along-a-route-event-construction-behavior),
+[Remote Dispatch Behavior](#ensure-calls-to-remote-capabilities-can-have-configured-behavior-attached-remote-dispatch-behavior)
+above — this entry documents a property of those three use cases, not a business want of its
+own; it has no Role or Value of its own.
+
+**Acceptance criteria:**
+- Given a single event's processing involves configured aspects organized under more than one
+  of the three use cases above, when it is processed, then each of those use cases
+  independently applies its own single winning aspect — first-match-wins selects one aspect
+  within a single aspect set, never one aspect across the three.
+- Given capability-invocation, event-construction, and remote-dispatch behavior attach at
+  different stages of request processing (around a capability invocation, around
+  request/response construction along a route, and around an eventual remote call,
+  respectively), when a single real request passes through more than one of those stages, then
+  all three kinds of configured behavior may legitimately apply to it — they are not mutually
+  exclusive alternatives.
+
+**Sequence diagram:** TODO — not yet created; to be added once this mechanism is implemented.
+
+**Code:** TODO — not yet implemented.
+
+**Existing test coverage:** TODO — none yet; acceptance tests are the next step after this
+business use case is documented, per the top-down TDD approach.
 
 ---
 
@@ -275,10 +583,13 @@ top-level system use cases, collectively.
   whole "echo" response (not just the "upper" half) resolves as a top-level error event, since
   the timeout is thrown directly out of `EchoService#processEcho`'s uncaught outer
   `dispatcher.send(...)` call rather than being caught and concatenated like the HTTP-error
-  cases above. The async-dispatch-returns-a-future-immediately criterion is proven at unit
-  level by a new `EventBobTest` test exercising the real `EventBob#processEvent` with a
-  `CountDownLatch`-blocked handler, asserting the returned future is not done immediately after
-  the call returns.
+  cases above. The async-dispatch-returns-a-future-immediately criterion is **not yet proven**
+  against `Dispatcher#send` directly, despite this business use case's own "Code:" field
+  naming `Dispatcher` as the mechanism: the only test exercising this shape, a new `EventBobTest`
+  test with a `CountDownLatch`-blocked handler asserting the returned future is not done
+  immediately after the call returns, exercises `EventBob#processEvent` (the inbound-HTTP entry
+  point) — a related but distinct entry point, not `Dispatcher#send`'s bare async variant. Open
+  gap, not yet closed.
 - Given "Check that the microlith is alive" (Process Inbound Event), when checked for
   Dropwizard-realized acceptance proof, then it is proven by `HealthcheckAcceptanceTest`
   (`io.eventbob.acceptance`), covering payload-omitted and explicit-null-payload cases in both

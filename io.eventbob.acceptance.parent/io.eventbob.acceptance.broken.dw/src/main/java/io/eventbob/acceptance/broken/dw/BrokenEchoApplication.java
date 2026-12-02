@@ -23,6 +23,8 @@ public class BrokenEchoApplication extends Application<Configuration> {
   private final EventBobBundle bundle = new EventBobBundle(
       null,
       BrokenMode.lifecycles(),
+      null,
+      null,
       null
   );
 

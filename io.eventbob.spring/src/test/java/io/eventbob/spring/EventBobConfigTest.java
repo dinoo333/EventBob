@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.eventbob.core.Capability;
+import io.eventbob.core.CapabilityInterceptor;
 import io.eventbob.core.Dispatcher;
 import io.eventbob.core.Event;
 import io.eventbob.core.EventBob;
@@ -11,12 +12,20 @@ import io.eventbob.core.EventBuilder;
 import io.eventbob.core.EventHandler;
 import io.eventbob.core.HandlerLifecycle;
 import io.eventbob.core.LifecycleContext;
+import io.eventbob.spring.adapter.NamedInterceptor;
 import io.eventbob.spring.adapter.RemoteCapability;
 import io.eventbob.spring.handlers.HealthcheckHandler;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.PatternSyntaxException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class EventBobConfigTest {
 
@@ -26,7 +35,7 @@ class EventBobConfigTest {
         new RemoteCapability("remote-upper", URI.create("http://localhost:8080"))
     );
 
-    EventBobConfig config = new EventBobConfig(null, null, remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(null, null, remoteCapabilities, null, null);
     HttpClient httpClient = config.httpClient();
     HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
 
@@ -37,7 +46,7 @@ class EventBobConfigTest {
 
   @Test
   void shouldHandleNullRemoteCapabilities() {
-    EventBobConfig config = new EventBobConfig(null, null, null);
+    EventBobConfig config = new EventBobConfig(null, null, null, null, null);
 
     HttpClient httpClient = config.httpClient();
     HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
@@ -48,7 +57,7 @@ class EventBobConfigTest {
 
   @Test
   void shouldCreateHttpClientBean() {
-    EventBobConfig config = new EventBobConfig(null, null, null);
+    EventBobConfig config = new EventBobConfig(null, null, null, null, null);
 
     HttpClient httpClient = config.httpClient();
 
@@ -58,14 +67,14 @@ class EventBobConfigTest {
 
   @Test
   void shouldCreateHealthcheckHandlerBean() {
-    EventBobConfig config = new EventBobConfig(null, null, null);
+    EventBobConfig config = new EventBobConfig(null, null, null, null, null);
 
     assertThat(config.healthcheckHandler()).isNotNull();
   }
 
   @Test
   void shouldHandleEmptyHandlerJarPaths() {
-    EventBobConfig config = new EventBobConfig(List.of(), null, List.of());
+    EventBobConfig config = new EventBobConfig(List.of(), null, List.of(), null, null);
     HttpClient httpClient = config.httpClient();
     HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
 
@@ -81,7 +90,7 @@ class EventBobConfigTest {
         new RemoteCapability("remote-upper", URI.create("http://localhost:9001"))
     );
 
-    EventBobConfig config = new EventBobConfig(null, null, remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(null, null, remoteCapabilities, null, null);
     HttpClient httpClient = config.httpClient();
     HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
 
@@ -92,7 +101,8 @@ class EventBobConfigTest {
 
   @Test
   void shouldRegisterInlineLifecycleHandlers() {
-    EventBobConfig config = new EventBobConfig(null, List.of(new StubLifecycle()), null);
+    EventBobConfig config =
+        new EventBobConfig(null, List.of(new StubLifecycle()), null, null, null);
     HttpClient httpClient = config.httpClient();
     HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
 
@@ -107,7 +117,8 @@ class EventBobConfigTest {
         new RemoteCapability("stub", URI.create("http://localhost:9000"))
     );
     EventBobConfig config =
-        new EventBobConfig(null, List.of(new StubLifecycle()), remoteCapabilities);
+        new EventBobConfig(null, List.of(new StubLifecycle()), remoteCapabilities,
+            null, null);
     HttpClient httpClient = config.httpClient();
     HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
 
@@ -116,7 +127,131 @@ class EventBobConfigTest {
         .hasMessageContaining("stub");
   }
 
+  @Test
+  void shouldInvokeInterceptorConfiguredInTheAspectsFile(@TempDir Path tempDir) throws Exception {
+    Path aspectsFile = tempDir.resolve("aspects.yml");
+    Files.writeString(aspectsFile,
+        """
+        aspects:
+          capabilities:
+            - name: "stub"
+              interceptors:
+              - recordingInterceptor
+        """);
+    RecordingInterceptor recording = new RecordingInterceptor();
+    EventBobConfig config = new EventBobConfig(null, List.of(new StubLifecycle()), null,
+        aspectsFile.toString(),
+        List.of(new NamedInterceptor("recordingInterceptor", recording)));
+
+    try (EventBob eventBob = config.eventBob(config.healthcheckHandler(), config.httpClient())) {
+      Event response = eventBob
+          .processEvent(Event
+              .builder()
+              .source("client")
+              .target("stub")
+              .payload("hello")
+              .build(), (error, original) -> null)
+          .get(5, TimeUnit.SECONDS);
+
+      assertThat(recording.invocations).hasValue(1);
+      assertThat(response.getPayload()).isEqualTo("intercepted:hello");
+    }
+  }
+
+  @Test
+  void shouldAttachNoAspectsWhenNoAspectsFileIsConfigured() throws Exception {
+    EventBobConfig config =
+        new EventBobConfig(null, List.of(new StubLifecycle()), null, "   ", null);
+
+    try (EventBob eventBob = config.eventBob(config.healthcheckHandler(), config.httpClient())) {
+      Event response = eventBob
+          .processEvent(Event
+              .builder()
+              .source("client")
+              .target("stub")
+              .payload("hello")
+              .build(), (error, original) -> null)
+          .get(5, TimeUnit.SECONDS);
+
+      assertThat(response.getPayload()).isEqualTo("hello");
+    }
+  }
+
+  @Test
+  void shouldFailWhenTheConfiguredAspectsFileDoesNotExist(@TempDir Path tempDir) {
+    EventBobConfig config = new EventBobConfig(null, null, null,
+        tempDir
+            .resolve("typo-in-the-filename.yml")
+            .toString(), null);
+    HttpClient httpClient = config.httpClient();
+    HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
+
+    assertThatThrownBy(() -> config.eventBob(healthcheckHandler, httpClient))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("typo-in-the-filename.yml")
+        .hasCauseInstanceOf(NoSuchFileException.class);
+  }
+
+  @Test
+  void shouldFailWhenApplicationInterceptorNameCollidesWithShippedOne(@TempDir Path tempDir)
+      throws Exception {
+    Path aspectsFile = tempDir.resolve("aspects.yml");
+    Files.writeString(aspectsFile,
+        """
+        aspects:
+          capabilities:
+            - name: "stub"
+              interceptors:
+              - capabilityLoggingInterceptor
+        """);
+    EventBobConfig config = new EventBobConfig(null, null, null, aspectsFile.toString(),
+        List.of(new NamedInterceptor("capabilityLoggingInterceptor", new RecordingInterceptor())));
+    HttpClient httpClient = config.httpClient();
+    HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
+
+    assertThatThrownBy(() -> config.eventBob(healthcheckHandler, httpClient))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("capabilityLoggingInterceptor");
+  }
+
+  @Test
+  void shouldReportMalformedCapabilityNamePatternAsPatternSyntaxError(@TempDir Path tempDir)
+      throws Exception {
+    Path aspectsFile = tempDir.resolve("aspects.yml");
+    Files.writeString(aspectsFile,
+        """
+        aspects:
+          capabilities:
+            - name: "[unclosed-character-class"
+              interceptors:
+              - capabilityLoggingInterceptor
+        """);
+    EventBobConfig config = new EventBobConfig(null, null, null, aspectsFile.toString(), null);
+    HttpClient httpClient = config.httpClient();
+    HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
+
+    assertThatThrownBy(() -> config.eventBob(healthcheckHandler, httpClient))
+        .isInstanceOf(PatternSyntaxException.class);
+  }
+
   // --- stubs ---
+
+  static class RecordingInterceptor implements CapabilityInterceptor {
+    private final AtomicInteger invocations = new AtomicInteger();
+
+    @Override
+    public Event intercept(Event event, EventBuilder eventBuilder, Dispatcher dispatcher,
+                           EventHandler next) {
+      invocations.incrementAndGet();
+      Event response = next.handle(event, eventBuilder, dispatcher);
+      return Event
+          .builder()
+          .source(response.getSource())
+          .target(response.getTarget())
+          .payload("intercepted:" + response.getPayload())
+          .build();
+    }
+  }
 
   @Capability("stub")
   static class StubHandler implements EventHandler {

@@ -133,6 +133,14 @@ Components:
   declaration.
 - Remote capability declaration: a configuration value object mapping a capability name to a remote endpoint URI.
 - Healthcheck handler: a built-in capability registered unconditionally by the wiring configuration.
+- Aspect configuration reader: reads the capability-name-keyed aspect section of `aspects.yml`, in declared order.
+  It ignores the sections for aspect kinds that are not yet implemented.
+- Interceptor registry: maps each interceptor name to one instance. Today it holds the library's interceptors and the
+  application's. TODO: the JAR scanner is to fill it instead.
+- Aspect resolver: resolves each declared interceptor name against the registry, preserving declared order and repetition,
+  and fails on a name the registry does not hold.
+- Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
+  capability invocations an aspect attaches it to, without altering them.
 
 Inbound Layer Dependencies: io.eventbob.example.microlith.*
 Outbound Layer Dependencies: io.eventbob.core
@@ -159,6 +167,14 @@ Components:
   declaration.
 - RemoteCapability: a configuration value object mapping a capability name to a remote endpoint URI.
 - HealthcheckHandler: a built-in capability registered unconditionally by EventBobBundle.
+- Aspect configuration reader: reads the capability-name-keyed aspect section of `aspects.yml`, in declared order.
+  It ignores the sections for aspect kinds that are not yet implemented.
+- Interceptor registry: maps each interceptor name to one instance. Today it holds the library's interceptors and the
+  application's. TODO: the JAR scanner is to fill it instead.
+- Aspect resolver: resolves each declared interceptor name against the registry, preserving declared order and repetition,
+  and fails on a name the registry does not hold.
+- Logging interceptor: a built-in cross-cutting behavior that records entry to and completion or failure of the
+  capability invocations an aspect attaches it to, without altering them.
 
 Inbound Layer Dependencies: io.eventbob.example.microlith.dw.*
 Outbound Layer Dependencies: io.eventbob.core
@@ -211,6 +227,23 @@ Scenarios:
   startup aborts; the process exits without accepting requests.
 - Alternate scenario: duplicate capability names across sources then the wiring configuration detects the conflict
   before building the router; startup aborts.
+- Alternate scenario: aspect configuration present then the capability-name-keyed aspects are loaded as an ordered
+  sequence, preserving the order declared in configuration as the evaluation order used at matching time; nothing
+  re-orders, merges, or de-duplicates entries, and a behavior name repeated within one aspect stays repeated; each
+  declared behavior name is resolved against the interceptor registry; the resolved aspects are attached to the router
+  before it is built.
+- Alternate scenario: no aspect configuration requested then no aspect is attached and nothing is read; the microlith
+  starts normally. This is a distinct outcome from an aspect configuration that was requested but could not be
+  honoured, below — a deployment that asked for aspects never silently starts without them.
+- Alternate scenario: aspect configuration cannot be honoured then startup aborts before the router is built, for any
+  of: the requested configuration file is absent or unreadable; it is not well-formed; its capability-name-keyed
+  section is not shaped as required; it names a behavior the registry does not hold; it declares a capability-name
+  pattern that is not a valid pattern; or the library-shipped and application-contributed behaviors claim the same
+  name. Every one of these is reported at configuration time rather than when an event is first routed.
+- "TODO: alternate scenario — route-keyed and route-and-transport-keyed aspect sets are loaded on the same terms as
+  the capability-name-keyed set above, each as its own ordered sequence. Both sets remain unimplemented: their
+  sections are currently read past in silence rather than rejected, so a configuration file declaring them loads
+  without error and without effect."
 
 ### Use Case: Process Inbound Event
 
@@ -228,6 +261,17 @@ Scenarios:
   caller.
 - Alternate scenario: handler raises a failure then the error callback is applied; the error event is serialised and
   returned.
+- Alternate scenario: configured cross-cutting behavior then behavior configured for the matched capability (by name)
+  and for the event's route (by source/target) is invoked around invocation and around request/response construction,
+  in addition to the handler's own processing.
+  Capability-name-keyed behavior is realised by interceptors that wrap the invocation. The domain spec defines how an
+  aspect is selected and how its interceptors are ordered (*Aspect selection*, *Interceptor*). The business use cases
+  state the guarantees.
+  TODO: route-keyed behavior works differently.
+  - Each route-keyed aspect set selects its own aspect, independently of the capability-name selection.
+  - Route-keyed behaviors do not wrap an invocation. They act in the stated order on the event being built.
+  - The selected aspect keeps separate request and response lists. One aspect applies per route, and the response step
+    does not select again.
 
 ### Use Case: Forward Event to Remote Capability
 
@@ -242,6 +286,11 @@ Scenarios:
   applies the error callback; the error event is returned to the original caller.
 - Alternate scenario: network failure then the transport exception is wrapped in a handling failure; if interrupted the
   interrupt flag is restored; the error is propagated to the caller.
+- Alternate scenario: configured behavior then behavior configured for the route and transport is invoked as part of
+  making the call, in addition to the call's own forwarding logic.
+  TODO: route and transport together form the matching key, in an aspect set of their own.
+  - The first matching aspect applies, and its behaviors wrap the call. The first listed is the outermost.
+  - Selection is independent of the aspects selected for the invocation and for event construction.
 
 ### Use Case: Dispatch Between Local Capabilities
 
@@ -254,6 +303,11 @@ Scenarios:
   immediately; the caller controls the timeout via the future.
 - Alternate scenario: sync dispatch then the handler calls the dispatcher with a timeout; execution blocks until the
   result is available or the timeout expires; on timeout a handling failure is raised.
+- Alternate scenario: configured cross-cutting behavior then behavior configured for the invoked capability's name is
+  invoked around the local invocation, the same as for an inbound HTTP invocation.
+  The same aspect selection and ordering apply as for an inbound invocation, keyed on the invoked capability's name.
+  The dispatched invocation and the inbound invocation that triggered it each select an aspect on their own, from the
+  same aspect set.
 
 ### Use Case: Shut Down Microlith
 

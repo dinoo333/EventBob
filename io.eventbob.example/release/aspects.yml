@@ -1,0 +1,59 @@
+# Example aspects definitions for specifying advices on predefined point-cuts:
+# - advice on capabilities: addressing concerns such as logging, end-to-end metrics, tracing, security, transport.
+# - advice on event building (request and response): addressing concerns such as validation, transformation,
+#   correlation, security.
+# - advice on remote dispatching: addressing concerns such as retries, timeouts, circuit-breakers, transit metrics,
+#   logging.
+#
+# Match precedence (decided via /bet): first-match-wins. Entries in a section are evaluated in the order they are
+# declared; the first entry whose pattern matches wins outright, and its own interceptor/policy list applies in
+# full, in the order it states them. No other matching entry in that section contributes anything — not merged,
+# not deduplicated, not deprioritised. A later, narrower entry therefore replaces an earlier, broader one outright
+# when declared first; there is no separate suppress/exclude construct, because specificity-by-declaration-order
+# is itself the removal mechanism.
+# Ordering entries most-specific-first is the responsibility of whoever writes this file — the system never
+# computes, compares, or ranks pattern specificity.
+# Accepted risk: an overly broad entry declared earlier than a more specific one will silently shadow it (e.g. a
+# catch-all auth interceptor placed before a narrower logging-only entry would never apply to names the narrower
+# entry already matches). This trades the earlier design's protection against that exact mistake for a materially
+# simpler mental model: reading one matching entry tells you everything that runs, with no cross-entry composition
+# to also check — proven at scale in prior experience with this pattern.
+
+aspects:
+
+  # List of transport agnostic interceptors to be applied to all capabilities.
+  capabilities:
+    # Interceptors are applied to all capabilities with the same name (regex).
+    - name: ".*"
+      # The ordered interceptor list.
+      interceptors:
+      # On load, each name resolves against one name-to-instance registry — the interceptors the
+      # infrastructure library ships and the ones the application contributes, merged into a single
+      # namespace. A name with no entry in that registry fails startup, and so does a name declared
+      # by both sources, so every name below has to be one the deployment actually provides.
+      # capabilityLoggingInterceptor is the only interceptor shipped today.
+      - capabilityLoggingInterceptor
+
+  # List of policies to be applied to event builders, keyed by route (from/to), not by builder name.
+  eventBuilder:
+    - from: ".*"
+      to: ".*"
+      # The ordered request policy list.
+      requestPolicies:
+      - correlationPropagationPolicy
+      - authorizationPropagationPolicy
+      # The ordered response policy list.
+      responsePolicies:
+      - correlationPropagator
+      - authorizationCleaner
+
+  # Transport-related dispatcher level interceptors, keyed by route (from/to).
+  remoteDispatchers:
+    - from: ".*"
+      to: ".*"
+      transport: http
+      interceptors:
+      - name: basicHttpCircuitBreakerInterceptor
+        parameters:
+          retries: 3
+          timeout: PT1S
