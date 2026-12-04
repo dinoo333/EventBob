@@ -29,8 +29,12 @@ Structure per business use case: **Role → Business Use Case (+ value, linked t
 
 ### Operate a microlith as a running service
 
-**Value:** so that capabilities become available/unavailable without resource leaks or
-half-initialized state.
+**Value:** so that a misconfigured microlith — one supplied neither a capabilities JAR nor a
+remote capability, one supplied a capabilities JAR that contributes no capability, one with
+duplicate capability names, or one with a capability that cannot be loaded or created — fails
+fast at startup without accepting requests; capabilities become available/unavailable without
+half-initialized state; and in-flight work is given the shutdown grace period to complete when
+the microlith stops.
 
 **System use cases:** [Bootstrap Microlith](../docs/architecture.md#use-case-bootstrap-microlith),
 [Shut Down Microlith](../docs/architecture.md#use-case-shut-down-microlith) (top-level);
@@ -42,33 +46,152 @@ refined per-realization as Assemble Microlith / Shut Down Library in
 - Given handler sources are available, when the microlith starts, then all local and remote
   capabilities are registered, the healthcheck is registered unconditionally, and the server
   begins accepting requests.
-- Given a lifecycle holder fails to initialize, when the microlith starts, then startup
-  aborts and the process exits without accepting requests.
+- Given a hosted capability cannot be loaded or created, when the microlith starts, then
+  startup aborts and the process exits without accepting requests.
 - Given two handler sources declare the same capability name, when the microlith starts,
   then the conflict is detected before the router is built and startup aborts.
+- Given the microlith is supplied no capabilities JAR and no remote capability, when the
+  microlith starts, then startup aborts and the process exits without accepting requests.
+- Given a capabilities JAR supplied to the microlith contributes no capability, when the
+  microlith starts, then startup aborts and the process exits without accepting requests.
 - Given a running microlith, when it receives a stop signal, then in-flight handler
-  executions complete before lifecycle holders shut down in registration order and
-  resources are released.
-- Given one lifecycle holder's shutdown raises an error, when shutdown proceeds, then the
-  error is logged and shutdown continues for the remaining holders.
+  executions are given the shutdown grace period to complete before the microlith stops.
 
 **Sequence diagram:** [OperateMicrolith.mermaid](../diagrams/businessUseCases/OperateMicrolith.mermaid)
 
-**Code:** `io.eventbob.core.EventBob` (build/close), `io.eventbob.core.HandlerLoader` and its
-JAR/lifecycle implementations, `io.eventbob.dropwizard.EventBobBundle` /
-`io.eventbob.spring.EventBobConfig` (source aggregation, duplicate detection).
+**Code:** `io.eventbob.core.HandlerLoader#jarLoader` and `io.eventbob.core.JarHandlerLoader`
+(capabilities JAR loading; aborts on a capabilities JAR that contributes no capability, a
+capability that cannot be loaded or created, or a duplicate capability across capabilities
+JARs), `io.eventbob.core.EventBob` (build; `close` awaits in-flight executions),
+`io.eventbob.dropwizard.EventBobBundle` / `io.eventbob.spring.EventBobConfig` (abort when
+supplied no capabilities JAR and no remote capability; source aggregation, healthcheck
+registration, duplicate detection across sources; on stop, `EventBob` is closed before the
+capabilities JAR loader).
 
-**Existing test coverage:** `EventBobTest`, `JarHandlerLoaderTest`, `LifecycleHandlerLoaderTest`
-(`io.eventbob.core`); `EventBobBundleTest` (`io.eventbob.dropwizard`); `EventBobConfigTest`
-(`io.eventbob.spring`). `BootstrapMicrolithAcceptanceTest` and `ShutDownMicrolithAcceptanceTest`
-(`io.eventbob.acceptance`, each with a Dropwizard and a Spring subclass) — real-Docker
-Testcontainers acceptance tests covering normal startup, startup-abort-on-lifecycle-failure,
-duplicate-capability-detection, ordered clean shutdown, and
-shutdown-continues-after-one-holder's-error, against real container images built from the
-already-packaged `io.eventbob.example.microlith.dw.echo` / `.spring.echo` fat jars (or, for the
-three abort/error scenarios, a test-only "broken" image exercising the same
-`EventBobBundle`/`EventBobConfig` production code with a deliberately-conflicting or
-deliberately-failing lifecycle). See "As a Developer" below.
+**Existing test coverage:** `BootstrapMicrolithAcceptanceTest`, `ShutDownMicrolithAcceptanceTest`,
+`InvertCapabilityAcceptanceTest` and `EchoCapabilityAcceptanceTest` (`io.eventbob.acceptance`)
+are real-Docker Testcontainers acceptance tests, each run by a Dropwizard and a Spring subclass.
+Their good images run the `io.eventbob.example.microlith.dw.echo` / `.spring.echo` microlith,
+which hosts the echo and lower capabilities JARs. The abort and in-flight scenarios run a
+test-only "broken" image with the same production `EventBobBundle` / `EventBobConfig` code; its
+`BROKEN_MODE` environment variable selects the capabilities JARs it hosts. Each abort scenario
+asserts a non-zero exit code, the abort reason in the logs, and the absence of the host's
+server-started log line.
+- Handler sources available: `BootstrapMicrolithAcceptanceTest#normalStartup_acceptsRequests`
+  (the healthcheck answers `true` and the server-started log line is present);
+  `InvertCapabilityAcceptanceTest#knownCapability_returnsReversedPayload` (local capability);
+  `EchoCapabilityAcceptanceTest#forwardsToRemoteUpperCapability_upperCasesPayload` (remote
+  capability); `EventBobBundleTest#shouldLoadBothJarAndRemoteHandlers` and
+  `EventBobConfigTest#shouldLoadBothJarAndRemoteHandlers` (a capability from a capabilities JAR
+  and the healthcheck answer events).
+- Capability cannot be loaded or created:
+  `BootstrapMicrolithAcceptanceTest#capabilityCannotBeLoaded_abortsStartupWithoutAcceptingRequests`
+  (the capability class needs a library absent at runtime) and
+  `#capabilityCannotBeCreated_abortsStartupWithoutAcceptingRequests` (its constructor throws);
+  `JarHandlerLoaderTest#loadHandlers_withUnloadableCapabilityClass_abortsBeforeAnyCapabilityIsCreated`,
+  `#loadHandlers_whenConstructorThrows_abortsWithTheOriginalCause`,
+  `#loadHandlers_whenStaticInitializerThrows_abortsWithTheOriginalCause`,
+  `#loadHandlers_withoutNoArgConstructor_aborts`,
+  `#loadHandlers_withCapabilityClassNotAnEventHandler_aborts`,
+  `#loadHandlers_withEmptyCapabilitiesDeclaration_aborts`,
+  `#loadHandlers_withBlankCapabilityName_abortsNamingJarAndClass`,
+  `#loadHandlers_withMalformedJar_aborts`,
+  `#loadHandlers_withUnparseableClassEntry_abortsNamingJarAndEntry`,
+  `#loadHandlers_withMissingJar_throwsIoException` and
+  `#loadHandlers_withNonReadableJar_throwsIoException`;
+  `EventBobBundleTest#shouldThrowWhenCapabilityCannotBeCreated` and
+  `EventBobConfigTest#shouldThrowWhenCapabilityCannotBeCreated`.
+- Duplicate capability name:
+  `BootstrapMicrolithAcceptanceTest#duplicateCapability_abortsStartupWithoutAcceptingRequests`
+  (two paths to the same capabilities JAR);
+  `JarHandlerLoaderTest#loadHandlers_withSameJarTwice_abortsBeforeAnyCapabilityIsCreated` and
+  `#loadHandlers_withDuplicateAcrossJars_abortsBeforeAnyCapabilityIsCreated`;
+  `EventBobBundleTest` and `EventBobConfigTest`, each
+  `#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote`,
+  `#shouldThrowWhenJarDeclaresHealthcheck` and `#shouldThrowWhenRemoteDeclaresHealthcheck`.
+- No capabilities JAR and no remote capability supplied:
+  `BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests`;
+  `EventBobBundleTest` and `EventBobConfigTest`, each `#shouldAbortWhenBothSourcesAreNull` and
+  `#shouldAbortWhenBothSourcesAreEmpty`.
+- Capabilities JAR contributes no capability:
+  `BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests`
+  (the JAR holds only a handler without a capability declaration);
+  `JarHandlerLoaderTest#loadHandlers_withEmptyJar_aborts`,
+  `#loadHandlers_withOnlyNonCapabilityClasses_aborts` and
+  `#loadHandlers_withEmptyJarAfterCapabilityJar_abortsBeforeAnyCapabilityIsCreated`;
+  `EventBobBundleTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes` and
+  `EventBobConfigTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes`.
+- Stop signal: `ShutDownMicrolithAcceptanceTest#inFlightWork_completesWithinShutdownGracePeriod`
+  (a request in flight when SIGTERM arrives returns its capability's result, and the process
+  exits without being killed) and `#stopSignal_shutsDownCleanly` (the process exits on SIGTERM
+  without being killed); `EventBobBundleTest#stop_closesEventBobBeforeTheCapabilitiesJarLoader`
+  and `EventBobConfigTest#contextClose_closesEventBobBeforeTheCapabilitiesJarLoader` (a
+  capability in flight when stop begins completes, loading a class from its capabilities JAR).
+
+---
+
+### Host capabilities that are self-contained in their capabilities JAR
+
+**Value:** so that I can host capabilities by supplying their capabilities JAR alone: the host
+application needs no code, framework setup, or configuration for them beyond the JAR's
+location, and they use the dependencies they carry, not the host application's versions, while
+other capabilities JARs do not see those dependencies.
+
+**System use cases:** [Bootstrap Microlith](../docs/architecture.md#use-case-bootstrap-microlith)
+(top-level), refined in core as
+[Start Microlith](../io.eventbob.core/docs/architecture.md#use-case-start-microlith) (capabilities
+JAR loading scenario). Realized as Assemble Microlith in
+[Dropwizard](../io.eventbob.dropwizard/docs/architecture.md#4-use-cases) /
+[Spring](../io.eventbob.spring/docs/architecture.md#4-use-cases).
+
+**Acceptance criteria:**
+- Given a capabilities JAR that integrates only through EventBob's contracts, when a microlith
+  hosts it, then its capabilities are registered and process events without any code,
+  framework setup, or configuration for them in the host application beyond the JAR's
+  location.
+- Given a capabilities JAR that carries its own dependencies, when a microlith hosts it
+  alongside other capabilities JARs, then its capabilities use the dependencies it carries,
+  even where the host application has other versions of them, and those dependencies are not
+  visible to other hosted capabilities JARs.
+- Given the same unmodified capabilities JAR, when it is hosted by a Dropwizard-based or by a
+  Spring-based microlith, then its capabilities are registered and process events in both.
+
+**Sequence diagram:** [HostSelfContainedCapabilities.mermaid](../diagrams/businessUseCases/HostSelfContainedCapabilities.mermaid)
+
+**Code:** `io.eventbob.core.HandlerLoader#jarLoader` and `io.eventbob.core.JarHandlerLoader`
+(one class loader per capabilities JAR; capability classes found and created from the JAR
+alone), `io.eventbob.core.CapabilitiesJarClassLoader` (resolves classes and resources from its
+JAR before the host classpath, and EventBob's contracts from the host),
+`io.eventbob.core.ContextClassLoaderEventHandler` / `ContextClassLoaderDispatcher` (the JAR's
+class loader is the thread context class loader while its capability handles an event),
+`io.eventbob.dropwizard.EventBobBundle` / `io.eventbob.spring.EventBobConfig` (take capabilities
+JAR locations only).
+
+**Existing test coverage:** `InvertCapabilityAcceptanceTest` and `EchoCapabilityAcceptanceTest`
+(`io.eventbob.acceptance`) are real-Docker Testcontainers acceptance tests, each run by a
+Dropwizard and a Spring subclass. Their microliths name the echo, lower and upper capabilities
+JARs only by location, and the microliths' own fat jars carry no capability class.
+`JarHandlerLoaderTest` (`io.eventbob.core`) tests the capabilities JAR loader both hosts use.
+- Integrates only through EventBob's contracts:
+  `InvertCapabilityAcceptanceTest#knownCapability_returnsReversedPayload` and
+  `EchoCapabilityAcceptanceTest#dispatchesToLocalLowerCapability_lowerCasesPayload`;
+  `EventBobBundleTest#shouldLoadBothJarAndRemoteHandlers` and
+  `EventBobConfigTest#shouldLoadBothJarAndRemoteHandlers` (the host is given only the JAR's
+  path, and its capability answers an event);
+  `JarHandlerLoaderTest#loadHandlers_withSeveralJarsAndCapabilities_registersEachCapability`.
+- Carries its own dependencies:
+  `JarHandlerLoaderTest#handle_resolvesEachJarsOwnLibraryCopyBeforeTheHosts` (two capabilities
+  JARs each carry their own version of one library class and the host classpath holds a third;
+  each capability uses its own JAR's version, and one JAR cannot load a class only the other
+  carries); `#handle_afterLoad_loadsClassesAndReadsResourcesFromTheJar` (classes and resources
+  the JAR carries stay usable while its capabilities handle events);
+  `#contextClassLoader_isTheJarsDuringCreationAndHandleAndTheCallersOtherwise` (the JAR's class
+  loader is the thread context class loader while its capability is created and handles events).
+- Same JAR on Dropwizard and Spring: `DropwizardInvertCapabilityAcceptanceTest` and
+  `SpringInvertCapabilityAcceptanceTest` (`#knownCapability_returnsReversedPayload`), and
+  `DropwizardEchoCapabilityAcceptanceTest` and `SpringEchoCapabilityAcceptanceTest` (both
+  methods); `support.Images` copies the same built capabilities JAR files into both hosts'
+  images.
 
 ---
 
@@ -104,8 +227,8 @@ realized as Process Inbound HTTP Event in
 `InvertCapabilityAcceptanceTest` (`io.eventbob.acceptance`, with a Dropwizard and a Spring
 subclass) — real-Docker Testcontainers acceptance test against the "invert" capability,
 covering known-capability, unknown-capability, and handler-failure cases, against real
-container images built from the already-packaged `io.eventbob.example.microlith.dw.echo` /
-`.spring.echo` fat jars. See "As a Developer" below.
+container images in which the `io.eventbob.example.microlith.dw.echo` / `.spring.echo`
+microlith hosts the echo and lower capabilities JARs. See "As a Developer" below.
 
 ---
 
@@ -141,9 +264,10 @@ having registered the remote capability first (see "Operate a microlith" above).
 acceptance test against the "echo" capability, which unconditionally dispatches to both this use
 case's remote "upper" capability and the local "lower" capability (see "Have one hosted
 capability call another" below) in one real code path, so one test covers both. The remote side
-runs as a real second OS process (the already-packaged `upper` fat jar) sharing one container
-with "echo", not a stub — the only way to satisfy each `EchoApplication`'s hardcoded
-`localhost` remote-capability URI without changing it. See "As a Developer" below.
+runs as a real second OS process (the `upper` microlith, hosting the upper capabilities JAR)
+sharing one container with "echo", not a stub — the only way to satisfy each
+`EchoApplication`'s hardcoded `localhost` remote-capability URI without changing it. See "As a
+Developer" below.
 
 ---
 
@@ -228,20 +352,13 @@ top-level system use cases, collectively.
 
 **Acceptance criteria:**
 - Given "Operate a microlith" (Bootstrap/Shut Down Microlith), when checked for
-  Dropwizard-realized acceptance proof, then: normal startup,
-  startup-abort-on-lifecycle-failure, duplicate-capability-detection, and ordered clean
-  shutdown are proven, in both frameworks, by `BootstrapMicrolithAcceptanceTest` /
-  `ShutDownMicrolithAcceptanceTest` (`io.eventbob.acceptance`) — real-Docker Testcontainers
-  acceptance tests, run against the real `EventBobBundle` / `EventBobConfig` production code
-  (the abort scenarios via a test-only "broken" image built from the same production
-  bootstrap code with a deliberately-conflicting or deliberately-failing lifecycle, never a
-  reimplementation of it). **Partially closed:** shutdown-continues-after-one-holder's-error
-  is proven on Spring but currently fails on Dropwizard
-  (`DropwizardShutDownMicrolithAcceptanceTest.oneHoldersShutdownError_shutdownContinuesForRemainingHolders`)
-  — the application and Docker's own stop mechanism were independently confirmed correct via a
-  standalone, non-Testcontainers diagnostic, but the same mechanism driven through
-  Testcontainers/JUnit produces no shutdown-log output for unresolved reasons. Tracked as a
-  known follow-up, not yet closed.
+  Dropwizard-realized acceptance proof, then normal startup and
+  duplicate-capability-detection are proven, in both frameworks, by
+  `BootstrapMicrolithAcceptanceTest` (`io.eventbob.acceptance`) — a real-Docker Testcontainers
+  acceptance test, run against the real `EventBobBundle` / `EventBobConfig` production code
+  (the duplicate scenario via a test-only "broken" image built from the same production
+  bootstrap code and given two paths to the same capabilities JAR, never a reimplementation of
+  it).
 - Given "Invoke a capability over HTTP" (Process Inbound Event), when checked for
   Dropwizard-realized acceptance proof, then it is proven by `InvertCapabilityAcceptanceTest`
   (`io.eventbob.acceptance`), covering known-capability, unknown-capability, and
@@ -297,22 +414,19 @@ sequence diagrams cited under their respective entries above:
 
 **Code:** N/A — this use case is about proof/coverage, not new production code.
 
-**Existing test coverage:** Dropwizard-realized acceptance-test coverage now exists, via
-real-Docker Testcontainers tests in the new `io.eventbob.acceptance` module, for all 5 use
-cases: "Operate a microlith" (`BootstrapMicrolithAcceptanceTest`,
-`ShutDownMicrolithAcceptanceTest`), "Invoke a capability over HTTP"
-(`InvertCapabilityAcceptanceTest`), "Check that the microlith is alive"
-(`HealthcheckAcceptanceTest`), and "Compose a capability hosted by another microlith" /
-"Have one hosted capability call another" (`EchoCapabilityAcceptanceTest`) — each with a
-Dropwizard and a Spring subclass sharing one abstract base test class, run against real
-containers built from the already-packaged `io.eventbob.example.microlith.dw.echo` /
-`.spring.echo` fat jars (or, for the bootstrap/shutdown abort/error scenarios, a test-only
-"broken" image exercising the same production `EventBobBundle` / `EventBobConfig` code with a
-deliberately-conflicting or deliberately-failing lifecycle; or, for `EchoCapabilityAcceptanceTest`,
-a container also running the already-packaged `dw.upper` / `spring.upper` fat jar as a second OS
-process sharing the same container's loopback interface). The Spring-only originals of
-`InvertCapabilityAcceptanceTest`, `HealthcheckAcceptanceTest`, and `EchoCapabilityAcceptanceTest`
-(previously in `io.eventbob.example.microlith.spring.echo`) were ported into
-`io.eventbob.acceptance` and removed from their old location once their Testcontainers
-equivalents were confirmed passing on real Docker (see the "Partially closed" / "Open, not
-closed" notes above for the specific scenarios still outstanding).
+**Existing test coverage:** Real-Docker Testcontainers acceptance tests in
+`io.eventbob.acceptance` cover all 5 use cases: "Operate a microlith"
+(`BootstrapMicrolithAcceptanceTest`, `ShutDownMicrolithAcceptanceTest`), "Invoke a capability
+over HTTP" (`InvertCapabilityAcceptanceTest`), "Check that the microlith is alive"
+(`HealthcheckAcceptanceTest`), and "Compose a capability hosted by another microlith" / "Have
+one hosted capability call another" (`EchoCapabilityAcceptanceTest`,
+`RemoteCapabilityFailureAcceptanceTest`). Each has a Dropwizard and a Spring subclass sharing
+one abstract base test class. Both subclasses run images that receive the same built
+capabilities JAR files under `/capabilities/`: the `io.eventbob.example.microlith.dw.echo` /
+`.spring.echo` microlith hosting the echo and lower capabilities JARs; for the bootstrap abort
+and in-flight shutdown scenarios, a test-only "broken" image running the same production
+`EventBobBundle` / `EventBobConfig` code with the capabilities JARs each scenario selects; for
+`EchoCapabilityAcceptanceTest`, also the `dw.upper` / `spring.upper` microlith hosting the upper
+capabilities JAR as a second OS process sharing the same container's loopback interface; for
+`RemoteCapabilityFailureAcceptanceTest`, the `io.eventbob.acceptance.decoy.upper` process in
+its place.

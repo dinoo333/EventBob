@@ -7,9 +7,8 @@ Dropwizard runtime by providing EventResource, a JAX-RS `POST /events` endpoint 
 HttpEventHandlerAdapter and RemoteHandlerLoader for outbound remote-capability delegation, EventBobBundle — a
 `ConfiguredBundle<Configuration>` and `Managed` implementation — that aggregates multiple handler sources, and a
 built-in healthcheck capability via HealthcheckHandler. It is a reusable library — it ships no entry point and
-hard-codes no configuration. All three of EventBobBundle's constructor arguments (`handlerJarPaths`, `inlineLifecycles`,
-`remoteCapabilities`) are nullable; concrete microlith applications import the library and supply whichever handler
-sources apply.
+hard-codes no configuration. EventBobBundle takes two handler sources, `handlerJarPaths` and `remoteCapabilities`. Each
+may be null or empty, but at least one must be supplied or startup aborts.
 
 ---
 
@@ -39,22 +38,15 @@ occurs at this layer's boundary via a dedicated transfer object.
 **Interactors:**
 
 - Interactor: Wire Handlers into Router
-    - Summary: Collects all handler sources — inline lifecycle holders, JAR-based lifecycle holders, and remote
-      capability declarations — initialises them, detects duplicates, and produces a fully configured router instance.
-    - Flow: EventBobBundle receives optional handler JAR paths, optional inline lifecycles, and optional remote
-      capability declarations via constructor arguments (all three nullable, defaulted to empty lists); at Dropwizard's
-      `run(Configuration, Environment)` phase, `EventBobBundle.eventBob(...)` registers the built-in healthcheck handler
-      unconditionally first, then calls `loadAllHandlers(httpClient)`, which registers handler sources strictly in
-      sequence: inline lifecycles are initialised first — each lifecycle's `initialize(LifecycleContext)` is invoked
-      with an empty configuration and no dispatcher, its handler's `@Capability` declarations are read and registered,
-      and each new inline capability is cross-checked against the inline capabilities already registered in this pass;
-      next, JAR-based lifecycle handlers are loaded via `HandlerLoader.lifecycleLoader` and checked against everything
-      registered so far (the inline lifecycles); finally, remote capability declarations are loaded via
-      RemoteHandlerLoader, creating one HttpEventHandlerAdapter per entry, and checked against everything registered so
-      far (inline plus JAR); each of these three stages throws `IllegalStateException` immediately on a name collision
-      with what has already been registered, before `EventBob.Builder.build()` constructs the router; on teardown (
-      `Managed.stop()`), each inline lifecycle's `shutdown()` is invoked in registration order, followed by
-      `EventBob.close()`.
+    - Summary: Collects the capabilities JARs and remote capability declarations, detects duplicates, and produces a
+      fully configured router instance.
+    - Flow: EventBobBundle receives capabilities JAR paths and remote capability declarations as constructor arguments;
+      at Dropwizard's `run(Configuration, Environment)` phase, `EventBobBundle.eventBob(...)` first aborts startup if
+      neither source is supplied; it creates the capabilities JAR loader via `HandlerLoader.jarLoader` and holds it until
+      stop; it seeds the handler map with the built-in healthcheck, then registers the capabilities from the JARs, then
+      one HttpEventHandlerAdapter per remote capability via RemoteHandlerLoader; a name already registered, including
+      `healthcheck`, throws `IllegalStateException` before `EventBob.Builder.build()` constructs the router; on any
+      failure the loader is closed before the failure is rethrown; the bundle is single-use.
 
 - Interactor: Accept Inbound HTTP Event
     - Summary: Translates an HTTP POST carrying a wire-format event into a domain event, routes it through the router,
@@ -109,13 +101,13 @@ applications interact with by passing constructor arguments and registering the 
 
 **Components:**
 
-- EventBobBundle: accepts handler sources via nullable constructor arguments, loads and de-duplicates them, wires the
-  router, and manages inline lifecycle teardown via a registered `Managed` instance.
+- EventBobBundle: accepts the two handler sources via constructor arguments, loads and de-duplicates them, wires the
+  router, and via a registered `Managed` instance closes the router before the capabilities JAR loader.
 
 **Inbound dependencies:** Dropwizard bootstrap/run lifecycle; constructor arguments from the importing microlith
 application.
-**Outbound dependencies:** io.eventbob.core (router, handler loader, lifecycle contracts), Client Adapter layer,
-Built-in Handlers layer.
+**Outbound dependencies:** io.eventbob.core (router, handler loader contract), Client Adapter layer, Built-in Handlers
+layer.
 
 ### Layer: Server Adapter
 
@@ -159,7 +151,8 @@ handling failure type).
 **Components:**
 
 - HealthcheckHandler: implements the handler integration contract under the "healthcheck" capability; returns health
-  status; registered unconditionally by EventBobBundle.
+  status; registered unconditionally by EventBobBundle, so a capabilities JAR or remote capability named "healthcheck" is
+  a duplicate.
 
 **Inbound dependencies:** none beyond core contracts.
 **Outbound dependencies:** io.eventbob.core (handler integration contract, routing envelope).
@@ -181,20 +174,21 @@ graph LR
 
 ### Use Case: Assemble Microlith
 
-**Description:** A microlith application starts; `EventBobBundle.run(Configuration, Environment)` collects all handler
-sources, initialises them, and registers a ready EventBob router with Jersey.
+**Description:** A microlith application starts; `EventBobBundle.run(Configuration, Environment)` loads all handler
+sources and registers a ready EventBob router with Jersey.
 
 **Scenarios:**
 
-- Scenario: inline lifecycles only → application constructs EventBobBundle with a non-null `inlineLifecycles` list;
-  EventBobBundle invokes `initialize` on each, reads capability declarations, registers handlers with the router.
-- Scenario: JAR-based lifecycles only → application constructs EventBobBundle with a non-null `handlerJarPaths` list;
-  EventBobBundle invokes `HandlerLoader.lifecycleLoader`, receives a capability map, registers all entries.
-- Scenario: remote capabilities only → application constructs EventBobBundle with a non-null `remoteCapabilities` list;
+- Scenario: capabilities JARs only → application constructs EventBobBundle with a non-empty `handlerJarPaths` list;
+  EventBobBundle invokes `HandlerLoader.jarLoader`, receives a capability map, registers all entries.
+- Scenario: remote capabilities only → application constructs EventBobBundle with a non-empty `remoteCapabilities` list;
   EventBobBundle creates RemoteHandlerLoader, receives an adapter map, registers all entries.
-- Alternate: hybrid sources → any combination of the three sources; EventBobBundle merges all maps and throws
-  `IllegalStateException` on any duplicate capability name across sources, in the inline → JAR → remote registration
-  order.
+- Alternate: both sources → EventBobBundle merges both maps and throws `IllegalStateException` on any duplicate
+  capability name, including `healthcheck`, in the healthcheck → JAR → remote registration order.
+- Alternate: no source supplied → both sources are null or empty; `eventBob(...)` throws `IllegalStateException` before
+  anything is loaded; Dropwizard exits before the server starts.
+- Alternate: loading fails → the capabilities JAR loader aborts; EventBobBundle closes it and rethrows; Dropwizard exits
+  before the server starts.
 
 ### Use Case: Process Inbound HTTP Event
 
@@ -226,16 +220,13 @@ delegates to a remote microlith.
 
 ### Use Case: Shut Down Library
 
-**Description:** Dropwizard stops the managed lifecycle; the `Managed` instance registered by `EventBobBundle.run` tears
-down inline lifecycle holders in registration order, then closes the router.
+**Description:** Dropwizard stops its managed objects after in-flight requests finish within the shutdown grace period;
+the `Managed` instance registered by `EventBobBundle.run` closes the router, then the capabilities JAR loader.
 
 **Scenarios:**
 
-- Scenario: clean shutdown → `Managed.stop()` invokes `shutdownInlineLifecycles()`, calling `shutdown()` on each inline
-  lifecycle holder in registration order; then `eb.close()` completes in-flight handler executions and releases
-  resources.
-- Alternate: partial failure → one lifecycle holder's shutdown raises an exception; the exception is caught and logged
-  as a warning; shutdown continues for remaining holders.
+- Scenario: clean shutdown → `Managed.stop()` calls `eb.close()`, which awaits in-flight handler executions within the
+  shutdown grace period; it then closes the capabilities JAR loader in `finally`, releasing the class loaders.
 
 ---
 
@@ -245,12 +236,16 @@ down inline lifecycle holders in registration order, then closes the router.
 - No framework leakage: framework types, serialisation annotations, and HTTP client types must never cross into
   io.eventbob.core. All translation occurs in EventDto and the adapters within this module.
 - Thin adapters: EventResource and HttpEventHandlerAdapter perform protocol translation only. Business logic belongs in
-  the core or in handler JARs.
+  the core or in capabilities JARs.
 - Library contract: this module ships no entry point and no hard-coded handler configuration. All handler sources are
   provided by the importing application via EventBobBundle's constructor arguments.
 - Wire transfer object boundary discipline: EventDto is the anti-corruption layer for the HTTP wire format. It must not
   be used as a domain object or passed through to core routing logic.
 - Location transparency preserved: RemoteHandlerLoader registers HttpEventHandlerAdapter instances under capability
   names indistinguishable from local handler registrations. The core router must not and cannot observe the difference.
-- Duplicate capability detection: EventBobBundle must detect and reject duplicate capability names across all three
-  handler sources before building the router.
+- Duplicate capability detection: EventBobBundle must detect and reject duplicate capability names across both handler
+  sources and the built-in healthcheck before building the router.
+- Capabilities JARs are loaded only by core: EventBobBundle obtains the loader from `HandlerLoader.jarLoader` and creates
+  no class loader of its own.
+- Shutdown ordering: `Managed.stop()` closes the router before the capabilities JAR loader, even when closing the router
+  fails.

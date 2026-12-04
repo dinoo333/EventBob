@@ -1,0 +1,50 @@
+sequenceDiagram
+    autonumber
+    actor Op as Operator
+    actor C as HTTP Client
+    participant H as Host Application
+    participant L as HandlerLoader
+    participant JA as Capabilities JAR A
+    participant JB as Capabilities JAR B
+    participant R as Router
+    Note over H,R: Bootstrap Microlith
+    alt capabilities JAR integrates only through EventBob's contracts
+        Op ->> H: location of capabilities JAR A
+        H ->> L: load capabilities JARs
+        L ->> JA: create capabilities in the JAR's own class loader
+        L -->> H: capabilities
+        H ->> R: register capabilities
+        C ->> H: POST /events (target = capability of JAR A)
+        H ->> R: handle(Event)
+        R ->> JA: Delegate to Capability
+        JA -->> R: Event (response)
+        R -->> H: Event
+        H -->> C: HTTP response
+    else capabilities JAR carries its own dependencies
+        Op ->> H: locations of capabilities JARs A and B
+        H ->> L: load capabilities JARs
+        L ->> JA: create capabilities in JAR A's own class loader
+        L ->> JB: create capabilities in JAR B's own class loader
+        L -->> H: capabilities
+        H ->> R: register capabilities
+        R ->> JA: Delegate to Capability
+        Note over JA: uses the dependencies JAR A carries, not the host application's versions
+        R ->> JB: Delegate to Capability
+        Note over JB: uses the dependencies JAR B carries; JAR A's dependencies are not visible
+    else same unmodified capabilities JAR on a Dropwizard-based or a Spring-based microlith
+        loop each host realization (Dropwizard, Spring)
+            Op ->> H: location of the same capabilities JAR A
+            H ->> L: load capabilities JARs
+            L ->> JA: create capabilities in the JAR's own class loader
+            L -->> H: capabilities
+            H ->> R: register capabilities
+            C ->> H: POST /events (target = capability of JAR A)
+            H ->> R: handle(Event)
+            R ->> JA: Delegate to Capability
+            JA -->> R: Event (response)
+            R -->> H: Event
+            H -->> C: HTTP response
+        end
+    end
+    Note over L,R: Code: HandlerLoader#jarLoader, JarHandlerLoader, CapabilitiesJarClassLoader, ContextClassLoaderEventHandler, EventBobBundle / EventBobConfig
+    Note over L,R: Tests: JarHandlerLoaderTest, EventBobBundleTest, EventBobConfigTest, InvertCapabilityAcceptanceTest, EchoCapabilityAcceptanceTest

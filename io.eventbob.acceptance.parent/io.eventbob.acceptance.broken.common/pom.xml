@@ -15,32 +15,12 @@
     <artifactId>io.eventbob.acceptance.broken.common</artifactId>
     <packaging>jar</packaging>
 
-    <name>EventBob Acceptance Tests: Broken-Image Lifecycle Glue (Common)</name>
-    <description>Framework-agnostic "broken" lifecycle classes and the BROKEN_MODE dispatcher
-        shared by the Dropwizard and Spring broken-image applications
-        (io.eventbob.acceptance.broken.dw / .spring). Deliberately depends on neither
-        io.eventbob.dropwizard nor io.eventbob.spring, so each framework's broken image can
-        resolve its own clean, single-framework dependency tree instead of a merged one (the
-        Logback-incompatibility bug this module split fixes).
+    <name>EventBob Acceptance Tests: Broken-Image Mode Selection (Common)</name>
+    <description>BROKEN_MODE selection of the capabilities JARs hosted by the Dropwizard and Spring
+        broken-image applications (io.eventbob.acceptance.broken.dw / .spring). Depends on neither
+        io.eventbob.dropwizard nor io.eventbob.spring, so each framework's broken image resolves its
+        own single-framework dependency tree (each framework needs its own Logback version).
     </description>
-
-    <dependencies>
-        <dependency>
-            <groupId>io.eventbob</groupId>
-            <artifactId>io.eventbob.core</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.eventbob</groupId>
-            <artifactId>io.eventbob.example.echo</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.eventbob</groupId>
-            <artifactId>io.eventbob.example.lower</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-    </dependencies>
 
     <build>
         <plugins>

@@ -2,9 +2,8 @@
 
 ### 1 Frameworks used
 
-No external frameworks. Zero runtime dependencies. JUL (`java.util.logging`) is used for loader diagnostics — it is the
-only logging dependency, chosen to avoid requiring SLF4J on the classpath of handler JARs loaded in isolated class
-loaders.
+No external frameworks. Zero runtime dependencies. JUL (`java.util.logging`) logs loader diagnostics, such as each
+loaded capability class and its capabilities JAR. JUL is part of the JDK, so core needs no logging library.
 
 ### 2 Coding patterns
 
@@ -20,7 +19,7 @@ loaders.
 - **Blocking close with interrupt preservation**: `EventBob.close()` calls `shutdown()` then
   `awaitTermination(30, TimeUnit.SECONDS)`. `InterruptedException` restores the interrupt flag via
   `Thread.currentThread().interrupt()` before returning. This ensures caller interrupt semantics are not swallowed and
-  that handler lifecycle teardown only starts after all in-flight threads have exited.
+  that hosts close the capabilities JARs' class loaders only after all in-flight threads have exited.
 
 - **Default method as synchronous wrapper**: `Dispatcher.send(Event, BiFunction, long)` is a default interface method
   that wraps the async `send(Event, BiFunction)`. Each of the three checked exception types (`InterruptedException`,
@@ -28,23 +27,32 @@ loaders.
   unwraps the cause to avoid double-wrapping, timeout carries a timeout-specific message. No catch-all `Exception` block
   is used.
 
-- **Two-phase JAR loading (discovery then instantiation)**: `JarHandlerLoader` separates class scanning (producing
-  `DiscoveredHandler` records) from reflection-based instantiation. The instance cache (`Map<Class, EventHandler>`)
-  ensures a multi-capability handler class is instantiated exactly once; all capability names for that class point to
-  the same instance.
+- **Two-phase, all-or-nothing JAR loading**: `JarHandlerLoader.loadHandlers()` first scans every JAR, loads and checks
+  every capability class, and rejects duplicate capability names across all JARs. Only then does it create the
+  capabilities, so no constructor runs before every check has passed. A class that declares several capabilities is
+  created once, and every name it declares maps to that instance. On any failure the loader closes the class loaders it
+  opened and rethrows.
 
-- **Per-JAR URLClassLoader isolation**: Both `JarHandlerLoader` and `LifecycleHandlerLoader` create one `URLClassLoader`
-  per JAR. The parent is set to `EventHandler.class.getClassLoader()` (for the POJO loader) or
-  `HandlerLifecycle.class.getClassLoader()` (for the lifecycle loader), so core types are shared while each JAR's
-  dependencies remain isolated.
+- **Per-JAR child-first class loader**: `CapabilitiesJarClassLoader` (package-private, parallel-capable) extends
+  `URLClassLoader` with `EventHandler.class.getClassLoader()` as parent. `loadClass` resolves `io.eventbob.core.*` from
+  the parent, JDK classes from the platform class loader, and every other class from the JAR first, then from the
+  parent. `getResource` and `getResources` also search the JAR first, overriding the JDK's parent-first default. The
+  loaders stay open until `JarHandlerLoader.close()`, so a capability can load classes and read resources from its JAR
+  while it handles events.
 
-- **Abstract class for lifecycle extensibility**: `HandlerLifecycle` is an abstract class rather than an interface so
-  that future versions can add methods (health checks, config reload) with default implementations without breaking
-  existing implementations.
+- **Class-file scan instead of class loading**: `JarHandlerLoader` opens each JAR as a multi-release-aware `JarFile`
+  (`Runtime.version()`) and iterates `versionedStream()`, so it reads the class files the class loader defines. Each
+  `.class` entry is parsed with `java.lang.classfile.ClassFile`. A class is a capability class iff its
+  `RuntimeVisibleAnnotations` contain `Capability` or `Capabilities`. Entries under `META-INF/`, `module-info.class` and
+  `package-info.class` are skipped. Only capability classes are loaded, so an unloadable non-capability class, such as
+  an optional feature of a bundled library, cannot abort loading.
 
-- **Companion factory on interface**: `LifecycleContext.of(Map, Dispatcher)` is a static factory method on the interface
-  itself, following the companion factory pattern. `configuration` must not be null (validated immediately with
-  `Objects.requireNonNull`); `dispatcher` may be null when call-time injection is used.
+- **Thread context class loader decorators**: each capability from a JAR is created with that JAR's class loader as the
+  thread context class loader and is wrapped in `ContextClassLoaderEventHandler`, which sets the same context class
+  loader around `handle()`. Dynamic lookups such as `ServiceLoader` thus follow the JAR-first rule. The dispatcher passed
+  to the capability is wrapped in `ContextClassLoaderDispatcher`, which restores the caller's context class loader while
+  it submits an event, so a handler reached by dispatch does not inherit the JAR's class loader. `EventBob` routes by
+  capability name and never inspects these package-private wrappers.
 
 - **Route-keyed extension point with a dedicated key record**: `EventBuilder` keys its per-route
   callback lists with a private `RouteKey(String source, String target)` record rather than a
@@ -72,27 +80,18 @@ loaders.
 
 ### 3 Coding problems
 
-- **YAML configuration loading not implemented**: `LifecycleHandlerLoader.loadConfiguration()` always returns
-  `Map.of()`. The `TODO` comment references SnakeYAML. Handlers that read from `LifecycleContext.getConfiguration()`
-  will always receive an empty map until this is implemented. Status: open.
-
-- **JarHandlerLoader URLClassLoaders not explicitly closed**: `JarHandlerLoader.close()` is a no-op; the per-JAR
-  `URLClassLoader` instances created during `processJar()` are not tracked and are not closed explicitly. They are
-  garbage-collected when no longer reachable, which is acceptable for the current POJO-handler use case but means JAR
-  file handles are held until GC. Status: known limitation.
-
-- **JAR paths have no resolution strategy**: Both loaders accept `Collection<Path>` directly. Callers are responsible
-  for resolving absolute vs relative paths. No built-in classpath-relative or home-directory-relative resolution.
-  Status: known limitation.
+- **JAR paths have no resolution strategy**: `JarHandlerLoader` accepts `Collection<Path>` directly. Callers are
+  responsible for resolving absolute vs relative paths. No built-in classpath-relative or home-directory-relative
+  resolution. Status: known limitation.
 
 ### 4 Release notes
 
-- 2026-03-24 / dino: Moved `Dispatcher` to call-time injection; `LifecycleContext.of` now accepts null dispatcher.
-  `LifecycleContext.getDispatcher()` throws `IllegalStateException` when no dispatcher was provided at init time.
-- 2026-03-24 / dino: Added inline lifecycle path — `HandlerLifecycle` subclasses can be wired without JAR loading,
-  sharing the application class loader.
-- 2026-02-19 / dino: Added `HandlerLifecycle` abstract class and `LifecycleContext` interface; added
-  `LifecycleHandlerLoader` for framework-integrated handlers.
+- 2026-12-03 / dino: Capabilities JARs are self-contained. Each JAR gets a child-first `CapabilitiesJarClassLoader`,
+  held open until `close()`. Capability classes are found by a class-file scan and created with their no-arg
+  constructors under the JAR's thread context class loader. Every load, creation or duplicate failure aborts loading,
+  and so does a JAR that contributes no capability.
+  Lifecycle loading and inline wiring are removed; `HandlerLoader.jarLoader(Collection<Path>)` is the only JAR factory.
+- 2026-03-24 / dino: Moved `Dispatcher` to call-time injection: handlers receive it as a parameter of `handle()`.
 - 2026-02-18 / dino: Added multi-capability handler support via `@Capabilities` container annotation and
   `getAnnotationsByType`; single instance shared across all capability registrations for the same class.
 - 2026-02-18 / dino: Added `Dispatcher.send(Event, BiFunction, long)` default method as synchronous convenience wrapper
@@ -106,15 +105,21 @@ loaders.
 
 - `EventBob.close()` must be called only after the caller is done dispatching; calling `processEvent` after `close()`
   submits to a shutdown executor and the returned `CompletableFuture` may never complete normally.
-- `LifecycleContext.of(null, ...)` throws `NullPointerException` at the call site; callers must pass `Map.of()` for
-  empty configuration.
-- `LifecycleContext.getDispatcher()` throws `IllegalStateException` when the loader was constructed with a null
-  dispatcher; handlers that rely on dispatch during `initialize()` will fail unless the loader is constructed with a
-  non-null dispatcher.
-- `JarHandlerLoader` and `LifecycleHandlerLoader` detect duplicate capability names with `IllegalStateException`; this
-  is a fail-fast contract violation, not a recoverable error.
-- `LifecycleHandlerLoader.close()` shuts down lifecycles before closing class loaders; reversing this order would cause
-  `ClassNotFoundException` or `NoClassDefFoundError` during handler shutdown code that references classes in the JAR.
+- `JarHandlerLoader.loadHandlers()` aborts on a missing or unreadable JAR with `IOException` and on every other failure
+  with `IllegalStateException`. Each message names the JAR and, where applicable, the entry or class; the original
+  cause is chained. Failures cover a malformed JAR, an unparseable class entry, a capability class that cannot be
+  loaded, does not implement `EventHandler`, declares no or a blank capability name, or cannot be created, a
+  capability name declared twice across the JARs, and a JAR that contributes no capability.
+- The "contributes no capability" check runs per JAR in `scanAndLoad`, right after the class-file scan and before that
+  JAR's class loader is created. It counts capability-declaring class files, not loaded handlers, so it never depends
+  on another JAR. An empty path list still returns an empty map: requiring at least one capability source is a host
+  rule, checked by each host before it loads anything.
+- A class whose class file carries `Capability` or `Capabilities` but whose reflection finds no `Capability` aborts
+  loading. This guards annotation identity and rejects `@Capabilities({})`.
+- Only `io.eventbob.core.*` must resolve from the host. A capabilities JAR that carries its own copy of core still
+  shares the host's `EventHandler` and annotations, so the type check and the capability scan stay valid.
+- Hosts close `EventBob` before the loader returned by `HandlerLoader.jarLoader(...)`. Reversing this order would make
+  lazy class loads and resource reads of in-flight capabilities fail once their JAR's class loader is closed.
 - `EventBob.dispatcher` is a method reference (`this::processEvent`) created at construction; it is safe to share across
   threads because `processEvent` is stateless with respect to the dispatcher reference.
 - Test stubs for `EventHandler` should record the received `Event` and `Dispatcher` rather than using mocking

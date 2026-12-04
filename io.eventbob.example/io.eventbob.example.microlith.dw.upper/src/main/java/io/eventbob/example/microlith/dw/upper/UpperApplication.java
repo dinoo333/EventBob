@@ -5,21 +5,19 @@ import io.dropwizard.core.Configuration;
 import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
 import io.eventbob.dropwizard.EventBobBundle;
-import io.eventbob.example.upper.UpperHandlerLifecycle;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
  * Upper Dropwizard microlith application.
  *
- * <p>This Dropwizard microlith provides the upper capability via inline
- * lifecycle wiring with manual (no-Spring) dependency injection. It demonstrates
- * the microlithic microservice pattern for a single-capability deployment.
+ * <p>This Dropwizard microlith hosts the upper capability from the capabilities JAR
+ * {@code /capabilities/upper.jar}. It is a single-capability deployment.
  */
 public class UpperApplication extends Application<Configuration> {
 
   private final EventBobBundle bundle = new EventBobBundle(
-      null,
-      List.of(new UpperHandlerLifecycle()),
+      List.of(Path.of("/capabilities/upper.jar")),
       null
   );
 

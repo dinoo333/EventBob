@@ -4,8 +4,9 @@ Event routing framework with clean architecture for building microliths with loc
 
 ## What Is EventBob?
 
-EventBob solves the chatty-application anti-pattern by bundling microservices into a microlith. When too many
-microservices cause network saturation, EventBob loads their JARs into a single server for in-process communication.
+EventBob solves the chatty-application anti-pattern by bundling capabilities into a microlith. When too many network
+calls between capabilities saturate the network, EventBob loads their capabilities JARs into a single process for
+in-process communication.
 
 **Location Transparency:** EventBob also supports remote handler loading via HTTP. Handlers can run in-process (loaded
 from JARs) or remotely (accessed via HTTP endpoints). The routing layer treats both identically - clients cannot tell
@@ -118,7 +119,7 @@ public class MyMicrolith extends Application<Configuration> {
   @Override
   public void initialize(Bootstrap<Configuration> bootstrap) {
     List<Path> handlerJarPaths = List.of(Paths.get("handlers/echo-handler.jar"));
-    bootstrap.addBundle(new EventBobBundle(handlerJarPaths, null, null));
+    bootstrap.addBundle(new EventBobBundle(handlerJarPaths, null));
   }
 
   @Override
@@ -195,9 +196,8 @@ Application (Concrete Microlith)  Application (Concrete Microlith)
   io.eventbob.example.microlith.    io.eventbob.example.microlith.
     spring.echo                       dw.echo (or dw.upper)
   - Spring Boot main class          - Dropwizard Application main class
-  - Handler JAR configuration       - Handler JAR / inline lifecycle
-  - Remote endpoint configuration     configuration
-                                     - Remote endpoint configuration
+  - Capabilities JAR paths          - Capabilities JAR paths
+  - Remote endpoint configuration   - Remote endpoint configuration
 ```
 
 **Dependency Rule:** Each layer depends only on layers inside it. Core is pure domain logic with zero framework
@@ -205,18 +205,21 @@ dependencies.
 
 ## Module Structure
 
-| Module                                       | Purpose                            | Dependencies                       |
-|----------------------------------------------|------------------------------------|------------------------------------|
-| `io.eventbob.core`                           | Domain model and routing logic     | JDK only                           |
-| `io.eventbob.spring`                         | Spring Boot infrastructure library | core + Spring Boot                 |
-| `io.eventbob.example.echo`                   | Echo handler implementation        | core                               |
-| `io.eventbob.example.lower`                  | Lower handler implementation       | core                               |
-| `io.eventbob.example.upper`                  | Upper handler implementation       | core                               |
-| `io.eventbob.example.microlith.spring.echo`  | Echo microlith (Spring Boot app)   | spring + echo + lower handlers     |
-| `io.eventbob.example.microlith.spring.upper` | Upper microlith (Spring Boot app)  | spring + upper handler             |
-| `io.eventbob.dropwizard`                     | Dropwizard infrastructure library  | core + Dropwizard                  |
-| `io.eventbob.example.microlith.dw.echo`      | Echo microlith (Dropwizard app)    | dropwizard + echo + lower handlers |
-| `io.eventbob.example.microlith.dw.upper`     | Upper microlith (Dropwizard app)   | dropwizard + upper handler         |
+| Module                                       | Purpose                                     | Dependencies       |
+|----------------------------------------------|---------------------------------------------|--------------------|
+| `io.eventbob.core`                           | Domain model and routing logic              | JDK only           |
+| `io.eventbob.spring`                         | Spring Boot infrastructure library          | core + Spring Boot |
+| `io.eventbob.example.echo`                   | Echo capabilities JAR                       | core (provided)    |
+| `io.eventbob.example.lower`                  | Lower capabilities JAR                      | core (provided)    |
+| `io.eventbob.example.upper`                  | Upper capabilities JAR                      | core (provided)    |
+| `io.eventbob.example.microlith.spring.echo`  | Echo microlith (Spring Boot app)            | spring             |
+| `io.eventbob.example.microlith.spring.upper` | Upper microlith (Spring Boot app)           | spring             |
+| `io.eventbob.dropwizard`                     | Dropwizard infrastructure library           | core + Dropwizard  |
+| `io.eventbob.example.microlith.dw.echo`      | Echo microlith (Dropwizard app)             | dropwizard         |
+| `io.eventbob.example.microlith.dw.upper`     | Upper microlith (Dropwizard app)            | dropwizard         |
+
+The microliths do not depend on the handler modules. They load the handler modules' JARs as capabilities JARs from
+`/capabilities/` at startup.
 
 ## Location Transparency
 
@@ -235,7 +238,7 @@ public List<Path> handlerJarPaths() {
 }
 ```
 
-Handlers are loaded into the same JVM and called directly.
+Capabilities from capabilities JARs are loaded into the same JVM and called directly.
 
 ### Remote Handler (HTTP)
 
@@ -263,10 +266,7 @@ public class EchoApplication {
 
   @Bean
   public List<Path> handlerJarPaths() {
-    return List.of(
-        Paths.get("io.eventbob.example.echo/target/io.eventbob.example.echo-1.0.0-SNAPSHOT.jar"),
-        Paths.get("io.eventbob.example.lower/target/io.eventbob.example.lower-1.0.0-SNAPSHOT.jar")
-    );
+    return List.of(Path.of("/capabilities/echo.jar"), Path.of("/capabilities/lower.jar"));
   }
 
   @Bean
@@ -366,6 +366,22 @@ public class CompositeHandler implements EventHandler {
 }
 ```
 
+### Capabilities JAR
+
+A capabilities JAR carries one or more capability classes and every library they need. A capability class is annotated
+with `@Capability`, implements `EventHandler` and has a no-arg constructor; EventBob creates one instance per class.
+
+Each capabilities JAR is loaded by its own class loader, which no other JAR can see:
+
+- `io.eventbob.core` classes resolve from the host and JDK classes from the platform.
+- Every other class and resource resolves from the JAR first, then from the host classpath.
+- While a capability is created and while it handles an event, the thread context class loader is its JAR's class
+  loader.
+
+Startup aborts, naming the JAR and the class, if a capabilities JAR cannot be read, a capability class cannot be loaded
+or created, or two capabilities share a name. On shutdown, in-flight events complete before the JARs' class loaders
+close.
+
 ### HandlerLoader
 
 Interface for loading handlers from different sources:
@@ -398,14 +414,19 @@ mvn test
 mvn verify
 ```
 
-### Build Handler JARs
+### Provide the Capabilities JARs
 
-Handler JARs must be built before running microliths:
+The example microliths load their capabilities JARs from `/capabilities/`. Build them and copy them there:
 
 ```bash
-# Build all handler JARs
-mvn clean package -pl io.eventbob.example.echo,io.eventbob.example.lower,io.eventbob.example.upper
+mvn clean package
+mkdir -p /capabilities
+cp io.eventbob.example/io.eventbob.example.echo/target/io.eventbob.example.echo-1.0.0-SNAPSHOT.jar /capabilities/echo.jar
+cp io.eventbob.example/io.eventbob.example.lower/target/io.eventbob.example.lower-1.0.0-SNAPSHOT.jar /capabilities/lower.jar
+cp io.eventbob.example/io.eventbob.example.upper/target/io.eventbob.example.upper-1.0.0-SNAPSHOT.jar /capabilities/upper.jar
 ```
+
+The echo microliths host `echo.jar` and `lower.jar`; the upper microliths host `upper.jar`.
 
 ### Run Example Microliths (Spring)
 
@@ -439,16 +460,8 @@ curl -X POST http://localhost:8080/events \
 
 ### Run Example Microliths (Dropwizard)
 
-Build the modules first:
-
-```bash
-mvn clean package
-```
-
-There is no Maven run-plugin for the Dropwizard modules, and no separate "build handler JARs" step — the echo and upper
-handler implementations are ordinary compile-scope Maven dependencies, wired directly into `EventBobBundle` via
-`new EchoHandlerLifecycle()`, `new LowerHandlerLifecycle()`, and `new UpperHandlerLifecycle()`, not loaded from JAR
-paths at runtime. The only way to run a Dropwizard microlith is:
+Provide the capabilities JARs first (see above). There is no Maven run-plugin for the Dropwizard modules. The only way to
+run a Dropwizard microlith is:
 
 ```bash
 java -jar target/<artifactId>-1.0.0-SNAPSHOT.jar server <path-to-config.yml>

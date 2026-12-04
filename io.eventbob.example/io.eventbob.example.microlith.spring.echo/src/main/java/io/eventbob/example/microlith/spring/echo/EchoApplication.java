@@ -1,10 +1,9 @@
 package io.eventbob.example.microlith.spring.echo;
 
-import io.eventbob.example.echo.EchoHandlerLifecycle;
-import io.eventbob.example.lower.LowerHandlerLifecycle;
 import io.eventbob.spring.EventBobConfig;
 import io.eventbob.spring.adapter.RemoteCapability;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.List;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -15,10 +14,10 @@ import org.springframework.context.annotation.Import;
 /**
  * Echo microlith application.
  *
- * <p>This Spring Boot microlith provides echo, invert, and lower capabilities
- * locally via inline lifecycle wiring, and delegates upper to a remote microlith.
- * It demonstrates the microlithic microservice pattern: multiple capabilities
- * co-located in a single deployable unit.
+ * <p>This Spring Boot microlith hosts the echo, invert and lower capabilities from the
+ * capabilities JARs {@code /capabilities/echo.jar} and {@code /capabilities/lower.jar}, and
+ * delegates upper to a remote microlith. It co-locates several capabilities in one deployable
+ * unit.
  * </p>
  */
 @SpringBootApplication
@@ -36,23 +35,13 @@ public class EchoApplication {
   }
 
   /**
-   * Define the echo handler lifecycle.
+   * Define the capabilities JARs to load.
    *
-   * @return The echo handler lifecycle.
+   * @return Paths to the capabilities JARs.
    */
   @Bean
-  public EchoHandlerLifecycle echoHandlerLifecycle() {
-    return new EchoHandlerLifecycle();
-  }
-
-  /**
-   * Define the lower handler lifecycle.
-   *
-   * @return The lower handler lifecycle.
-   */
-  @Bean
-  public LowerHandlerLifecycle lowerHandlerLifecycle() {
-    return new LowerHandlerLifecycle();
+  public List<Path> handlerJarPaths() {
+    return List.of(Path.of("/capabilities/echo.jar"), Path.of("/capabilities/lower.jar"));
   }
 
   /**

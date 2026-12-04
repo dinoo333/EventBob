@@ -2,8 +2,8 @@
 
 ## 1. High Level Architectural Purpose
 
-This module is the innermost domain layer of EventBob. It defines the event routing abstractions, handler loading
-contracts, and lifecycle primitives that every other module depends on. It carries no framework dependencies and
+This module is the innermost domain layer of EventBob. It defines the event routing abstractions and handler loading
+contracts that every other module depends on, and loads capabilities JARs. It carries no framework dependencies and
 establishes no outbound module references; all dependency arrows point inward toward this module.
 
 ---
@@ -15,39 +15,30 @@ graph TD
     subgraph core["io.eventbob.core"]
         Router["Router"]
         LoadHandlers["Load Handlers"]
-        ManageLifecycle["Manage Handler Lifecycle"]
         RouteEvent["Route Event to Handler"]
         DispatchEvent["Dispatch Event from Handler"]
     end
 
     Infrastructure["Infrastructure\n(io.eventbob.spring, adapters)"] -->|depends on| core
-    HandlerJAR["Handler JAR\n(microservice)"] -->|fulfils contracts of| core
+    CapabilitiesJar["Capabilities JAR\n(capabilities and their libraries)"] -->|fulfils contracts of| core
 ```
 
 ### Border: Domain Kernel
 
-The core module is isolated from all infrastructure. It exposes contracts — handler integration interfaces, lifecycle
-abstractions, and capability declaration markers — and hides all implementations behind factory methods. Infrastructure
-modules and handler JARs both depend on this boundary; the boundary never depends on them.
+The core module is isolated from all infrastructure. It exposes contracts — handler integration interfaces and
+capability declaration markers — and hides all implementations behind factory methods. Infrastructure modules and
+capabilities JARs both depend on this boundary; the boundary never depends on them.
 
 **Interactors:**
 
 - Interactor: Load Handlers
-    - Summary: Discovers and instantiates capability handlers from a set of JAR files, either as plain handlers or as
-      lifecycle-managed handlers.
-    - Flow: loader receives JAR paths at construction; for each JAR an isolated class loader is created and class files
-      are scanned; capability-declaring handler implementations are identified; the loading strategy is resolved (plain
-      or lifecycle); handlers are instantiated; duplicate capability names cause a hard failure; the resulting
-      capability-to-handler map is returned; on close, class loaders are released and lifecycle shutdown is invoked in
-      registration order.
-
-- Interactor: Manage Handler Lifecycle
-    - Summary: Coordinates the three-phase container lifecycle (initialise, retrieve, shutdown) for handlers that
-      require dependency injection or resource management.
-    - Flow: caller supplies a lifecycle context carrying a configuration map, an optional dispatcher, and an optional
-      framework context; the lifecycle holder is initialised once with that context; the initialised handler instance is
-      retrieved from the lifecycle holder; on container shutdown the lifecycle holder releases its resources before the
-      associated class loader is closed.
+    - Summary: Discovers and creates the capabilities declared in a set of capabilities JARs, each JAR in its own class
+      loader.
+    - Flow: loader receives JAR paths at construction; each JAR's class files are read to find capability classes, and
+      a JAR holding none aborts loading; each JAR gets its own class loader; capability classes are loaded and checked,
+      and duplicate capability names across JARs are detected, before any capability is created; each capability is
+      created and registered under each name it declares; any failure aborts loading and closes the class loaders
+      opened so far; the class loaders stay open until the loader is closed.
 
 - Interactor: Route Event to Handler
     - Summary: Matches an inbound event's target field against the registered capability map and delivers the event to
@@ -91,12 +82,8 @@ graph TD
   delegates request-building, response-parsing, and forwarding to caller-supplied collaborators, and wraps any
   unanticipated failure as a handler error.
 - Dispatcher: the outbound-event facility provided to handlers at call time; supports async and sync send semantics.
-- Handler loader contract: the loading abstraction whose factory methods hide all concrete implementations; manages its
-  own resources via a close contract.
-- Lifecycle holder contract: the container-side lifecycle contract for handlers needing initialisation and cleanup;
-  expressed as an abstract type to preserve binary compatibility across future lifecycle additions.
-- Lifecycle context: a context carrier for handler initialisation supplying a configuration map, an optional dispatcher,
-  and an optional framework context.
+- Handler loader contract: the loading abstraction whose factory hides the capabilities JAR loader; manages its own
+  resources via a close contract.
 - Routing envelope: an immutable message carrying source, target, metadata, parameters, and payload.
 - Capability marker: a repeatable declaration that binds a handler implementation to one or more capability identifiers.
 - Standard metadata vocabulary: a vocabulary of well-known metadata key names for routing and observability.
@@ -114,10 +101,12 @@ directly; accessed via factory methods on the public contracts.
 
 **Components:**
 
-- Plain handler loader: scans handler JARs using per-JAR isolated class loaders, discovers capability-declaring
-  handlers, detects duplicates, and instantiates them.
-- Lifecycle handler loader: reads a JAR's handler descriptor, instantiates the declared lifecycle holder, invokes
-  initialisation, and tracks instances for ordered shutdown.
+- Capabilities JAR loader: finds capability classes by reading class files, rejects invalid JARs, capability classes and
+  duplicate names, and creates capabilities only after every JAR passes these checks.
+- Capabilities JAR class loader: one per JAR; resolves EventBob's contracts from the host and JDK classes from the
+  platform; resolves every other class and resource from the JAR first, then from the host classpath.
+- Context class loader decorator: runs each capability with its JAR's class loader as the thread context class loader;
+  restores the caller's while the capability dispatches.
 
 **Inbound dependencies:** Public Contracts layer.
 **Outbound dependencies:** JDK only.
@@ -157,14 +146,11 @@ before accepting events.
 
 **Scenarios:**
 
-- Scenario: plain JAR loading → infrastructure uses the plain loader factory with JAR paths, obtains a capability map,
-  registers each entry with the router builder, and completes startup.
-- Scenario: lifecycle JAR loading → infrastructure uses the lifecycle loader factory with JAR paths and a dispatcher;
-  the loader reads each JAR's handler descriptor, invokes initialisation, retrieves the handler instance, returns a
-  capability map; infrastructure registers entries and completes startup.
-- Alternate: inline lifecycle loading → infrastructure constructs a lifecycle context with an empty configuration and no
-  framework context, invokes initialisation on each inline lifecycle holder, reads capability declarations from the
-  resulting handler, registers entries, and completes startup.
+- Scenario: capabilities JAR loading → infrastructure uses the JAR loader factory with JAR paths, obtains a capability
+  map, registers each entry with the router builder, and completes startup.
+- Alternate: invalid capabilities JAR → a JAR cannot be read or holds no capability; a capability class cannot be
+  loaded, is not a handler, or declares no or a blank capability name; a capability cannot be created; or two
+  capabilities share a name; loading aborts, naming the JAR, and closes the class loaders it opened.
 
 ### Use Case: Route Inbound Event
 
@@ -178,6 +164,8 @@ handler.
 - Alternate: unknown target → no registration for the target name; error callback invoked; if callback returns a
   non-null event that becomes the result; otherwise a fallback error event is produced and returned.
 - Alternate: handler fails → failure propagates; error callback invoked; error event returned.
+- Alternate: capability from a capabilities JAR → handled with its JAR's class loader as the thread context class
+  loader; the caller's is restored afterwards and while the capability dispatches.
 
 ### Use Case: Delegate to Capability
 
@@ -192,14 +180,14 @@ handler.
 
 ### Use Case: Shut Down Microlith
 
-**Description:** Infrastructure closes the router and all handler loaders, completing in-flight events before releasing
-resources.
+**Description:** Infrastructure closes the router, then the handler loaders, so in-flight events complete before class
+loaders are released.
 
 **Scenarios:**
 
 - Scenario: ordered shutdown → router close is called; the virtual thread executor is shut down and the caller blocks
-  until in-flight handlers complete; handler loaders are then closed; lifecycle-based loaders invoke each lifecycle
-  holder's shutdown phase before releasing isolated class loaders.
+  until in-flight handlers complete or the shutdown grace period elapses; the capabilities JAR loader is then closed,
+  releasing its class loaders.
 - Alternate: interrupted shutdown → the await is interrupted; the interrupt flag is restored; the caller proceeds.
 
 ---
@@ -210,13 +198,16 @@ resources.
   permitted.
 - Inward dependency direction only: no type in this module may import from io.eventbob.spring or any other module. All
   dependency arrows point into this module.
-- Public API minimal and stable: only handler contracts, lifecycle abstractions, capability markers, and value objects
-  are public. All loader implementations are hidden and reachable only through factory methods.
+- Public API minimal and stable: only handler contracts, capability markers, and value objects are public. The loader
+  implementation, its class loaders, and the context class loader decorator are hidden; the loader is reachable only
+  through the factory.
 - Immutable routing envelopes: event instances are immutable after construction. Copy-on-write via a builder is the only
   mutation path.
-- Blocking close contract: the router's close operation must await completion of in-flight handlers before returning so
-  callers can safely invoke lifecycle shutdown and release class loaders without use-after-free on handler classes.
-- Capability uniqueness enforced at load time: duplicate capability names across JARs or inline registrations must cause
-  a hard failure before the router is built.
-- Lifecycle ordering: each lifecycle holder's shutdown phase must be invoked before the corresponding isolated class
-  loader is closed so handlers can reference their own classes during cleanup.
+- Blocking close contract: the router's close operation awaits in-flight handlers that finish within the shutdown grace
+  period before returning, so callers can release class loaders without use-after-free on handler classes.
+- Capability uniqueness enforced at load time: duplicate capability names across capabilities JARs must cause a hard
+  failure before any capability is created.
+- Shutdown ordering: the router is closed before the capabilities JAR loader, so in-flight handlers can still load
+  classes from their JARs.
+- Shared contracts, isolated libraries: io.eventbob.core classes always resolve from the host, even when a capabilities
+  JAR carries its own copy; every other class resolves from the JAR first, and no JAR sees another JAR's classes.

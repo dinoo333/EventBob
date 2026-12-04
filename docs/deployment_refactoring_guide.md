@@ -11,22 +11,13 @@ capability from local to remote is purely a configuration change.
 ## Configuration Mechanics
 
 EventBob microliths are configured via Spring `@Bean` declarations in the application class, not via `application.yml`
-property binding. There are three bean types:
+property binding. There are two bean types:
 
-### Inline Handlers (`HandlerLifecycle`)
+### Capabilities JARs (`List<Path>` named `handlerJarPaths`)
 
-Declare one bean per inline handler. These execute in-process without JAR loading.
-
-```java
-@Bean
-public EchoHandlerLifecycle echoHandlerLifecycle() {
-    return new EchoHandlerLifecycle();
-}
-```
-
-### JAR-based Handlers (`List<Path>` named `handlerJarPaths`)
-
-Declare a `List<Path>` bean named exactly `handlerJarPaths`. Each path is loaded as an isolated handler JAR at startup.
+Declare a `List<Path>` bean named exactly `handlerJarPaths`. Each path is loaded at startup as a capabilities JAR, by its
+own class loader. A capabilities JAR carries every library its capabilities need, so moving it to another microlith
+moves its dependencies with it.
 
 ```java
 @Bean
@@ -527,8 +518,8 @@ Result: DOWNTIME—all echo requests fail.
 1. Deploy destination with capability
 2. Immediately deploy source (remove capability)
 
-Problem: If destination deployment failed silently (JAR didn't load, classpath issue),
-source will forward to broken destination.
+Problem: If the destination failed to start (a capabilities JAR could not be loaded, so
+startup aborted), source will forward to a destination that is not running.
 Result: DOWNTIME—all requests fail.
 ```
 

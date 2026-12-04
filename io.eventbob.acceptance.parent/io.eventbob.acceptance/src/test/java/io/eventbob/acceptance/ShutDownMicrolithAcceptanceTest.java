@@ -3,10 +3,17 @@ package io.eventbob.acceptance;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.eventbob.acceptance.broken.common.BrokenMode;
+import io.eventbob.acceptance.support.EventClient;
 import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.wait.strategy.WaitStrategy;
 import org.testcontainers.images.builder.ImageFromDockerfile;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -15,15 +22,32 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * shutdown half (see docs/business_use_cases.md, Shut Down Microlith), run against real Docker
  * containers of each framework realization.
  *
- * <p>Covers two acceptance criteria: a running microlith shuts down cleanly (process exits with
- * status 0, no hang) on a stop signal; one lifecycle holder's shutdown error does not prevent
- * the remaining holders from shutting down. The second scenario runs the "Broken" application
- * image with {@code BROKEN_MODE=shutdown-failure} (see
- * {@code io.eventbob.acceptance.broken.common.BrokenMode}), which registers one lifecycle that
- * always throws on shutdown alongside one that always succeeds.
+ * <p>Covers: a running microlith shuts down on a stop signal without being killed; work in
+ * flight when the stop signal arrives completes within the shutdown grace period. The second
+ * scenario runs the "Broken" application image with {@code BROKEN_MODE=slow} (see
+ * {@code io.eventbob.acceptance.broken.common.BrokenMode}), which hosts a capability that
+ * responds after a delay.
+ *
+ * <p>The stop signal is a real SIGTERM, sent with {@code docker stop} and a timeout longer than
+ * the hosts' 30-second shutdown grace period. {@code GenericContainer#stop()} is deliberately
+ * not used: in Testcontainers 2.0.5 it kills and removes the container, so it would send no
+ * stop signal and leave no exit code to read. Docker reports exit code 137 when it has to kill
+ * the process, so an exit code other than 137 proves the microlith stopped on its own.
  */
 @Testcontainers
 public abstract class ShutDownMicrolithAcceptanceTest {
+
+  /** Exit code Docker reports for a process killed with SIGKILL (128 + 9). */
+  private static final long KILLED_EXIT_CODE = 137L;
+
+  /** Seconds {@code docker stop} waits after SIGTERM before it kills the process. */
+  private static final int STOP_TIMEOUT_SECONDS = 60;
+
+  /** Printed by {@code SlowCapability} when it starts handling an event. */
+  private static final String SLOW_STARTED_MARKER = "slow capability started";
+
+  /** Payload {@code SlowCapability} responds with. */
+  private static final String SLOW_PAYLOAD = "slow capability finished";
 
   /**
    * The good (non-broken) image for this framework realization.
@@ -33,14 +57,15 @@ public abstract class ShutDownMicrolithAcceptanceTest {
   protected abstract ImageFromDockerfile goodImage();
 
   /**
-   * The broken image for this framework realization (behavior selected by {@code BROKEN_MODE}).
+   * The broken image for this framework realization, run here with {@code BROKEN_MODE=slow} so
+   * that it hosts the slow capability.
    *
-   * @return an image built from this module's own broken test jar
+   * @return an image built from this framework's broken-image fat jar
    */
   protected abstract ImageFromDockerfile brokenImage();
 
   /**
-   * The internal port the good image's microlith listens on.
+   * The internal port the good and broken images' microliths listen on.
    *
    * @return the container-internal HTTP port
    */
@@ -50,65 +75,77 @@ public abstract class ShutDownMicrolithAcceptanceTest {
   void stopSignal_shutsDownCleanly() {
     try (GenericContainer<?> container = new GenericContainer<>(goodImage())
         .withExposedPorts(port())
-        .waitingFor(Wait.forListeningPort())) {
+        .waitingFor(readyForRequests())) {
       container.start();
 
-      container.stop();
+      sendStopSignal(container);
 
-      assertThat(container.isRunning()).isFalse();
+      assertThat(waitUntilStopped(container)).isTrue();
+      assertThat(exitCode(container)).isNotEqualTo(KILLED_EXIT_CODE);
     }
   }
 
   @Test
-  void oneHoldersShutdownError_shutdownContinuesForRemainingHolders() {
+  void inFlightWork_completesWithinShutdownGracePeriod() throws Exception {
+    ExecutorService requestExecutor = Executors.newSingleThreadExecutor();
     try (GenericContainer<?> container = new GenericContainer<>(brokenImage())
-        .withEnv("BROKEN_MODE", BrokenMode.SHUTDOWN_FAILURE)
+        .withEnv("BROKEN_MODE", BrokenMode.SLOW)
         .withExposedPorts(port())
-        // Wait.forListeningPort() is satisfied the instant the OS-level socket opens, which
-        // happens early in Jetty's connector startup - well before Dropwizard finishes starting
-        // every registered Managed lifecycle bean (including the one wrapping
-        // EventBobBundle#shutdownInlineLifecycles()). Sending SIGTERM that early raced Jetty's
-        // own startup and lost every time: the shutdown hook only stops beans that had already
-        // started, so our lifecycle shutdown code never ran and its log line never appeared -
-        // confirmed by capturing container.getLogs() immediately after stop and finding it cut
-        // off mid-startup. Waiting for a real HTTP response (even a 404, since EchoApplication
-        // maps no root resource) only succeeds once the whole server, Managed beans included,
-        // is actually up.
-        .waitingFor(Wait.forHttp("/").forStatusCode(404))) {
+        .waitingFor(readyForRequests())) {
       container.start();
+      String eventsUrl = "http://" + container.getHost() + ":" + container.getMappedPort(port())
+          + "/events";
 
-      // Deliberately NOT container.stop(): that method stops AND REMOVES the container (see
-      // GenericContainer#stop -> ResourceReaper#stopAndRemoveContainer, confirmed via javap
-      // against the real Testcontainers 2.0.5 jar), so any subsequent getLogs() call would
-      // return empty forever, no matter how long retried - confirmed empirically, this was the
-      // actual root cause of a prior "logs never appear" failure. A plain docker stop via the
-      // raw Docker client sends the same graceful-SIGTERM-then-SIGKILL-after-timeout sequence
-      // without removing the container, so its logs remain readable until this method's own
-      // try-with-resources close() performs the final cleanup.
-      container
-          .getDockerClient()
-          .stopContainerCmd(container.getContainerId())
-          .exec();
+      CompletableFuture<EventClient.Response> inFlight = CompletableFuture.supplyAsync(
+          () -> EventClient.post(eventsUrl, Map.of("source", "test", "target", "slow")),
+          requestExecutor);
+      assertThat(logsEventuallyContain(container, SLOW_STARTED_MARKER)).isTrue();
+      assertThat(inFlight).isNotDone();
 
+      sendStopSignal(container);
+
+      EventClient.Response response = inFlight.get(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.body().get("payload")).isEqualTo(SLOW_PAYLOAD);
       assertThat(waitUntilStopped(container)).isTrue();
-      assertThat(logsEventuallyContain(container, "Simulated lifecycle shutdown failure"))
-          .isTrue();
+      assertThat(exitCode(container)).isNotEqualTo(KILLED_EXIT_CODE);
+    } finally {
+      requestExecutor.shutdownNow();
     }
   }
 
   /**
-   * Polls {@link GenericContainer#getLogs()} for up to 15 seconds (matching
-   * {@link #waitUntilStopped}'s own ceiling), guarding against a real, repeatedly-observed delay
-   * between a container being reported stopped (an accurate, live check - see
-   * {@link BootstrapMicrolithAcceptanceTest#waitForExitCode}) and this specific log line
-   * actually being written/flushed. Empirically, Dropwizard's shutdown path exhibits
-   * multiple-seconds-scale latency here under real Docker execution that a shorter window (3s,
-   * then 5s) proved insufficient for on repeated real runs, even though a direct, non-Docker
-   * {@code kill -TERM} test showed the JVM itself is capable of writing this line quickly - the
-   * exact mechanism causing the extra Docker-specific latency was not pinned down precisely, so
-   * this uses a generous, evidence-backed margin rather than a guessed-and-hoped-tight one.
+   * Waits for a real HTTP response (a 404, since no resource is mapped at the root), which only
+   * succeeds once the whole server is up. A listening socket alone can appear before the host
+   * has finished starting.
    */
-  private boolean logsEventuallyContain(GenericContainer<?> container, String fragment) {
+  private static WaitStrategy readyForRequests() {
+    return Wait
+        .forHttp("/")
+        .forStatusCode(404);
+  }
+
+  /**
+   * Sends SIGTERM through {@code docker stop}, which kills the process only if it is still
+   * running after {@link #STOP_TIMEOUT_SECONDS}. Unlike {@code GenericContainer#stop()}, it does
+   * not remove the container, so its state and logs stay readable.
+   */
+  private static void sendStopSignal(GenericContainer<?> container) {
+    container
+        .getDockerClient()
+        .stopContainerCmd(container.getContainerId())
+        .withTimeout(STOP_TIMEOUT_SECONDS)
+        .exec();
+  }
+
+  private static long exitCode(GenericContainer<?> container) {
+    return container
+        .getCurrentContainerInfo()
+        .getState()
+        .getExitCodeLong();
+  }
+
+  private static boolean logsEventuallyContain(GenericContainer<?> container, String fragment) {
     long deadline = System.nanoTime() + Duration
         .ofSeconds(15)
         .toNanos();
@@ -124,7 +161,7 @@ public abstract class ShutDownMicrolithAcceptanceTest {
         Thread
             .currentThread()
             .interrupt();
-        break;
+        return false;
       }
     }
     return container
@@ -132,9 +169,9 @@ public abstract class ShutDownMicrolithAcceptanceTest {
         .contains(fragment);
   }
 
-  private boolean waitUntilStopped(GenericContainer<?> container) {
+  private static boolean waitUntilStopped(GenericContainer<?> container) {
     long deadline = System.nanoTime() + Duration
-        .ofSeconds(15)
+        .ofSeconds(STOP_TIMEOUT_SECONDS)
         .toNanos();
     while (System.nanoTime() < deadline) {
       if (!container.isRunning()) {

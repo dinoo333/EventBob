@@ -1,8 +1,9 @@
 package io.eventbob.acceptance.broken.spring;
 
 import io.eventbob.acceptance.broken.common.BrokenMode;
-import io.eventbob.core.HandlerLifecycle;
 import io.eventbob.spring.EventBobConfig;
+import java.nio.file.Path;
+import java.util.List;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
@@ -10,15 +11,14 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
 
 /**
- * Spring Boot application that registers a deliberately-broken set of inline lifecycles
- * (selected via the {@code BROKEN_MODE} environment variable - see {@link BrokenMode}),
- * forcing one of {@link EventBobConfig}'s two real production bootstrap-abort paths:
- * duplicate-capability-detection or lifecycle-initialization-failure.
+ * Spring Boot application that hosts the capabilities JARs selected by the {@code BROKEN_MODE}
+ * environment variable (see {@link BrokenMode}).
  *
- * <p>Used by {@code BootstrapMicrolithAcceptanceTest}'s Spring subclass to prove that startup
- * aborts (the process exits without accepting requests) in both cases. This is test-only glue:
- * it exercises {@link EventBobConfig} exactly as {@code EchoApplication} does, with no
- * production source changes.
+ * <p>Used by {@code BootstrapMicrolithAcceptanceTest} to prove that startup aborts, and by
+ * {@code ShutDownMicrolithAcceptanceTest} to prove that in-flight work completes on shutdown.
+ * It hosts capabilities JARs through {@link EventBobConfig} exactly as {@code EchoApplication}
+ * does.
+ * </p>
  */
 @SpringBootApplication
 @ComponentScan(basePackages = {"io.eventbob.spring", "io.eventbob.acceptance.broken.spring"})
@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Import;
 public class BrokenEchoApplication {
 
   /**
-   * Main method to start the (expected-to-fail) application.
+   * Main method to start the application.
    *
    * @param args App args.
    */
@@ -35,24 +35,12 @@ public class BrokenEchoApplication {
   }
 
   /**
-   * Define the first lifecycle bean, present in every {@code BROKEN_MODE}.
+   * Define the capabilities JARs to load.
    *
-   * @return a lifecycle instance per {@link BrokenMode#first()}
+   * @return the capabilities JAR paths for this process' {@code BROKEN_MODE}
    */
   @Bean
-  public HandlerLifecycle firstBrokenLifecycle() {
-    return BrokenMode.first();
-  }
-
-  /**
-   * Define the second lifecycle bean. Returning {@code null} here (the lifecycle-init-failure
-   * {@code BROKEN_MODE}) omits this bean from the context, matching
-   * {@link BrokenMode#second()}'s contract.
-   *
-   * @return a lifecycle instance per {@link BrokenMode#second()}, or {@code null}
-   */
-  @Bean
-  public HandlerLifecycle secondBrokenLifecycle() {
-    return BrokenMode.second();
+  public List<Path> handlerJarPaths() {
+    return BrokenMode.capabilitiesJars();
   }
 }

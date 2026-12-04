@@ -38,19 +38,6 @@
             <version>${project.version}</version>
         </dependency>
 
-        <!-- Handler implementations (compile deps: lifecycle classes reference handler/service types) -->
-        <dependency>
-            <groupId>io.eventbob</groupId>
-            <artifactId>io.eventbob.example.echo</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>io.eventbob</groupId>
-            <artifactId>io.eventbob.example.lower</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-
         <!-- Test Dependencies -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

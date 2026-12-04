@@ -8,9 +8,9 @@ import io.eventbob.core.EventHandlingException;
 /**
  * Service that implements echo and invert processing logic.
  *
- * <p>This demonstrates extracting business logic into a separate service class
- * that can be wired into the handler via lifecycle. In real applications, this
- * would be a service with database access, HTTP clients, or other dependencies.
+ * <p>This demonstrates extracting business logic from the handler into a service class
+ * that the handler creates. In real applications, this would be a service with database
+ * access, HTTP clients, or other dependencies.
  * </p>
  */
 public class EchoService {

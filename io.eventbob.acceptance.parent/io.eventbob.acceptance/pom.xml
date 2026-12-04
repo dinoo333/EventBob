@@ -46,6 +46,15 @@
              framework realizations: the same image build copies it in place of the real
              upper.jar, with MODE/PORT selected per test via container env vars. -->
         <decoy.upper.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.decoy.upper/target/io.eventbob.acceptance.decoy.upper-${project.version}.jar</decoy.upper.jar>
+        <!-- Capabilities JARs the images COPY into /capabilities/: the example handler modules'
+             plain JARs, and this reactor's acceptance capabilities JARs, one per classifier. -->
+        <echo.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.example/io.eventbob.example.echo/target/io.eventbob.example.echo-${project.version}.jar</echo.capabilities.jar>
+        <lower.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.example/io.eventbob.example.lower/target/io.eventbob.example.lower-${project.version}.jar</lower.capabilities.jar>
+        <upper.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.example/io.eventbob.example.upper/target/io.eventbob.example.upper-${project.version}.jar</upper.capabilities.jar>
+        <failing.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-failing.jar</failing.capabilities.jar>
+        <slow.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-slow.jar</slow.capabilities.jar>
+        <unloadable.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-unloadable.jar</unloadable.capabilities.jar>
+        <empty.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-empty.jar</empty.capabilities.jar>
         <jackson.version>2.22.3</jackson.version>
         <jackson.annotations.version>2.21</jackson.annotations.version>
     </properties>
@@ -63,7 +72,7 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Broken-lifecycle glue constants (BrokenMode.DUPLICATE_CAPABILITY etc.), needed by
+        <!-- BrokenMode constants (BrokenMode.DUPLICATE_CAPABILITY etc.), needed by
              this module's own test sources to set the BROKEN_MODE env var when starting a
              container. Deliberately test scope: this module has no src/main, and the actual
              broken applications now live in their own dedicated single-framework modules (see
@@ -77,12 +86,9 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Reactor-ordering dependencies: force the two microlith modules (and the fat jars
-             their build produces) to be built before this module's tests run. Not imported by
-             any class here (both declare classes under the same io.eventbob.example.echo /
-             io.eventbob.example.lower package names, so importing from both in one compilation
-             unit would be an ambiguous split-package classpath; the broken-image lifecycle glue
-             is defined once, in io.eventbob.acceptance.broken.common, instead). -->
+        <!-- Reactor-ordering dependencies: force the microlith modules (and the fat jars their
+             build produces) to be built before this module's tests run. Never imported by any
+             class here - only their built jars are consumed, as opaque Docker COPY inputs. -->
         <dependency>
             <groupId>io.eventbob</groupId>
             <artifactId>io.eventbob.example.microlith.dw.echo</artifactId>
@@ -133,6 +139,37 @@
         <dependency>
             <groupId>io.eventbob</groupId>
             <artifactId>io.eventbob.acceptance.decoy.upper</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Reactor-ordering-only dependencies: force the capabilities JARs (the example handler
+             modules' plain JARs and the classified acceptance capabilities JARs) to be built
+             before this module's tests run. Never imported by any class here - only their built
+             JARs are consumed, as opaque Docker COPY inputs. Only this module depends on
+             io.eventbob.acceptance.capabilities: a broken-image module depending on it would
+             put its classes on the microlith's classpath. -->
+        <dependency>
+            <groupId>io.eventbob</groupId>
+            <artifactId>io.eventbob.example.echo</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.eventbob</groupId>
+            <artifactId>io.eventbob.example.lower</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.eventbob</groupId>
+            <artifactId>io.eventbob.example.upper</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.eventbob</groupId>
+            <artifactId>io.eventbob.acceptance.capabilities</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
@@ -204,6 +241,13 @@
                         <eventbob.acceptance.springUpperJar>${spring.upper.jar}</eventbob.acceptance.springUpperJar>
                         <eventbob.acceptance.dwUpperConfig>${dw.upper.config}</eventbob.acceptance.dwUpperConfig>
                         <eventbob.acceptance.decoyUpperJar>${decoy.upper.jar}</eventbob.acceptance.decoyUpperJar>
+                        <eventbob.acceptance.echoCapabilitiesJar>${echo.capabilities.jar}</eventbob.acceptance.echoCapabilitiesJar>
+                        <eventbob.acceptance.lowerCapabilitiesJar>${lower.capabilities.jar}</eventbob.acceptance.lowerCapabilitiesJar>
+                        <eventbob.acceptance.upperCapabilitiesJar>${upper.capabilities.jar}</eventbob.acceptance.upperCapabilitiesJar>
+                        <eventbob.acceptance.failingCapabilitiesJar>${failing.capabilities.jar}</eventbob.acceptance.failingCapabilitiesJar>
+                        <eventbob.acceptance.slowCapabilitiesJar>${slow.capabilities.jar}</eventbob.acceptance.slowCapabilitiesJar>
+                        <eventbob.acceptance.unloadableCapabilitiesJar>${unloadable.capabilities.jar}</eventbob.acceptance.unloadableCapabilitiesJar>
+                        <eventbob.acceptance.emptyCapabilitiesJar>${empty.capabilities.jar}</eventbob.acceptance.emptyCapabilitiesJar>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

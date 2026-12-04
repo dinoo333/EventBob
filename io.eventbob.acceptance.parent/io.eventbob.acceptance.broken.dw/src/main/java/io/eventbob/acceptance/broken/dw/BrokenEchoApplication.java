@@ -8,29 +8,24 @@ import io.eventbob.acceptance.broken.common.BrokenMode;
 import io.eventbob.dropwizard.EventBobBundle;
 
 /**
- * Dropwizard application that registers a deliberately-broken set of inline lifecycles
- * (selected via the {@code BROKEN_MODE} environment variable - see {@link BrokenMode}),
- * forcing one of {@link EventBobBundle}'s two real production bootstrap-abort paths:
- * duplicate-capability-detection or lifecycle-initialization-failure.
+ * Dropwizard application that hosts the capabilities JARs selected by the {@code BROKEN_MODE}
+ * environment variable (see {@link BrokenMode}).
  *
- * <p>Used by {@code BootstrapMicrolithAcceptanceTest}'s Dropwizard subclass to prove that
- * startup aborts (the process exits without accepting requests) in both cases. This is
- * test-only glue: it exercises {@link EventBobBundle} exactly as {@code EchoApplication} does,
- * with no production source changes.
+ * <p>Used by {@code BootstrapMicrolithAcceptanceTest} to prove that startup aborts, and by
+ * {@code ShutDownMicrolithAcceptanceTest} to prove that in-flight work completes on shutdown.
+ * It hosts capabilities JARs through {@link EventBobBundle} exactly as {@code EchoApplication}
+ * does.
+ * </p>
  */
 public class BrokenEchoApplication extends Application<Configuration> {
 
-  private final EventBobBundle bundle = new EventBobBundle(
-      null,
-      BrokenMode.lifecycles(),
-      null
-  );
+  private final EventBobBundle bundle = new EventBobBundle(BrokenMode.capabilitiesJars(), null);
 
   /**
    * Main method.
    *
    * @param args Arguments.
-   * @throws Exception If anything goes wrong (expected: a bootstrap-abort exception).
+   * @throws Exception If startup fails.
    */
   public static void main(String[] args) throws Exception {
     new BrokenEchoApplication().run(args);
@@ -43,6 +38,6 @@ public class BrokenEchoApplication extends Application<Configuration> {
 
   @Override
   public void run(Configuration configuration, Environment environment) {
-    // All wiring is handled by EventBobBundle.run(), which is expected to throw here.
+    // All wiring is handled by EventBobBundle.run()
   }
 }

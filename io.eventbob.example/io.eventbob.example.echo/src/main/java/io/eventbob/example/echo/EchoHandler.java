@@ -10,9 +10,8 @@ import io.eventbob.core.EventHandlingException;
 /**
  * Handler that supports both "echo" and "invert" capabilities.
  *
- * <p>Demonstrates dependency injection via HandlerLifecycle. The handler depends on
- * {@link EchoService} which is provided via constructor injection. The lifecycle
- * implementation wires the service to the handler.
+ * <p>The handler delegates to an {@link EchoService} it creates itself. EventBob creates the
+ * handler with its no-arg constructor.
  * </p>
  *
  * <p>Multi-capability pattern: A single handler can respond to multiple capability names.
@@ -26,22 +25,7 @@ import io.eventbob.core.EventHandlingException;
 @Capability("echo")
 @Capability("invert")
 public class EchoHandler implements EventHandler {
-  private final EchoService echoService;
-
-  /**
-   * Creates an echo handler which delegates to the echo service.
-   *
-   * <p>This constructor demonstrates dependency injection. In the POJO days, handlers
-   * had no-arg constructors and no dependencies. With lifecycle support, handlers
-   * can receive dependencies (services, repositories, HTTP clients, etc.) that are
-   * wired by the lifecycle implementation.
-   * </p>
-   *
-   * @param echoService service that implements echo and invert logic
-   */
-  public EchoHandler(EchoService echoService) {
-    this.echoService = echoService;
-  }
+  private final EchoService echoService = new EchoService();
 
   /**
    * Handles an incoming event by branching on the event's target field.

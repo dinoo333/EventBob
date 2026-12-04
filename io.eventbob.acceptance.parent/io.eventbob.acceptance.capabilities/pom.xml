@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.eventbob</groupId>
+        <artifactId>io.eventbob.acceptance.parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>io.eventbob.acceptance.capabilities</artifactId>
+    <packaging>jar</packaging>
+
+    <name>EventBob Acceptance Tests: Capabilities JARs</name>
+    <description>Capabilities JARs used by the acceptance tests, one per classifier: "failing" (its
+        capability cannot be created), "slow" (its capability responds after a delay),
+        "unloadable" (its capability class extends a class that no JAR or host carries, so it
+        cannot be loaded) and "empty" (its only handler declares no capability, so the JAR
+        contributes no capability). The "absent" package is in none of them. No broken-image module
+        depends on this module, so these classes never reach a microlith's classpath.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.eventbob</groupId>
+            <artifactId>io.eventbob.core</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <executions>
+                    <execution>
+                        <id>failing-capabilities-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>failing</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/failing/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>slow-capabilities-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>slow</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/slow/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>unloadable-capabilities-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>unloadable</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/unloadable/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>empty-capabilities-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>empty</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/empty/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

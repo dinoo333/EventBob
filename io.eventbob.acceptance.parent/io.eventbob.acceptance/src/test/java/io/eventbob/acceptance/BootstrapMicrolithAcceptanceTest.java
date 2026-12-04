@@ -6,7 +6,6 @@ import io.eventbob.acceptance.broken.common.BrokenMode;
 import io.eventbob.acceptance.support.EventClient;
 import java.time.Duration;
 import java.util.Map;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -18,11 +17,16 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * bootstrap half (see docs/business_use_cases.md, Bootstrap Microlith), run against real Docker
  * containers of each framework realization.
  *
- * <p>Covers three acceptance criteria: normal startup accepts requests; a lifecycle holder
- * failing to initialize aborts startup without accepting requests; two handler sources
- * declaring the same capability aborts startup without accepting requests. The two abort
- * scenarios run the same "Broken" application image with different {@code BROKEN_MODE}
- * environment values (see {@code io.eventbob.acceptance.broken.common.BrokenMode}).
+ * <p>Covers: normal startup accepts requests; startup aborts without accepting requests when a
+ * hosted capability cannot be created, when a hosted capability's class cannot be loaded, when
+ * two capabilities JAR paths declare the same capability, when no capabilities JAR and no remote
+ * capability is supplied, or when a capabilities JAR contributes no capability. The abort
+ * scenarios run the same "Broken" application image with different {@code BROKEN_MODE} values (see
+ * {@code io.eventbob.acceptance.broken.common.BrokenMode}).
+ *
+ * <p>"Without accepting requests" is asserted, not inferred: an aborted startup's logs never
+ * contain the host's server-started marker. {@link #normalStartup_acceptsRequests()} asserts
+ * that the same marker is present, so a wrong marker cannot make that check vacuous.
  */
 @Testcontainers
 public abstract class BootstrapMicrolithAcceptanceTest {
@@ -37,7 +41,7 @@ public abstract class BootstrapMicrolithAcceptanceTest {
   /**
    * The broken image for this framework realization (behavior selected by {@code BROKEN_MODE}).
    *
-   * @return an image built from this module's own broken test jar
+   * @return an image built from this framework's broken-image fat jar
    */
   protected abstract ImageFromDockerfile brokenImage();
 
@@ -47,6 +51,13 @@ public abstract class BootstrapMicrolithAcceptanceTest {
    * @return the container-internal HTTP port
    */
   protected abstract int port();
+
+  /**
+   * The log fragment the host writes once its HTTP server has started accepting requests.
+   *
+   * @return the host's server-started log marker
+   */
+  protected abstract String serverStartedMarker();
 
   @Test
   void normalStartup_acceptsRequests() {
@@ -62,21 +73,51 @@ public abstract class BootstrapMicrolithAcceptanceTest {
 
       assertThat(response.statusCode()).isEqualTo(200);
       assertThat(response.body().get("payload")).isEqualTo(Boolean.TRUE);
+      assertThat(logsEventuallyContain(container, serverStartedMarker())).isTrue();
     }
   }
 
   @Test
-  void lifecycleInitializationFailure_abortsStartupWithoutAcceptingRequests() {
-    assertAbortsStartup(BrokenMode.LIFECYCLE_FAILURE, "Simulated lifecycle initialization "
-        + "failure");
+  void capabilityCannotBeCreated_abortsStartupWithoutAcceptingRequests() {
+    assertAbortsStartup(BrokenMode.CAPABILITY_FAILURE,
+        "Cannot create capability class "
+            + "io.eventbob.acceptance.capabilities.failing.FailingCapability",
+        "Simulated capability creation failure");
+  }
+
+  @Test
+  void capabilityCannotBeLoaded_abortsStartupWithoutAcceptingRequests() {
+    assertAbortsStartup(BrokenMode.CAPABILITY_UNLOADABLE,
+        "Cannot load capability class "
+            + "io.eventbob.acceptance.capabilities.unloadable.UnloadableCapability",
+        "NoClassDefFoundError");
   }
 
   @Test
   void duplicateCapability_abortsStartupWithoutAcceptingRequests() {
-    assertAbortsStartup(BrokenMode.DUPLICATE_CAPABILITY, "Duplicate capability");
+    assertAbortsStartup(BrokenMode.DUPLICATE_CAPABILITY, "Duplicate capability",
+        "/capabilities/echo-copy.jar");
   }
 
-  private void assertAbortsStartup(String brokenMode, String expectedLogFragment) {
+  @Test
+  void noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests() {
+    assertAbortsStartup(BrokenMode.NO_CAPABILITIES,
+        "No capabilities supplied: no capabilities JAR and no remote capability");
+  }
+
+  @Test
+  void capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests() {
+    assertAbortsStartup(BrokenMode.EMPTY_JAR,
+        "Capabilities JAR contributes no capability: /capabilities/empty.jar");
+  }
+
+  /**
+   * Starts the broken image in {@code brokenMode}, waits until the process has exited, and
+   * asserts a non-zero exit code, every expected log fragment, and the absence of the
+   * server-started marker. The logs are read only after the exit, so they are complete,
+   * including the chained causes.
+   */
+  private void assertAbortsStartup(String brokenMode, String... expectedLogFragments) {
     try (GenericContainer<?> container = new GenericContainer<>(brokenImage())
         .withEnv("BROKEN_MODE", brokenMode)
         .waitingFor(Wait
@@ -84,10 +125,39 @@ public abstract class BootstrapMicrolithAcceptanceTest {
             .withStartupTimeout(Duration.ofSeconds(60)))) {
       container.start();
 
-      String logs = container.getLogs();
-      assertThat(logs).contains(expectedLogFragment);
       assertThat(waitForExitCode(container)).isNotZero();
+      String logs = container.getLogs();
+      assertThat(logs).contains(expectedLogFragments);
+      assertThat(logs).doesNotContain(serverStartedMarker());
     }
+  }
+
+  /**
+   * Polls {@link GenericContainer#getLogs()} for up to 15 seconds: the server-started marker
+   * may be written slightly after the port starts listening.
+   */
+  private boolean logsEventuallyContain(GenericContainer<?> container, String fragment) {
+    long deadline = System.nanoTime() + Duration
+        .ofSeconds(15)
+        .toNanos();
+    while (System.nanoTime() < deadline) {
+      if (container
+          .getLogs()
+          .contains(fragment)) {
+        return true;
+      }
+      try {
+        Thread.sleep(100);
+      } catch (InterruptedException e) {
+        Thread
+            .currentThread()
+            .interrupt();
+        break;
+      }
+    }
+    return container
+        .getLogs()
+        .contains(fragment);
   }
 
   /**

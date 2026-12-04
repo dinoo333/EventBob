@@ -20,6 +20,12 @@ class DropwizardBootstrapMicrolithAcceptanceTest extends BootstrapMicrolithAccep
     return Images.dwEchoBroken();
   }
 
+  /** Jetty's server-started log line (Jetty 12 abbreviates org.eclipse.jetty.server as oejs). */
+  @Override
+  protected String serverStartedMarker() {
+    return "Started oejs.Server@";
+  }
+
   @Override
   protected int port() {
     return Images.DW_ECHO_PORT;
