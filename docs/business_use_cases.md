@@ -29,8 +29,12 @@ Structure per business use case: **Role → Business Use Case (+ value, linked t
 
 ### Operate a microlith as a running service
 
-**Value:** so that capabilities become available/unavailable without half-initialized state,
-and in-flight work is given the shutdown grace period to complete when the microlith stops.
+**Value:** so that a misconfigured microlith — one supplied neither a capabilities JAR nor a
+remote capability, one supplied a capabilities JAR that contributes no capability, one with
+duplicate capability names, or one with a capability that cannot be loaded or created — fails
+fast at startup without accepting requests; capabilities become available/unavailable without
+half-initialized state; and in-flight work is given the shutdown grace period to complete when
+the microlith stops.
 
 **System use cases:** [Bootstrap Microlith](../docs/architecture.md#use-case-bootstrap-microlith),
 [Shut Down Microlith](../docs/architecture.md#use-case-shut-down-microlith) (top-level);
@@ -46,6 +50,10 @@ refined per-realization as Assemble Microlith / Shut Down Library in
   startup aborts and the process exits without accepting requests.
 - Given two handler sources declare the same capability name, when the microlith starts,
   then the conflict is detected before the router is built and startup aborts.
+- Given the microlith is supplied no capabilities JAR and no remote capability, when the
+  microlith starts, then startup aborts and the process exits without accepting requests.
+- Given a capabilities JAR supplied to the microlith contributes no capability, when the
+  microlith starts, then startup aborts and the process exits without accepting requests.
 - Given a running microlith, when it receives a stop signal, then in-flight handler
   executions are given the shutdown grace period to complete before the microlith stops.
 
