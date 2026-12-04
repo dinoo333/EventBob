@@ -3,8 +3,8 @@
 ## 1. High Level Architectural Purpose
 
 This module is the outermost application layer: a concrete, deployable microlith. It composes the io.eventbob.dropwizard
-library with two locally-wired capabilities (echo and lower) and one remote capability delegation (upper), producing a
-single runnable process. Its sole architectural role is configuration and wiring — it contains no domain logic and no
+library with two capabilities JARs (echo and lower) and one remote capability delegation (upper), producing a single
+runnable process. Its sole architectural role is configuration and wiring — it contains no domain logic and no
 infrastructure code of its own.
 
 ---
@@ -15,15 +15,15 @@ infrastructure code of its own.
 graph TD
     subgraph dwecho["io.eventbob.example.microlith.dw.echo"]
         ConfigureHandlers["Configure Handler Sources"]
-        WireEcho["Wire Echo Capability"]
-        WireLower["Wire Lower Capability"]
+        HostEcho["Host Echo Capability"]
+        HostLower["Host Lower Capability"]
         DelegateUpper["Delegate Upper Capability"]
     end
 
     dwecho -->|imports| Dropwizard["io.eventbob.dropwizard"]
     Dropwizard -->|depends on| Core["io.eventbob.core"]
-    dwecho -->|depends on| EchoModule["Echo Handler Module"]
-    dwecho -->|depends on| LowerModule["Lower Handler Module"]
+    dwecho -.->|loads at runtime| EchoJar["Echo Capabilities JAR\n(/capabilities/echo.jar)"]
+    dwecho -.->|loads at runtime| LowerJar["Lower Capabilities JAR\n(/capabilities/lower.jar)"]
     dwecho -->|HTTP| UpperMicrolith["Upper Microlith\n(port 8082)"]
     HTTPClient["HTTP Client"] -->|POST /events :8180| dwecho
 ```
@@ -38,24 +38,19 @@ capabilities are served locally, which are delegated remotely, and on which port
 - Interactor: Configure Handler Sources
     - Summary: Declares all handler sources as constructor arguments so EventBobBundle can assemble the router instance.
     - Flow: EchoApplication's `initialize(Bootstrap<Configuration>)` registers an EventBobBundle constructed with
-      `handlerJarPaths=null`, `inlineLifecycles=List.of(new EchoHandlerLifecycle(), new LowerHandlerLifecycle())`, and
-      `remoteCapabilities=List.of(new RemoteCapability("upper", URI.create("http://localhost:8082")))`; Dropwizard's run
-      phase invokes `EventBobBundle.run(configuration, environment)`, which initialises the inline lifecycles, creates
-      an HTTP adapter for the remote capability, builds the router, and registers EventResource with Jersey; the
-      embedded server starts on the configured port.
+      `handlerJarPaths` `/capabilities/echo.jar` and `/capabilities/lower.jar`, and `remoteCapabilities` mapping "upper"
+      to `http://localhost:8082`; Dropwizard's run phase invokes `EventBobBundle.run(configuration, environment)`, which
+      loads the capabilities JARs, creates an HTTP adapter for the remote capability, builds the router, and registers
+      EventResource with Jersey; the embedded server starts on the configured port.
 
-- Interactor: Wire Echo Capability
-    - Summary: Initialises the echo capability via plain `new` construction and registers the resulting handler.
-    - Flow: EventBobBundle invokes `initialize(LifecycleContext)` on EchoHandlerLifecycle; EchoHandlerLifecycle
-      constructs `new EchoHandler(new EchoService())` directly, with no framework context or container involved — the
-      lifecycle holds only a private field for the handler instance; EventBobBundle reads the capability declaration
-      from the handler and registers it under the "echo" name; on teardown, EventBobBundle's `Managed.stop()` invokes
-      `shutdown()` on EchoHandlerLifecycle, which sets the field to null.
+- Interactor: Host Echo Capability
+    - Summary: Supplies the location of the echo capabilities JAR so EventBobBundle loads and registers its capability.
+    - Flow: EventBobBundle loads `/capabilities/echo.jar` in its own class loader; the echo capability is created and
+      registered under the "echo" name; its classes are never on this module's classpath.
 
-- Interactor: Wire Lower Capability
-    - Summary: Initialises the lower capability via plain `new` construction and registers the resulting handler.
-    - Flow: identical pattern to Wire Echo Capability; LowerHandlerLifecycle constructs
-      `new LowerHandler(new LowerService())` directly; the handler is registered under the "lower" name.
+- Interactor: Host Lower Capability
+    - Summary: Supplies the location of the lower capabilities JAR so EventBobBundle loads and registers its capability.
+    - Flow: identical pattern to Host Echo Capability, with `/capabilities/lower.jar` registered under the "lower" name.
 
 - Interactor: Delegate Upper Capability
     - Summary: Declares "upper" as a remote capability pointing to the upper microlith so the router forwards "upper"
@@ -72,15 +67,13 @@ capabilities are served locally, which are delegated remotely, and on which port
 ```mermaid
 graph TD
     AppConfig["Application Configuration"]
-    LifecycleWiring["Lifecycle Wiring"]
     DropwizardLib["io.eventbob.dropwizard"]
     Core["io.eventbob.core"]
-    HandlerModules["Handler Modules\n(echo, lower)"]
+    CapabilitiesJars["Capabilities JARs\n(echo, lower)"]
     AppConfig -->|constructs| DropwizardLib
-    AppConfig -->|instantiates| LifecycleWiring
-    LifecycleWiring -->|depends on| Core
-    LifecycleWiring -->|wires types from| HandlerModules
     DropwizardLib -->|depends on| Core
+    CapabilitiesJars -->|integrates against| Core
+    AppConfig -.->|supplies locations of| CapabilitiesJars
 ```
 
 ### Layer: Application Configuration
@@ -90,30 +83,14 @@ all wiring to the library.
 
 **Components:**
 
-- EchoApplication: an `Application<Configuration>` subclass; constructs EventBobBundle with the echo/lower inline
-  lifecycles and the upper remote capability declaration; registers the bundle in
+- EchoApplication: an `Application<Configuration>` subclass; constructs EventBobBundle with the echo and lower
+  capabilities JAR locations and the upper remote capability declaration; registers the bundle in
   `initialize(Bootstrap<Configuration>)`; its `run(Configuration, Environment)` override is empty, since EventBobBundle
   performs all wiring.
 
 **Inbound dependencies:** Dropwizard application runtime (startup).
-**Outbound dependencies:** io.eventbob.dropwizard (EventBobBundle, RemoteCapability); Lifecycle Wiring layer.
-
-### Layer: Lifecycle Wiring
-
-**Description:** Connects handler implementations from the handler modules to EventBobBundle via the lifecycle holder
-contract. Each lifecycle holder wires its handler using plain `new` construction — no framework context, container, or
-bean mechanism is involved, so there is nothing to isolate or share between lifecycle holders.
-
-**Components:**
-
-- EchoHandlerLifecycle: fulfils the lifecycle holder contract; constructs the echo handler and its dependencies via
-  direct `new` calls; holds the handler in a plain private field; clears the field on shutdown.
-- LowerHandlerLifecycle: fulfils the lifecycle holder contract; constructs the lower handler and its dependencies via
-  direct `new` calls; holds the handler in a plain private field; clears the field on shutdown.
-
-**Inbound dependencies:** io.eventbob.core (lifecycle holder contract, lifecycle context, handler integration contract).
-**Outbound dependencies:** io.eventbob.example.echo (echo handler and supporting services); io.eventbob.example.lower (
-lower handler and supporting services).
+**Outbound dependencies:** io.eventbob.dropwizard (EventBobBundle, RemoteCapability). No compile dependency on
+io.eventbob.example.echo or io.eventbob.example.lower.
 
 ---
 
@@ -136,12 +113,12 @@ graph LR
 
 **Scenarios:**
 
-- Scenario: successful startup → the Dropwizard runtime initialises; EventBobBundle initialises EchoHandlerLifecycle and
-  LowerHandlerLifecycle, registers "echo" and "lower" locally; the remote capability declaration for "upper" is
-  registered as an HttpEventHandlerAdapter; the healthcheck is registered; the router is built; EventResource is
-  registered with Jersey; the embedded server starts on app port 8180 (admin port 8181).
-- Alternate: lifecycle initialisation failure → a lifecycle holder's initialisation raises an error; EventBobBundle
-  propagates the failure; Dropwizard startup fails; the process exits.
+- Scenario: successful startup → the Dropwizard runtime initialises; EventBobBundle loads the echo and lower
+  capabilities JARs, each in its own class loader, and registers "echo" and "lower" locally; the remote capability
+  declaration for "upper" is registered as an HttpEventHandlerAdapter; the healthcheck is registered; the router is
+  built; EventResource is registered with Jersey; the embedded server starts on app port 8180 (admin port 8181).
+- Alternate: loading failure → a capabilities JAR is missing or cannot be loaded, or a capability cannot be created;
+  EventBobBundle propagates the failure; Dropwizard startup fails; the process exits.
 
 ### Use Case: Process Local Capability Event
 
@@ -177,29 +154,23 @@ HttpEventHandlerAdapter.
 
 ### Use Case: Shut Down Echo Microlith
 
-**Description:** Dropwizard stops the managed lifecycle; inline lifecycle holders are shut down cleanly.
+**Description:** Dropwizard stops its managed objects; the router is closed, then the capabilities JARs' class loaders.
 
 **Scenarios:**
 
-- Scenario: clean shutdown → `Managed.stop()` invokes shutdown on EchoHandlerLifecycle and LowerHandlerLifecycle; each
-  clears its private handler field; resources released.
-- Alternate: partial failure → one lifecycle holder's shutdown raises an error; error logged; remaining lifecycle
-  holders continue shutting down.
+- Scenario: clean shutdown → in-flight requests finish within the shutdown grace period; `Managed.stop()` closes the
+  router, then the capabilities JAR loader.
 
 ---
 
 ## 5. AI Invariants: structure, boundaries, dependency direction
 
 - Configuration only: this module must contain no domain logic and no infrastructure code. Only Application/Bootstrap
-  wiring and lifecycle holder construction belong here.
+  wiring and handler source declarations belong here.
 - No direct core dependency for routing: this module does not interact with the router directly; all routing is managed
   by the imported io.eventbob.dropwizard library.
-- No framework context per lifecycle holder: EchoHandlerLifecycle and LowerHandlerLifecycle each hold only a plain
-  private field for their handler instance; they wire dependencies via direct `new` construction with no framework
-  container involved. There is no bean, context, or DI mechanism to share or isolate between them.
-- Handler modules remain framework-agnostic: io.eventbob.example.echo and io.eventbob.example.lower must not gain
-  framework dependencies as a result of this module. Framework-facing wiring lives exclusively in the lifecycle holder
-  classes within this module.
+- Capabilities by location only: the echo and lower capabilities reach this process only as capabilities JARs at
+  `/capabilities/`. This module never compiles against io.eventbob.example.echo or io.eventbob.example.lower.
 - Remote delegation is configuration, not code: the "upper" delegation is expressed as a RemoteCapability list element
   passed to EventBobBundle's constructor. No custom adapter code lives in this module.
 - Dependency direction: this module depends on io.eventbob.dropwizard; io.eventbob.dropwizard must not depend on this

@@ -9,20 +9,22 @@
   production code.
 - **SLF4J**: Used for structured logging in `EventBobConfig` (`LoggerFactory.getLogger`). Concrete binding is provided
   by the consuming Spring Boot application.
-- **`jakarta.annotation.PreDestroy`**: Used in `EventBobConfig.shutdownInlineLifecycles()` for Spring-managed lifecycle
-  teardown of inline handler lifecycles. Requires Jakarta EE annotations on the classpath (provided by Spring Boot).
 
 ### 2 Coding patterns
 
 - **Library configuration with optional autowiring**: `EventBobConfig` is a `@Configuration` class with no
-  `@SpringBootApplication`. All three constructor parameters (`List<Path> handlerJarPaths`,
-  `List<HandlerLifecycle> inlineLifecycles`, `List<RemoteCapability> remoteCapabilities`) are annotated
-  `@Autowired(required = false)` and default to `List.of()` when absent. This allows concrete applications to supply
-  only the beans relevant to their deployment without errors for missing beans.
+  `@SpringBootApplication`. Both constructor parameters (`List<Path> handlerJarPaths`,
+  `List<RemoteCapability> remoteCapabilities`) are annotated `@Autowired(required = false)` and default to `List.of()`
+  when absent. A concrete application supplies only the beans its deployment needs, but at least one source must be
+  non-empty: the first statement of `eventBob(...)` throws
+  `IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability")`. The check sits
+  outside the load-failure wrapping, so its message matches the Dropwizard host's. It reads the inputs, not the
+  handler map, because `healthcheck` is always in the map.
 
-- **`@PreDestroy` for inline lifecycle teardown**: `EventBobConfig.shutdownInlineLifecycles()` is annotated
-  `@PreDestroy` so Spring calls it when the application context closes. Each inline lifecycle's `shutdown()` method is
-  called in a try/catch loop; failures are logged at WARN and do not prevent subsequent lifecycles from shutting down.
+- **Loader bean destroyed after EventBob**: `capabilitiesJarLoader()` is its own `@Bean(destroyMethod = "close")`. The
+  `@Bean(destroyMethod = "close") eventBob(...)` factory method takes it as a parameter, so Spring records the
+  dependency and destroys EventBob first: in-flight events complete before the capabilities JARs' class loaders close.
+  On a failed refresh Spring destroys the already-created loader bean.
 
 - **Boundary object (EventDto)**: `EventDto` is a Java record in `io.eventbob.spring.adapter`. It carries `@JsonCreator`
   and `@JsonProperty` so the core `Event` class remains framework-agnostic. `null` parameters and metadata maps in the
@@ -34,14 +36,11 @@
   `handle()`, which is already called on a virtual thread by `EventBob`. `InterruptedException` during the HTTP call
   restores the interrupt flag before re-throwing as `EventHandlingException`.
 
-- **Null-dispatcher call-time injection in `EventBobConfig`**: Inline lifecycles are initialised with
-  `LifecycleContext.of(Map.of(), null)`. The null dispatcher is intentional: handlers receive the dispatcher as a
-  parameter of `handle(Event, EventBuilder, Dispatcher)` at event-processing time. JAR-based loaders are constructed with
-  `HandlerLoader.lifecycleLoader(handlerJarPaths, null)` for the same reason.
-
-- **Fail-fast duplicate capability detection across sources**: `EventBobConfig.loadAllHandlers()` checks for duplicate
-  capability names across inline lifecycles, JAR handlers, and remote handlers. The first duplicate found throws
-  `IllegalStateException`, which propagates out of the `@Bean eventBob(...)` method and prevents application startup.
+- **Fail-fast duplicate capability detection across sources**: `EventBobConfig.loadAllHandlers()` seeds the handler
+  map with `healthcheck`, then adds the capabilities JARs' and the remote capabilities. The first duplicate throws
+  `IllegalStateException("Duplicate capability: <name> (<source>)")`. `eventBob(...)` wraps every load failure in
+  `IllegalStateException("Handler loading failed:...")` with the original cause, which fails the context refresh and
+  prevents application startup.
 
 ### 3 Coding problems
 
@@ -59,16 +58,12 @@
   endpoint is unreachable. Applications can override the bean to add timeouts. Status: open, requires application-level
   override.
 
-- **`healthcheck` capability silent overwrite**: `healthcheck` is registered before other handlers; a capability named
-  `healthcheck` loaded from any other source would silently overwrite it without triggering duplicate detection — the
-  uniqueness invariant is not enforced for this built-in capability name.
 
 ### 4 Release notes
 
-- 2026-03-24 / dino: Added inline lifecycle registration path to `EventBobConfig`; `List<HandlerLifecycle>` constructor
-  parameter collects `HandlerLifecycle` beans; `@PreDestroy shutdownInlineLifecycles()` added for clean teardown.
-- 2026-03-24 / dino: Moved Dispatcher to call-time injection; both inline and JAR-based loaders now pass null dispatcher
-  to `LifecycleContext`.
+- 2026-12-03 / dino: `EventBobConfig(List<Path>, List<RemoteCapability>)`; inline wiring removed. The capabilities JAR
+  loader is its own bean, destroyed after the EventBob bean. `healthcheck` takes part in duplicate detection.
+- 2026-03-24 / dino: Moved Dispatcher to call-time injection.
 - 2026-02-18 / dino: Added `HttpEventHandlerAdapter`, `RemoteCapability`, `RemoteHandlerLoader`; remote capabilities
   registered in `EventBobConfig` alongside local handlers with duplicate detection.
 - 2026-02-16 / dino: Added `EventDto` record with `@JsonCreator`/`@JsonProperty` to isolate Jackson annotations from
@@ -77,15 +72,14 @@
 
 ### 5 AI Invariants: correctness, precision, testability
 
-- `EventBobConfig` must not be instantiated with a non-null dispatcher in the lifecycle context; passing a non-null
-  dispatcher here would allow handlers to call `context.getDispatcher()` during `initialize()`, but the `EventBob` bean
-  may not yet be fully constructed at that point, creating a circular dependency risk.
 - `HttpEventHandlerAdapter.handle()` is synchronous and blocking; it must only be called from within an `EventBob`
   handler invocation (i.e. on a virtual thread). Calling it on the Spring MVC request thread would block that thread.
-- Duplicate capability names across inline lifecycles, JAR handlers, and remote handlers are detected in
+- Duplicate capability names across the healthcheck, the capabilities JARs and the remote capabilities are detected in
   `loadAllHandlers()` and cause `IllegalStateException` at startup. No partial registration occurs — the `EventBob` bean
   is not returned if any duplicate is found.
-- `healthcheck` is a reserved capability name; duplicate detection must cover it on the same basis as all other
-  capabilities.
+- `healthcheck` is a reserved capability name; a capabilities JAR or remote capability named `healthcheck` is a
+  duplicate.
+- The loader reaches `eventBob(...)` as a factory-method parameter. Calling `HandlerLoader.jarLoader(...)` inside
+  `eventBob(...)` instead would leave the loader unmanaged and break the close order.
 - `EventDto` normalises null maps to `Collections.emptyMap()` at record construction time; downstream `toEvent()` passes
   these directly to `Event.Builder.parameters()` and `Event.Builder.metadata()`, which accept empty maps without error.

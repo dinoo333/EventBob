@@ -20,6 +20,12 @@ class SpringBootstrapMicrolithAcceptanceTest extends BootstrapMicrolithAcceptanc
     return Images.springEchoBroken();
   }
 
+  /** Spring Boot's embedded Tomcat server-started log line. */
+  @Override
+  protected String serverStartedMarker() {
+    return "Tomcat started on port";
+  }
+
   @Override
   protected int port() {
     return Images.SPRING_ECHO_PORT;

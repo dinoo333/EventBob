@@ -10,28 +10,13 @@ import io.eventbob.core.EventHandlingException;
 /**
  * Handler that provides uppercase transformation capability.
  *
- * <p>Demonstrates dependency injection via HandlerLifecycle. The handler depends on
- * {@link UpperService} which is provided via constructor injection. The lifecycle
- * implementation wires the service to the handler.
+ * <p>The handler delegates to an {@link UpperService} it creates itself. EventBob creates the
+ * handler with its no-arg constructor.
  * </p>
  */
 @Capability("upper")
 public class UpperHandler implements EventHandler {
-  private final UpperService upperService;
-
-  /**
-   * Creates an upper handler with the specified service.
-   *
-   * <p>This constructor demonstrates dependency injection. Handlers receive dependencies
-   * (services, repositories, HTTP clients, etc.) that are wired by the lifecycle
-   * implementation.
-   * </p>
-   *
-   * @param upperService service that implements uppercase transformation logic
-   */
-  public UpperHandler(UpperService upperService) {
-    this.upperService = upperService;
-  }
+  private final UpperService upperService = new UpperService();
 
   @Override
   public Event handle(Event event, EventBuilder eventBuilder, Dispatcher dispatcher)

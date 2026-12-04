@@ -66,50 +66,42 @@ classDiagram
     class HandlerLoader {
         <<interface>>
         +static HandlerLoader jarLoader(Collection~Path~)
-        +static HandlerLoader lifecycleLoader(Collection~Path~, Dispatcher)
-        +static HandlerLoader lifecycleLoader(Collection~Path~, Dispatcher, Object frameworkContext)
         +Map~String,EventHandler~ loadHandlers()
         +void close()
     }
 
     class JarHandlerLoader {
         -Collection~Path~ jarPaths
-        +Map~String,EventHandler~ loadHandlers()
-    }
-
-    class LifecycleHandlerLoader {
-        -Collection~Path~ jarPaths
-        -Dispatcher dispatcher
-        -Object frameworkContext
+        -List~CapabilitiesJarClassLoader~ classLoaders
         +Map~String,EventHandler~ loadHandlers()
         +void close()
+    }
+
+    class URLClassLoader
+
+    class CapabilitiesJarClassLoader {
+        -ClassLoader host
+        #Class loadClass(String, boolean)
+        +URL getResource(String)
+        +Enumeration~URL~ getResources(String)
+    }
+
+    class ContextClassLoaderEventHandler {
+        -EventHandler delegate
+        -ClassLoader jarClassLoader
+        +Event handle(Event, EventBuilder, Dispatcher)
+    }
+
+    class ContextClassLoaderDispatcher {
+        -Dispatcher delegate
+        -ClassLoader callerClassLoader
+        +CompletableFuture~Event~ send(Event, BiFunction)
     }
 
     class DiscoveredHandler {
         <<record>>
         +String capability
         +Class~EventHandler~ handlerClass
-    }
-
-    class HandlerLifecycle {
-        <<abstract>>
-        +initialize(LifecycleContext)*
-        +EventHandler getHandler()*
-        +shutdown()*
-    }
-
-    class LifecycleContext {
-        <<interface>>
-        +static LifecycleContext of(Map, Dispatcher)
-        +Map~String,Object~ getConfiguration()
-        +Dispatcher getDispatcher()
-        +Optional~T~ getFrameworkContext(Class~T~)
-    }
-
-    class LifecycleContextImpl {
-        -Map~String,Object~ configuration
-        -Dispatcher dispatcher
-        -Object frameworkContext
     }
 
     class Capability {
@@ -140,15 +132,15 @@ classDiagram
     EventBob ..> Dispatcher : exposes (this::processEvent)
     EventBob ..> DefaultErrorEvent : uses on unhandled failure
     HandlerLoader <|.. JarHandlerLoader : implements
-    HandlerLoader <|.. LifecycleHandlerLoader : implements
     JarHandlerLoader ..> DiscoveredHandler : discovers
     JarHandlerLoader ..> Capability : reads
-    LifecycleHandlerLoader o--> HandlerLifecycle : tracks for shutdown
-    LifecycleHandlerLoader ..> LifecycleContextImpl : creates
-    HandlerLifecycle ..> LifecycleContext : initialized with
-    HandlerLifecycle ..> EventHandler : produces
-    LifecycleContextImpl ..|> LifecycleContext : implements
-    LifecycleContextImpl ..> Dispatcher : carries
+    JarHandlerLoader o--> CapabilitiesJarClassLoader : one per JAR, closed on close()
+    JarHandlerLoader ..> ContextClassLoaderEventHandler : wraps each capability
+    URLClassLoader <|-- CapabilitiesJarClassLoader : extends
+    ContextClassLoaderEventHandler ..|> EventHandler : implements
+    ContextClassLoaderEventHandler o--> EventHandler : delegates to capability
+    ContextClassLoaderEventHandler ..> ContextClassLoaderDispatcher : passes to capability
+    ContextClassLoaderDispatcher ..|> Dispatcher : implements
     SyncForwardingEventHandler ..|> EventHandler : implements
     EventHandler ..> Capability : declared via (on handler classes)
 

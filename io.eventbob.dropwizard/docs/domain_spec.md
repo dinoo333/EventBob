@@ -10,9 +10,9 @@ framework-agnostic event routing core. This module models the translation work t
 receiving inbound requests and turning them into domain routing envelopes, and wrapping remote capability endpoints so
 that they satisfy the same handler contract as locally loaded handlers.
 
-The module also models the assembly of a microlith from heterogeneous handler sources — inline lifecycle holders,
-JAR-based lifecycle holders, and remote capability declarations — producing a single, fully configured router that
-serves as the microlith's internal routing hub.
+The module also models the assembly of a microlith from two handler sources — capabilities JARs and remote capability
+declarations — plus the built-in healthcheck capability, producing a single, fully configured router that serves as the
+microlith's internal routing hub.
 
 ### Explicit non-goals
 
@@ -34,40 +34,38 @@ serves as the microlith's internal routing hub.
 | Inbound Endpoint (events endpoint)         | The single HTTP entry point that receives routing envelopes submitted by external callers and routes them through the local router                                  | Server adapter                 | The HTTP surface of a microlith; it deserialises the wire format, invokes the router, and serialises the result back to wire format                                                                                                                                                                                                                     |
 | Remote Handler Adapter (HTTP adapter)      | An implementation of the handler contract that wraps a remote microlith's inbound endpoint and makes it indistinguishable from a local handler at the routing level | Client adapter                 | The adapter that converts domain routing envelopes to wire format, posts them to a remote inbound endpoint, and converts the response back to a domain routing envelope                                                                                                                                                                                 |
 | Remote Loader                              | The handler loader implementation that creates one remote handler adapter per remote capability declaration and returns the resulting capability-to-adapter map     | Startup, client adapter        | The loading strategy for remote capabilities; it satisfies the HandlerLoader contract using RemoteCapability configuration records                                                                                                                                                                                                                      |
-| Wiring Configuration (microlith assembler) | The single integration point that collects all handler sources, initialises them, detects duplicate capability names, and produces a ready router                   | Startup, configuration         | The component — implemented as EventBobBundle, a `ConfiguredBundle<Configuration>` and `Managed` — that receives inline lifecycles, JAR paths, and remote capability declarations as nullable constructor arguments and merges them into a single capability registry before building the router                                                        |
-| Healthcheck Capability                     | A built-in handler shipped with this library and registered unconditionally under the "healthcheck" capability name                                                 | Built-in handlers              | The infrastructure-owned capability that returns system health status; it requires no configuration and cannot be overridden by a handler source                                                                                                                                                                                                        |
-| Inline Lifecycle Holder                    | A handler lifecycle holder provided directly by the importing microlith application, bypassing JAR loading                                                          | Startup                        | A HandlerLifecycle instance constructed directly by the importing application (for example, `new EchoHandlerLifecycle()`) and passed into EventBobBundle's `inlineLifecycles` constructor argument as a plain list element; there is no bean or dependency-injection mechanism involved — its initialisation and shutdown are managed by EventBobBundle |
+| Wiring Configuration (microlith assembler) | The single integration point that collects all handler sources, loads them, detects duplicate capability names, and produces a ready router                        | Startup, configuration         | The component — implemented as EventBobBundle, a `ConfiguredBundle<Configuration>` and `Managed` — that receives capabilities JAR locations and remote capability declarations as constructor arguments and merges them, with the healthcheck capability, into a single capability registry before building the router; each argument may be null or empty, but at least one must be supplied or startup aborts |
+| Healthcheck Capability                     | A built-in handler shipped with this library and registered unconditionally under the "healthcheck" capability name                                                 | Built-in handlers              | The infrastructure-owned capability that returns system health status; it requires no configuration. It cannot be overridden: a capabilities JAR or remote capability named "healthcheck" is a duplicate. It is not a handler source, so it does not count as one supplied |
 | Handling Failure                           | The domain-level error that surfaces transport problems, HTTP error responses, and wire-format parse errors back into the routing core as a uniform failure type    | Client adapter, error handling | The core's error type used to communicate handler-level failures; remote adapter failures are always reported through this type                                                                                                                                                                                                                         |
 
 ### Commands
 
-- AssembleMicrolith: collect all handler sources, initialise inline lifecycle holders, load JAR-based and remote
-  capability maps, detect duplicates, register the built-in healthcheck, and build the router
+- AssembleMicrolith: check that at least one handler source is supplied, register the built-in healthcheck, load the
+  capabilities JARs and remote capability maps, detect duplicates, and build the router
 - AcceptInboundEvent: receive an HTTP POST carrying a wire-format routing envelope, translate it to a domain routing
   envelope, route it through the local router, and return the result as wire format
 - ForwardToRemoteCapability: translate a domain routing envelope to wire format, POST it to a remote inbound endpoint,
   parse the response, and return the resulting domain routing envelope
-- ShutdownLibrary: invoke the shutdown phase on all inline lifecycle holders in registration order, releasing their
-  resources
+- ShutdownLibrary: close the router, giving in-flight handler executions the shutdown grace period to complete, then
+  close the capabilities JARs' class loaders
 
 ### Domain Events
 
 - MicrolithAssembled: the wiring configuration successfully merged all handler sources, registered the built-in
   healthcheck, and produced a ready router
-- DuplicateCapabilityRejected: two handler sources declared the same capability name; assembly was aborted before the
-  router was built
+- DuplicateCapabilityRejected: two capabilities, from the handler sources or the built-in healthcheck, declared the same
+  capability name; assembly was aborted before the router was built
 - InboundEventAccepted: an HTTP POST arrived at the inbound endpoint and was successfully translated into a domain
   routing envelope for routing
 - RemoteDelegationSucceeded: the remote handler adapter received a 2xx response and returned a domain routing envelope
   to the router
 - RemoteDelegationFailed: the remote handler adapter encountered an HTTP error or network failure and surfaced a
   handling failure to the router
-- LifecycleHolderShutDown: an inline lifecycle holder completed its shutdown phase during library teardown
 
 ### Queries
 
-- ResolveHandlerSources: retrieve all inline lifecycle holders, JAR paths, and remote capability declarations available
-  in the importing application's context
+- ResolveHandlerSources: retrieve the capabilities JAR locations and remote capability declarations supplied by the
+  importing application
 - GetRemoteAdapterMap: retrieve the capability-to-remote-handler-adapter map produced by the remote loader for a given
   set of remote capability declarations
 
@@ -93,19 +91,19 @@ graph LR
 Description: The bounded context responsible for the HTTP surface of a microlith. It owns the translation between the
 HTTP wire format and domain routing envelopes in both directions, the assembly of a router from heterogeneous handler
 sources, and the structural guarantee that remote capabilities satisfy the same handler contract as local ones. It
-carries no business logic and hard-codes no handler configuration; all domain knowledge lives in the core or in handler
-JARs.
+carries no business logic and hard-codes no handler configuration; all domain knowledge lives in the core or in
+capabilities JARs.
 
 Business capability: exposing event routing over HTTP and making inter-microlith remote delegation transparent to the
 routing core
 
 ### Context: Event Routing Core
 
-Description: Defines the routing envelope, handler contract, loader abstraction, lifecycle primitives, and the router.
+Description: Defines the routing envelope, handler contract, loader abstraction, and the router.
 This context is upstream of HTTP Integration; HTTP Integration depends on it. Referenced here as the upstream context
 whose contracts this module adapts to and from the HTTP wire format.
 
-Business capability: capability-based in-process event routing and handler lifecycle management
+Business capability: capability-based in-process event routing and capability discovery from capabilities JARs
 
 ---
 
@@ -114,7 +112,7 @@ Business capability: capability-based in-process event routing and handler lifec
 ```mermaid
 classDiagram
     EventBobBundle "1" --> "1" Router: produces
-    EventBobBundle "1" --> "*" InlineLifecycleHolder: initialises and shuts down
+    EventBobBundle "1" --> "*" CapabilitiesJAR: loads, and releases after the router
     EventBobBundle "1" --> "1" RemoteHandlerLoader: delegates to
     EventBobBundle "1" --> "1" HealthcheckHandler: registers unconditionally
     RemoteHandlerLoader "1" --> "*" RemoteCapability: reads
@@ -133,13 +131,17 @@ classDiagram
   domain object or passed through core routing logic
 - HttpEventHandlerAdapter must implement the handler contract without modification; the core router must not and cannot
   distinguish a remote adapter from a local handler
-- Duplicate capability names across all handler sources must cause a hard failure before the router is built;
-  EventBobBundle is the single enforcement point for this rule
-- The healthcheck capability is unconditional; no handler source may suppress or override it, and its registration must
-  always precede router construction
+- Duplicate capability names across all handler sources and the built-in healthcheck must cause a hard failure before
+  the router is built; EventBobBundle is the single enforcement point for this rule
+- At least one handler source is supplied: capabilities JAR locations and remote capability declarations may each be
+  null or empty, but if neither is supplied, startup aborts before anything is loaded; the built-in healthcheck does
+  not count as a supplied handler source
+- The healthcheck capability is unconditional; no handler source may suppress or override it (a capabilities JAR or
+  remote capability named "healthcheck" is a duplicate), and its registration must always precede router construction
 - All transport failures, HTTP error responses, and wire-format parse errors that occur in HttpEventHandlerAdapter must
   be surfaced exclusively as EventHandlingException; no HTTP or transport type may cross into the core
-- Inline lifecycle holders are owned by EventBobBundle for the duration of the library's lifetime; their shutdown must
-  occur in registration order on library teardown
+- EventBobBundle owns the capabilities JARs' class loaders for the library's lifetime; on teardown it closes the router
+  first, so in-flight handler executions complete within the shutdown grace period before those class loaders are
+  closed
 - This module ships no entry point and no hard-coded handler configuration; all handler sources are provided by the
   importing microlith application through EventBobBundle's constructor arguments

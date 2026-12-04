@@ -35,8 +35,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(null, null);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -55,8 +54,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(null, null);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -73,8 +71,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(null, null);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -105,8 +102,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -138,8 +134,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -171,8 +166,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -204,8 +198,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -237,8 +230,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -269,8 +261,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -301,8 +292,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -334,8 +324,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -367,8 +356,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -385,8 +373,7 @@ class EchoHandlerTest {
         .build();
 
     FailingDispatcher dispatcher = new FailingDispatcher(new RuntimeException("Dispatcher error"));
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     assertThatThrownBy(() -> handler.handle(input, EVENT_BUILDER, dispatcher))
         .isInstanceOf(EventHandlingException.class)
@@ -404,8 +391,7 @@ class EchoHandlerTest {
         .build();
 
     TimeoutDispatcher dispatcher = new TimeoutDispatcher();
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     assertThatThrownBy(() -> handler.handle(input, EVENT_BUILDER, dispatcher))
         .isInstanceOf(EventHandlingException.class)
@@ -437,8 +423,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 
@@ -469,8 +454,7 @@ class EchoHandlerTest {
         .build();
 
     RecordingDispatcher dispatcher = new RecordingDispatcher(lowerResponse, upperResponse);
-    EchoService echoService = new EchoService();
-    handler = new EchoHandler(echoService);
+    handler = new EchoHandler();
 
     Event result = handler.handle(input, EVENT_BUILDER, dispatcher);
 

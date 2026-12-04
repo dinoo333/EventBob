@@ -1,8 +1,10 @@
 package io.eventbob.acceptance.support;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.testcontainers.images.builder.ImageFromDockerfile;
+import org.testcontainers.images.builder.dockerfile.DockerfileBuilder;
 
 /**
  * Builds the six Testcontainers images this module's acceptance tests run against.
@@ -14,8 +16,12 @@ import org.testcontainers.images.builder.ImageFromDockerfile;
  * hardcoded {@code localhost} remote-capability URI. The broken images copy in one already-built,
  * single-framework fat jar (built by the dedicated {@code io.eventbob.acceptance.broken.dw} /
  * {@code .spring} modules - see those modules' pom.xml for why each framework needs its own
- * independently-shaded jar) and run it the same way the good images do. All file locations are
- * supplied as system properties by the {@code maven-failsafe-plugin} configuration in this
+ * independently-shaded jar) and run it the same way the good images do.
+ *
+ * <p>No microlith fat jar contains a capability. Every image copies the capabilities JARs its
+ * microliths host into {@code /capabilities/<name>.jar}, the absolute paths the microliths
+ * load. Both hosts' images receive the same built capabilities JAR files. All file locations
+ * are supplied as system properties by the {@code maven-failsafe-plugin} configuration in this
  * module's {@code pom.xml}. No image build step touches production source.
  */
 public final class Images {
@@ -53,6 +59,34 @@ public final class Images {
   private static final Map<String, String> CLEANUP_LABEL = Map.of("io.eventbob.acceptance",
       "true");
 
+  private static final CapabilitiesJar ECHO =
+      new CapabilitiesJar("echo", "eventbob.acceptance.echoCapabilitiesJar");
+  private static final CapabilitiesJar ECHO_COPY =
+      new CapabilitiesJar("echo-copy", "eventbob.acceptance.echoCapabilitiesJar");
+  private static final CapabilitiesJar LOWER =
+      new CapabilitiesJar("lower", "eventbob.acceptance.lowerCapabilitiesJar");
+  private static final CapabilitiesJar UPPER =
+      new CapabilitiesJar("upper", "eventbob.acceptance.upperCapabilitiesJar");
+  private static final CapabilitiesJar FAILING =
+      new CapabilitiesJar("failing", "eventbob.acceptance.failingCapabilitiesJar");
+  private static final CapabilitiesJar SLOW =
+      new CapabilitiesJar("slow", "eventbob.acceptance.slowCapabilitiesJar");
+  private static final CapabilitiesJar UNLOADABLE =
+      new CapabilitiesJar("unloadable", "eventbob.acceptance.unloadableCapabilitiesJar");
+  private static final CapabilitiesJar EMPTY =
+      new CapabilitiesJar("empty", "eventbob.acceptance.emptyCapabilitiesJar");
+
+  /** Capabilities JARs of the echo microlith ({@code EchoApplication}). */
+  private static final List<CapabilitiesJar> ECHO_MICROLITH_JARS = List.of(ECHO, LOWER);
+
+  /** Capabilities JARs of the echo and upper microliths sharing one container. */
+  private static final List<CapabilitiesJar> ECHO_AND_UPPER_MICROLITH_JARS =
+      List.of(ECHO, LOWER, UPPER);
+
+  /** Capabilities JARs selectable by {@code BROKEN_MODE} in {@code BrokenEchoApplication}. */
+  private static final List<CapabilitiesJar> BROKEN_MICROLITH_JARS =
+      List.of(ECHO, ECHO_COPY, FAILING, UNLOADABLE, SLOW, EMPTY);
+
   private Images() {
   }
 
@@ -63,7 +97,7 @@ public final class Images {
    * @return a lazily-built image
    */
   public static ImageFromDockerfile dwEcho() {
-    return jarImage(path("eventbob.acceptance.dwEchoJar"), "server");
+    return jarImage(path("eventbob.acceptance.dwEchoJar"), ECHO_MICROLITH_JARS, "server");
   }
 
   /**
@@ -73,7 +107,7 @@ public final class Images {
    * @return a lazily-built image
    */
   public static ImageFromDockerfile springEcho() {
-    return jarImage(path("eventbob.acceptance.springEchoJar"));
+    return jarImage(path("eventbob.acceptance.springEchoJar"), ECHO_MICROLITH_JARS);
   }
 
   /**
@@ -91,12 +125,12 @@ public final class Images {
    * @return a lazily-built image
    */
   public static ImageFromDockerfile dwEchoAndUpper() {
-    return new ImageFromDockerfile()
+    return withCapabilitiesJars(new ImageFromDockerfile(), ECHO_AND_UPPER_MICROLITH_JARS)
         .withFileFromPath("echo.jar", path("eventbob.acceptance.dwEchoJar"))
         .withFileFromPath("upper.jar", path("eventbob.acceptance.dwUpperJar"))
         .withFileFromPath("upper-config.yml", path("eventbob.acceptance.dwUpperConfig"))
-        .withDockerfileFromBuilder(builder -> builder
-            .from("eclipse-temurin:25-jre")
+        .withDockerfileFromBuilder(builder -> copyCapabilitiesJars(builder
+            .from("eclipse-temurin:25-jre"), ECHO_AND_UPPER_MICROLITH_JARS)
             .copy("echo.jar", "/echo.jar")
             .copy("upper.jar", "/upper.jar")
             .copy("upper-config.yml", "/upper-config.yml")
@@ -118,11 +152,11 @@ public final class Images {
    * @return a lazily-built image
    */
   public static ImageFromDockerfile springEchoAndUpper() {
-    return new ImageFromDockerfile()
+    return withCapabilitiesJars(new ImageFromDockerfile(), ECHO_AND_UPPER_MICROLITH_JARS)
         .withFileFromPath("echo.jar", path("eventbob.acceptance.springEchoJar"))
         .withFileFromPath("upper.jar", path("eventbob.acceptance.springUpperJar"))
-        .withDockerfileFromBuilder(builder -> builder
-            .from("eclipse-temurin:25-jre")
+        .withDockerfileFromBuilder(builder -> copyCapabilitiesJars(builder
+            .from("eclipse-temurin:25-jre"), ECHO_AND_UPPER_MICROLITH_JARS)
             .copy("echo.jar", "/echo.jar")
             .copy("upper.jar", "/upper.jar")
             .entryPoint("sh", "-c", "java -jar /upper.jar & exec java -jar /echo.jar"))
@@ -145,11 +179,11 @@ public final class Images {
    * @return a lazily-built image
    */
   public static ImageFromDockerfile dwEchoAndDecoyUpper() {
-    return new ImageFromDockerfile()
+    return withCapabilitiesJars(new ImageFromDockerfile(), ECHO_MICROLITH_JARS)
         .withFileFromPath("echo.jar", path("eventbob.acceptance.dwEchoJar"))
         .withFileFromPath("decoy-upper.jar", path("eventbob.acceptance.decoyUpperJar"))
-        .withDockerfileFromBuilder(builder -> builder
-            .from("eclipse-temurin:25-jre")
+        .withDockerfileFromBuilder(builder -> copyCapabilitiesJars(builder
+            .from("eclipse-temurin:25-jre"), ECHO_MICROLITH_JARS)
             .copy("echo.jar", "/echo.jar")
             .copy("decoy-upper.jar", "/decoy-upper.jar")
             .env("PORT", String.valueOf(DW_UPPER_PORT))
@@ -171,11 +205,11 @@ public final class Images {
    * @return a lazily-built image
    */
   public static ImageFromDockerfile springEchoAndDecoyUpper() {
-    return new ImageFromDockerfile()
+    return withCapabilitiesJars(new ImageFromDockerfile(), ECHO_MICROLITH_JARS)
         .withFileFromPath("echo.jar", path("eventbob.acceptance.springEchoJar"))
         .withFileFromPath("decoy-upper.jar", path("eventbob.acceptance.decoyUpperJar"))
-        .withDockerfileFromBuilder(builder -> builder
-            .from("eclipse-temurin:25-jre")
+        .withDockerfileFromBuilder(builder -> copyCapabilitiesJars(builder
+            .from("eclipse-temurin:25-jre"), ECHO_MICROLITH_JARS)
             .copy("echo.jar", "/echo.jar")
             .copy("decoy-upper.jar", "/decoy-upper.jar")
             .env("PORT", String.valueOf(SPRING_UPPER_PORT))
@@ -185,27 +219,26 @@ public final class Images {
   }
 
   /**
-   * Broken Dropwizard image: registers a deliberately-broken set of inline lifecycles
-   * (selected at container-start time by the {@code BROKEN_MODE} environment variable),
-   * expected to abort startup, or fail cleanly on shutdown, via a real {@code EventBobBundle}
-   * production code path.
+   * Broken Dropwizard image: carries the echo, echo-copy, failing, unloadable, slow and empty
+   * capabilities JARs; the {@code BROKEN_MODE} environment variable selects at container start
+   * which of them the real {@code EventBobBundle} hosts.
    *
    * @return a lazily-built image
    */
   public static ImageFromDockerfile dwEchoBroken() {
-    return jarImage(path("eventbob.acceptance.dwEchoBrokenJar"), "server");
+    return jarImage(path("eventbob.acceptance.dwEchoBrokenJar"), BROKEN_MICROLITH_JARS,
+        "server");
   }
 
   /**
-   * Broken Spring image: registers a deliberately-broken set of inline lifecycles (selected at
-   * container-start time by the {@code BROKEN_MODE} environment variable), expected to abort
-   * startup, or fail cleanly on shutdown, via a real {@code EventBobConfig} production code
-   * path.
+   * Broken Spring image: carries the echo, echo-copy, failing, unloadable, slow and empty
+   * capabilities JARs; the {@code BROKEN_MODE} environment variable selects at container start
+   * which of them the real {@code EventBobConfig} hosts.
    *
    * @return a lazily-built image
    */
   public static ImageFromDockerfile springEchoBroken() {
-    return jarImage(path("eventbob.acceptance.springEchoBrokenJar"));
+    return jarImage(path("eventbob.acceptance.springEchoBrokenJar"), BROKEN_MICROLITH_JARS);
   }
 
   private static Path path(String systemProperty) {
@@ -219,19 +252,49 @@ public final class Images {
     return Path.of(value);
   }
 
-  private static ImageFromDockerfile jarImage(Path jarFile, String... entryPointArgs) {
+  private static ImageFromDockerfile jarImage(Path jarFile, List<CapabilitiesJar> capabilitiesJars,
+                                              String... entryPointArgs) {
     String[] entryPoint = new String[entryPointArgs.length + 3];
     entryPoint[0] = "java";
     entryPoint[1] = "-jar";
     entryPoint[2] = "/app.jar";
     System.arraycopy(entryPointArgs, 0, entryPoint, 3, entryPointArgs.length);
 
-    return new ImageFromDockerfile()
+    return withCapabilitiesJars(new ImageFromDockerfile(), capabilitiesJars)
         .withFileFromPath("app.jar", jarFile)
-        .withDockerfileFromBuilder(builder -> builder
-            .from("eclipse-temurin:25-jre")
+        .withDockerfileFromBuilder(builder -> copyCapabilitiesJars(builder
+            .from("eclipse-temurin:25-jre"), capabilitiesJars)
             .copy("app.jar", "/app.jar")
             .entryPoint(entryPoint))
         .withBuildImageCmdModifier(cmd -> cmd.withLabels(CLEANUP_LABEL));
+  }
+
+  private static ImageFromDockerfile withCapabilitiesJars(ImageFromDockerfile image,
+                                                          List<CapabilitiesJar> jars) {
+    for (CapabilitiesJar jar : jars) {
+      image.withFileFromPath(jar.contextPath(), path(jar.systemProperty()));
+    }
+    return image;
+  }
+
+  private static DockerfileBuilder copyCapabilitiesJars(DockerfileBuilder builder,
+                                                        List<CapabilitiesJar> jars) {
+    for (CapabilitiesJar jar : jars) {
+      builder.copy(jar.contextPath(), "/" + jar.contextPath());
+    }
+    return builder;
+  }
+
+  /**
+   * A capabilities JAR copied into an image as {@code /capabilities/<name>.jar}.
+   *
+   * @param name           the file name without {@code .jar}
+   * @param systemProperty the system property holding the built file's location
+   */
+  private record CapabilitiesJar(String name, String systemProperty) {
+
+    String contextPath() {
+      return "capabilities/" + name + ".jar";
+    }
   }
 }

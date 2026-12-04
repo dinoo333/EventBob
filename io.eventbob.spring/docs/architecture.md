@@ -6,7 +6,8 @@ This module is the infrastructure library layer of EventBob. It bridges the fram
 Boot runtime by providing an HTTP server adapter for inbound event processing, an HTTP client adapter for outbound
 remote-capability delegation, a Spring-aware wiring configuration that aggregates multiple handler sources, and a
 built-in healthcheck capability. It is a reusable library — it ships no entry point and hard-codes no configuration.
-Concrete microlith applications import it and supply handler sources as injectable beans.
+Concrete microlith applications import it and supply two handler sources as injectable beans: capabilities JAR paths and
+remote capability declarations. Each may be absent or empty, but at least one must be supplied or startup aborts.
 
 ---
 
@@ -36,17 +37,14 @@ occurs at this layer's boundary via a dedicated transfer object.
 **Interactors:**
 
 - Interactor: Wire Handlers into Router
-    - Summary: Collects all handler sources — inline lifecycle holders, JAR-based lifecycle holders, and remote
-      capability declarations — initialises them, detects duplicates, and produces a fully configured router instance.
-    - Flow: the wiring configuration receives optional inline lifecycle holders, optional JAR paths, and optional remote
-      capability declarations via constructor injection; for each inline lifecycle holder a context is created with an
-      empty configuration and no framework context, initialisation is invoked, capability declarations are read from the
-      resulting handler, and the handler is registered; for JAR paths the lifecycle loader is used to obtain a
-      capability map which is merged into the registration; for remote capability declarations the remote loader creates
-      an HTTP adapter per entry and merges those into the registration; duplicate capability names across all three
-      sources cause a hard failure before the router is built; the built-in healthcheck is registered unconditionally;
-      the router is built and exposed; on teardown each inline lifecycle holder's shutdown phase is invoked in
-      registration order.
+    - Summary: Collects the capabilities JARs and remote capability declarations, detects duplicates, and produces a
+      fully configured router instance.
+    - Flow: the wiring configuration receives capabilities JAR paths and remote capability declarations via constructor
+      injection; the capabilities JAR loader is its own bean, obtained from the core loader factory; the router bean
+      depends on it; building the router first aborts startup if neither source is supplied; the handler map is seeded
+      with the built-in healthcheck, then the capabilities from the JARs are merged, then one HTTP adapter per remote
+      capability declaration; a name already registered, including the healthcheck, causes a hard failure before the
+      router is built; the router is built and exposed; on a failed startup the framework closes the loader bean.
 
 - Interactor: Accept Inbound HTTP Event
     - Summary: Translates an HTTP POST carrying a wire-format event into a domain event, routes it through the router,
@@ -99,12 +97,13 @@ microlith applications interact with through the framework's dependency injectio
 
 **Components:**
 
-- Wiring configuration: accepts handler sources via optional constructor injection, loads and de-duplicates them, wires
-  the router, and manages inline lifecycle teardown on context close.
+- Wiring configuration: accepts the two handler sources via constructor injection, at least one required; loads and
+  de-duplicates them, wires the router, and declares the router and the capabilities JAR loader as beans closed on
+  context close, the router first.
 
 **Inbound dependencies:** Spring Boot dependency injection; beans from the importing microlith application.
-**Outbound dependencies:** io.eventbob.core (router, handler loader, lifecycle contracts), Client Adapter layer,
-Built-in Handlers layer.
+**Outbound dependencies:** io.eventbob.core (router, handler loader contract), Client Adapter layer, Built-in Handlers
+layer.
 
 ### Layer: Server Adapter
 
@@ -148,7 +147,8 @@ handling failure type).
 **Components:**
 
 - Healthcheck handler: implements the handler integration contract under the "healthcheck" capability; returns health
-  status; registered unconditionally by the wiring configuration.
+  status; registered unconditionally by the wiring configuration, so a capabilities JAR or remote capability named
+  "healthcheck" is a duplicate.
 
 **Inbound dependencies:** none beyond core contracts.
 **Outbound dependencies:** io.eventbob.core (handler integration contract, routing envelope).
@@ -171,19 +171,21 @@ graph LR
 
 ### Use Case: Assemble Microlith
 
-**Description:** A microlith application starts; the wiring configuration collects all handler sources, initialises
-them, and produces a ready router instance.
+**Description:** A microlith application starts; the wiring configuration loads all handler sources and produces a ready
+router instance.
 
 **Scenarios:**
 
-- Scenario: inline lifecycle holders only → application declares lifecycle holder beans; wiring configuration invokes
-  initialisation on each, reads capability declarations, registers handlers with the router.
-- Scenario: JAR-based lifecycle holders only → application declares a JAR path list bean; wiring configuration invokes
-  the lifecycle loader, receives a capability map, registers all entries.
+- Scenario: capabilities JARs only → application declares a JAR path list bean; wiring configuration invokes the
+  capabilities JAR loader, receives a capability map, registers all entries.
 - Scenario: remote capabilities only → application declares a remote capability declaration list bean; wiring
   configuration creates the remote loader, receives an adapter map, registers all entries.
-- Alternate: hybrid sources → any combination of the three sources; wiring configuration merges all maps and causes a
-  hard failure on any duplicate capability name across sources.
+- Alternate: both sources → wiring configuration merges both maps and causes a hard failure on any duplicate capability
+  name, including the healthcheck.
+- Alternate: no source supplied → both beans are absent or empty; building the router fails before anything is loaded;
+  the context refresh fails and the process exits.
+- Alternate: loading fails → the capabilities JAR loader aborts; the context refresh fails; the framework closes the
+  loader bean; the process exits.
 
 ### Use Case: Process Inbound HTTP Event
 
@@ -212,14 +214,14 @@ delegates to a remote microlith.
 
 ### Use Case: Shut Down Library
 
-**Description:** The framework context closes; the wiring configuration tears down inline lifecycle holders in
-registration order.
+**Description:** The framework context closes after in-flight requests finish within the shutdown grace period; the
+router is closed, then the capabilities JAR loader.
 
 **Scenarios:**
 
-- Scenario: clean shutdown → shutdown invoked on each inline lifecycle holder; each releases its resources.
-- Alternate: partial failure → one lifecycle holder's shutdown raises an error; error is logged; shutdown continues for
-  remaining holders.
+- Scenario: clean shutdown → the framework destroys the router bean first, because it depends on the loader bean; router
+  close awaits in-flight handler executions within the shutdown grace period; the loader bean is then closed, releasing
+  the class loaders.
 
 ---
 
@@ -229,12 +231,16 @@ registration order.
 - No framework leakage: framework types, serialisation annotations, and HTTP client types must never cross into
   io.eventbob.core. All translation occurs in the wire transfer object and adapters within this module.
 - Thin adapters: the inbound endpoint and remote handler adapter perform protocol translation only. Business logic
-  belongs in the core or in handler JARs.
+  belongs in the core or in capabilities JARs.
 - Library contract: this module ships no entry point and no hard-coded handler configuration. All handler sources are
   provided by the importing application via constructor injection.
 - Wire transfer object boundary discipline: the wire transfer object is the anti-corruption layer for the HTTP wire
   format. It must not be used as a domain object or passed through to core routing logic.
 - Location transparency preserved: the remote loader registers remote handler adapters under capability names
   indistinguishable from local handler registrations. The core router must not and cannot observe the difference.
-- Duplicate capability detection: the wiring configuration must detect and reject duplicate capability names across all
-  three handler sources before building the router.
+- Duplicate capability detection: the wiring configuration must detect and reject duplicate capability names across both
+  handler sources and the built-in healthcheck before building the router.
+- Capabilities JARs are loaded only by core: the loader bean comes from the core loader factory; this module creates no
+  class loader of its own.
+- Shutdown ordering: the router bean depends on the capabilities JAR loader bean, so the framework closes the router
+  first.

@@ -4,26 +4,36 @@ sequenceDiagram
     participant P as Microlith Process
     participant L as HandlerLoader
     participant R as Router
-    Op ->> P: start
+    Op ->> P: start (capabilities JAR locations, remote capabilities)
     Note over P,L: Bootstrap Microlith
-    P ->> L: load handler sources (inline, JAR, remote)
-    alt all sources initialize without conflict
-        L ->> R: register capabilities
-        R -->> P: ready, accepting requests
-    else lifecycle holder fails to initialize
-        L -->> P: initialization error
-        P -->> Op: startup aborted, process exits
-    else duplicate capability name across sources
-        L -->> P: IllegalStateException (duplicate capability)
-        P -->> Op: startup aborted before router built
+    alt handler sources available
+        P ->> L: load capabilities JARs
+        L -->> P: capabilities
+        P ->> R: register local, remote and healthcheck capabilities
+        R -->> P: ready
+        P -->> Op: accepting requests
+    else a hosted capability cannot be loaded or created
+        P ->> L: load capabilities JARs
+        L -->> P: startup error (capability cannot be loaded or created)
+        P -->> Op: startup aborted, process exits without accepting requests
+    else two handler sources declare the same capability name
+        P ->> L: load capabilities JARs
+        L -->> P: capabilities, or startup error (duplicate across capabilities JARs)
+        Note over P: duplicate detected across capabilities JARs, remote capabilities and healthcheck
+        P -->> Op: startup aborted before router built, process exits
+    else no capabilities JAR and no remote capability supplied
+        P -->> Op: startup aborted, process exits without accepting requests
+    else a supplied capabilities JAR contributes no capability
+        P ->> L: load capabilities JARs
+        L -->> P: startup error (capabilities JAR contributes no capability)
+        P -->> Op: startup aborted, process exits without accepting requests
     end
-    Op ->> P: stop
+    Op ->> P: stop signal
     Note over P,R: Shut Down Microlith
     P ->> R: close()
-    alt clean shutdown
-        R -->> P: in-flight handlers complete, resources released
-    else one lifecycle holder's shutdown fails
-        R -->> P: error logged, remaining holders still shut down
-    end
-    Note over L,R: Code: io.eventbob.core.EventBob, HandlerLoader, EventBobBundle / EventBobConfig
-    Note over L,R: Tests: EventBobTest, JarHandlerLoaderTest, LifecycleHandlerLoaderTest, EventBobBundleTest, EventBobConfigTest
+    R -->> P: in-flight handler executions are given the shutdown grace period to complete
+    P ->> L: close()
+    L -->> P: capabilities JARs' class loaders released
+    P -->> Op: process exits
+    Note over L,R: Code: io.eventbob.core.EventBob, HandlerLoader, JarHandlerLoader, EventBobBundle / EventBobConfig
+    Note over L,R: Tests: BootstrapMicrolithAcceptanceTest, ShutDownMicrolithAcceptanceTest, InvertCapabilityAcceptanceTest, EchoCapabilityAcceptanceTest, JarHandlerLoaderTest, EventBobBundleTest, EventBobConfigTest

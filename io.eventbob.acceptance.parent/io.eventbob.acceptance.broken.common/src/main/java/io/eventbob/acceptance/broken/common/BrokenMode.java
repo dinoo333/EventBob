@@ -1,38 +1,36 @@
 package io.eventbob.acceptance.broken.common;
 
-import io.eventbob.core.HandlerLifecycle;
+import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Stream;
 
 /**
- * Selects which real production bootstrap/shutdown-abort path a "Broken" acceptance-test
- * application exercises, via the {@code BROKEN_MODE} environment variable set by the test that
- * starts the container. Both {@code BrokenEchoApplication} classes (Dropwizard and Spring)
- * share this so one broken-image build per framework covers all three abort scenarios instead
- * of building a separate image per scenario per framework.
+ * Selects the capabilities JARs a "Broken" acceptance-test application hosts, via the
+ * {@code BROKEN_MODE} environment variable set by the test that starts the container.
  *
- * <p>Exposes {@link #first()} / {@link #second()} rather than a single {@code List} so callers
- * can register lifecycles the same way the real applications do: as individually-declared
- * instances (Dropwizard: {@link #lifecycles()} filters nulls into a {@code List}; Spring: one
- * {@code @Bean} method per slot, where a {@code null} return omits that bean - empirically
- * verified to correctly exclude that slot from {@code List<HandlerLifecycle>}
- * collection-autowiring - matching {@code EchoApplication}'s one-bean-per-lifecycle pattern
- * rather than a single list-typed bean).
+ * <p>Both {@code BrokenEchoApplication} classes (Dropwizard and Spring) share this, so one
+ * broken image per host covers every scenario. The image provides the JARs under
+ * {@code /capabilities/}.
+ * </p>
  */
 public final class BrokenMode {
 
-  /** Registers "echo" twice, forcing the duplicate-capability-detection path. */
+  /** Hosts the echo capabilities JAR through two paths, so its capabilities are duplicated. */
   public static final String DUPLICATE_CAPABILITY = "duplicate-capability";
 
-  /** Registers one lifecycle whose initialize() throws, forcing the init-failure path. */
-  public static final String LIFECYCLE_FAILURE = "lifecycle-failure";
+  /** Hosts a capabilities JAR whose capability cannot be created. */
+  public static final String CAPABILITY_FAILURE = "capability-failure";
 
-  /**
-   * Registers one lifecycle whose shutdown() throws alongside one that shuts down cleanly,
-   * forcing the shutdown-continues-after-one-holder's-error path.
-   */
-  public static final String SHUTDOWN_FAILURE = "shutdown-failure";
+  /** Hosts a capabilities JAR whose capability class cannot be loaded. */
+  public static final String CAPABILITY_UNLOADABLE = "capability-unloadable";
+
+  /** Hosts a capabilities JAR whose capability responds after a delay. */
+  public static final String SLOW = "slow";
+
+  /** Hosts no capabilities JAR; the application supplies no remote capability either. */
+  public static final String NO_CAPABILITIES = "no-capabilities";
+
+  /** Hosts a capabilities JAR that contributes no capability. */
+  public static final String EMPTY_JAR = "empty-jar";
 
   private static final String ENV_VAR = "BROKEN_MODE";
 
@@ -40,53 +38,25 @@ public final class BrokenMode {
   }
 
   /**
-   * The first lifecycle to register, present in every mode.
+   * The capabilities JARs to host for this process' {@code BROKEN_MODE}.
    *
-   * @return a fresh lifecycle instance for this process' configured {@code BROKEN_MODE}
+   * @return the capabilities JAR paths, in loading order
+   * @throws IllegalStateException if {@code BROKEN_MODE} is unset or unknown
    */
-  public static HandlerLifecycle first() {
-    return switch (mode()) {
-      case LIFECYCLE_FAILURE -> new FailingHandlerLifecycle();
-      case SHUTDOWN_FAILURE -> new FailingOnShutdownHandlerLifecycle();
-      default -> new DuplicateEchoHandlerLifecycle();
-    };
-  }
-
-  /**
-   * The second lifecycle to register, or {@code null} when {@code BROKEN_MODE} calls for only
-   * one lifecycle (the lifecycle-init-failure scenario).
-   *
-   * @return a fresh lifecycle instance, or {@code null}
-   */
-  public static HandlerLifecycle second() {
-    return switch (mode()) {
-      case LIFECYCLE_FAILURE -> null;
-      case SHUTDOWN_FAILURE -> new WorkingLowerHandlerLifecycle();
-      default -> new DuplicateEchoHandlerLifecycle();
-    };
-  }
-
-  /**
-   * All non-null lifecycles for this process' configured {@code BROKEN_MODE}, in registration
-   * order.
-   *
-   * @return the lifecycle list to hand to {@code EventBobBundle}
-   */
-  public static List<HandlerLifecycle> lifecycles() {
-    return Stream
-        .of(first(), second())
-        .filter(Objects::nonNull)
-        .toList();
-  }
-
-  private static String mode() {
+  public static List<Path> capabilitiesJars() {
     String mode = System.getenv(ENV_VAR);
-    if (mode == null || DUPLICATE_CAPABILITY.equals(mode) || LIFECYCLE_FAILURE.equals(mode)
-        || SHUTDOWN_FAILURE.equals(mode)) {
-      return mode == null ? DUPLICATE_CAPABILITY : mode;
+    if (mode == null) {
+      throw new IllegalStateException(ENV_VAR + " is not set");
     }
-    throw new IllegalArgumentException(
-        "Unknown " + ENV_VAR + " value: " + mode + " (expected '" + DUPLICATE_CAPABILITY
-            + "', '" + LIFECYCLE_FAILURE + "' or '" + SHUTDOWN_FAILURE + "')");
+    return switch (mode) {
+      case DUPLICATE_CAPABILITY -> List.of(
+          Path.of("/capabilities/echo.jar"), Path.of("/capabilities/echo-copy.jar"));
+      case CAPABILITY_FAILURE -> List.of(Path.of("/capabilities/failing.jar"));
+      case CAPABILITY_UNLOADABLE -> List.of(Path.of("/capabilities/unloadable.jar"));
+      case SLOW -> List.of(Path.of("/capabilities/slow.jar"));
+      case NO_CAPABILITIES -> List.of();
+      case EMPTY_JAR -> List.of(Path.of("/capabilities/empty.jar"));
+      default -> throw new IllegalStateException("Unknown " + ENV_VAR + " value: " + mode);
+    };
   }
 }

@@ -9,28 +9,13 @@ import io.eventbob.core.EventHandler;
 /**
  * Handler that provides lowercase transformation capability.
  *
- * <p>Demonstrates dependency injection via HandlerLifecycle. The handler depends on
- * {@link LowerService} which is provided via constructor injection. The lifecycle
- * implementation wires the service to the handler.
+ * <p>The handler delegates to a {@link LowerService} it creates itself. EventBob creates the
+ * handler with its no-arg constructor.
  * </p>
  */
 @Capability("lower")
 public class LowerHandler implements EventHandler {
-  private final LowerService lowerService;
-
-  /**
-   * Creates a lower event handler with the specified service.
-   *
-   * <p>This constructor demonstrates dependency injection. Handlers receive dependencies
-   * (services, repositories, HTTP clients, etc.) that are wired by the lifecycle
-   * implementation.
-   * </p>
-   *
-   * @param lowerService service that implements lowercase transformation logic
-   */
-  public LowerHandler(LowerService lowerService) {
-    this.lowerService = lowerService;
-  }
+  private final LowerService lowerService = new LowerService();
 
   /**
    * Handles an incoming event by converting its payload to lowercase.

@@ -2,14 +2,15 @@
 
 ## 1. High Level Architectural Purpose
 
-EventBob is a container framework for bundling multiple microservices into a single deployable process (a microlith) to
-eliminate the chatty-application anti-pattern caused by excessive inter-microservice network calls. It loads
+EventBob is a container framework for bundling capabilities into a single deployable process (a microlith) to
+eliminate the chatty-application anti-pattern caused by excessive network calls between capabilities. It loads
 capabilities JARs in-process, discovers their declared capabilities, and routes events to them without network overhead.
 It also supports location transparency: capabilities hosted in remote microliths are registered and routed identically
 to local ones, so the routing layer is agnostic to handler location.
 
-The system is composed of three Maven modules with a strict inward dependency direction: a framework-agnostic domain
-core, a reusable Spring Boot infrastructure library, and one or more concrete deployable microlith applications.
+The system is composed of Maven modules with a strict inward dependency direction: a framework-agnostic domain core,
+reusable Spring Boot and Dropwizard infrastructure libraries, concrete deployable microlith applications, and
+capabilities JARs that the microliths load at runtime.
 
 ---
 
@@ -61,12 +62,14 @@ Interactors:
     - Summary: Starts and stops the microlith process.
     - Flow:
         - operator starts the process; the application entry point bootstraps the framework runtime
-        - the wiring configuration collects all handler sources and initialises them
-        - each local capability is registered with the router; each remote capability is registered as an HTTP adapter
+        - the wiring configuration collects the capabilities JAR locations and remote capability declarations
+        - each capabilities JAR is loaded in its own class loader and its capabilities are registered with the router;
+          each remote capability is registered as an HTTP adapter
         - the inbound HTTP endpoint is bound and the embedded server starts
-        - operator stops the process; the framework runtime closes the wiring configuration
-        - inline lifecycle holders are shut down in registration order; each releases its resources
-        - on error: if a lifecycle initialisation fails the startup aborts and the process exits
+        - operator stops the process; in-flight work completes within the shutdown grace period
+        - the host closes the router, then the capabilities JARs' class loaders
+        - on error: if no capability source is supplied, or a capabilities JAR or capability cannot be loaded or created,
+          startup aborts and the process exits
 
 ---
 
@@ -78,17 +81,20 @@ graph TD
     SpringLib["io.eventbob.spring\n(Infrastructure Library Layer)"]
     DropwizardLib["io.eventbob.dropwizard\n(Infrastructure Library Layer)"]
     Core["io.eventbob.core\n(Domain Layer)"]
+    CapabilitiesJars["io.eventbob.example.echo, lower, upper\n(Capabilities JARs)"]
     MicrolithApp -->|imports and configures| SpringLib
     SpringLib -->|depends on| Core
     MicrolithApp -->|imports and configures| DropwizardLib
     DropwizardLib -->|depends on| Core
+    CapabilitiesJars -->|integrates against| Core
+    MicrolithApp -.->|supplies location of| CapabilitiesJars
 ```
 
 ### Layer: Domain Layer — io.eventbob.core
 
-Description: The innermost layer. Defines the domain model, routing abstractions, handler integration contracts,
-lifecycle contracts, and all handler loading strategies. Carries no framework dependencies. All other modules depend
-inward on this layer; this layer depends on nothing outside the JDK.
+Description: The innermost layer. Defines the domain model, routing abstractions, handler integration contracts, and the
+capabilities JAR loader. Carries no framework dependencies. All other modules depend inward on this layer; this layer
+depends on nothing outside the JDK.
 
 Components:
 
@@ -97,18 +103,13 @@ Components:
 - Handler integration contract: the single-method contract all capabilities must satisfy; receives a dispatcher for
   outbound delegation.
 - Dispatcher: the outbound-event facility provided to handlers at call time; supports async and sync send semantics.
-- Handler loader contract: the loading abstraction whose factory methods hide all concrete implementations; manages
-  resources via a close contract.
-- Lifecycle holder contract: the three-phase lifecycle contract (initialise, retrieve, shutdown) for handlers that
-  require dependency injection or resource management.
-- Lifecycle context: a context carrier for handler initialisation supplying a configuration map, an optional dispatcher,
-  and an optional framework context.
+- Handler loader contract: the loading abstraction whose factory hides the capabilities JAR loader; manages resources
+  via a close contract.
 - Capability marker: a repeatable annotation that binds a handler to one or more capability identifiers.
-- Plain handler loader: discovers and instantiates capability handlers from JARs using per-JAR isolation.
-- Lifecycle handler loader: loads lifecycle-managed handlers from JARs, coordinates their initialisation, and tracks
-  instances for ordered shutdown.
+- Capabilities JAR loader: loads each capabilities JAR in its own class loader and creates its capabilities; aborts
+  startup on any invalid JAR or capability.
 
-Inbound Layer Dependencies: io.eventbob.spring, io.eventbob.dropwizard, io.eventbob.example.microlith.*
+Inbound Layer Dependencies: io.eventbob.spring, io.eventbob.dropwizard, capabilities JARs
 Outbound Layer Dependencies: JDK only
 
 ### Layer: Infrastructure Library Layer — io.eventbob.spring
@@ -120,9 +121,9 @@ no entry point and no hard-coded configuration; all handler sources are provided
 
 Components:
 
-- Wiring configuration: collects inline lifecycle holders, JAR-based lifecycle holders, and remote capability
-  declarations via constructor injection; initialises them; detects duplicates; produces the router bean; tears down
-  lifecycle holders on context close.
+- Wiring configuration: collects capabilities JAR locations and remote capability declarations via constructor
+  injection; loads them; detects duplicates; produces the router bean; on context close, closes the router before the
+  capabilities JARs' class loaders.
 - Inbound HTTP endpoint: exposes the events HTTP endpoint; translates wire-format bodies to domain events, delegates to
   the router, translates results back to wire format.
 - Wire transfer object: the anti-corruption DTO for the HTTP boundary; carries serialisation metadata; translates to and
@@ -146,9 +147,9 @@ Ships no entry point and no hard-coded configuration; all handler sources are pr
 
 Components:
 
-- EventBobBundle: a ConfiguredBundle<Configuration> plus Managed implementation that collects inline lifecycles,
-  JAR-based lifecycle holders, and remote capability declarations via constructor arguments; initialises them; detects
-  duplicates; produces the router; tears down inline lifecycles on Managed.stop.
+- EventBobBundle: a ConfiguredBundle<Configuration> plus Managed implementation that collects capabilities JAR locations
+  and remote capability declarations via constructor arguments; loads them; detects duplicates; produces the router; on
+  Managed.stop, closes the router before the capabilities JARs' class loaders.
 - EventResource: exposes the JAX-RS events HTTP endpoint; translates wire-format bodies to domain events, delegates to
   the router, translates results back to wire format.
 - EventDto: the anti-corruption DTO for the HTTP boundary; carries serialisation metadata; translates to and from the
@@ -166,20 +167,22 @@ Outbound Layer Dependencies: io.eventbob.core
 ### Layer: Application Layer — io.eventbob.example.microlith.*
 
 Description: The outermost layer. Concrete deployable microlith processes. Each application declares which capabilities
-to serve locally (via lifecycle holder beans), which to serve remotely (via remote capability declaration beans), and on
-which port to listen. Contains no domain logic and no infrastructure code — only framework bean declarations and
-lifecycle holder wiring.
+JARs to host (by location), which capabilities to serve remotely, and on which port to listen. Contains no domain logic
+and no infrastructure code — only framework configuration.
 
 Components:
 
-- Application entry point: declares handler source beans and imports the library wiring configuration; provides the
+- Application entry point: declares the handler sources and imports the library wiring configuration; provides the
   component scan scope for the inbound endpoint.
-- Lifecycle holders: fulfil the lifecycle holder contract for each locally-hosted capability; create isolated framework
-  contexts so capabilities share no beans.
 
 Inbound Layer Dependencies: none — this is the outermost layer.
-Outbound Layer Dependencies: io.eventbob.spring or io.eventbob.dropwizard (per application), io.eventbob.core (lifecycle
-holder contract, lifecycle context)
+Outbound Layer Dependencies: io.eventbob.spring or io.eventbob.dropwizard (per application). No compile dependency on
+any capabilities JAR.
+
+### Layer: Capabilities JARs — io.eventbob.example.echo, io.eventbob.example.lower, io.eventbob.example.upper
+
+Description: Closed leaves loaded at runtime from their location; each integrates only against EventBob's contracts and
+carries its own libraries.
 
 ---
 
@@ -200,27 +203,25 @@ graph LR
 
 ### Use Case: Bootstrap Microlith
 
-Description: The process starts; all capability sources are initialised and the HTTP server begins accepting requests.
+Description: The process starts; all capability sources are loaded and the HTTP server begins accepting requests.
 
 Scenarios:
 
-- Scenario: all sources available then the framework runtime initialises; lifecycle holders are created and initialised;
-  JAR-based capabilities are loaded; remote capability HTTP adapters are created; the healthcheck is registered; the
-  router is built; the inbound endpoint is bound; the server starts accepting requests.
-- Alternate scenario: lifecycle initialisation failure then a lifecycle holder raises an error during initialisation;
-  startup aborts; the process exits without accepting requests.
-- Alternate scenario: duplicate capability names across sources then the wiring configuration detects the conflict
-  before building the router; startup aborts.
-- "TODO: alternate scenario — the microlith is supplied no capabilities JAR and no remote capability: then startup
-  aborts; the process exits without accepting requests."
-- "TODO: alternate scenario — a supplied capabilities JAR contributes no capability: then startup aborts; the process
-  exits without accepting requests."
-- "TODO: alternate scenario — a self-contained capabilities JAR is hosted: then the JAR is loaded in its own class
-  loader that delegates child-first, except for EventBob's contracts and the JDK, which always resolve from the host;
-  its capabilities are registered using only EventBob's contracts; its own libraries take precedence over the host's
-  copies and are invisible to other capabilities JARs."
-- "TODO: alternate scenario — a hosted capability cannot be loaded or created: then startup aborts; the process exits
-  without accepting requests."
+- Scenario: all sources available then the framework runtime initialises; capabilities JARs are loaded and their
+  capabilities created; remote capability HTTP adapters are created; the healthcheck is registered; the router is built;
+  the inbound endpoint is bound; the server starts accepting requests.
+- Alternate scenario: a self-contained capabilities JAR is hosted then the JAR is loaded in its own class loader that
+  delegates child-first, except for EventBob's contracts and the JDK, which always resolve from the host; its
+  capabilities are registered using only EventBob's contracts; its own libraries take precedence over the host's copies
+  and are invisible to other capabilities JARs.
+- Alternate scenario: duplicate capability names across sources, including the healthcheck, then the wiring
+  configuration detects the conflict before building the router; startup aborts.
+- Alternate scenario: the microlith is supplied no capabilities JAR and no remote capability then startup aborts; the
+  process exits without accepting requests.
+- Alternate scenario: a supplied capabilities JAR contributes no capability then startup aborts; the process exits
+  without accepting requests.
+- Alternate scenario: a supplied capabilities JAR cannot be read, or a hosted capability cannot be loaded or created,
+  then startup aborts; the process exits without accepting requests.
 
 ### Use Case: Process Inbound Event
 
@@ -267,15 +268,14 @@ Scenarios:
 
 ### Use Case: Shut Down Microlith
 
-Description: The process is stopped; all lifecycle holders are shut down cleanly before resources are released.
+Description: The process is stopped; in-flight work completes before the capabilities JARs' class loaders are closed.
 
 Scenarios:
 
-- Scenario: clean shutdown then the framework runtime closes the wiring configuration; inline lifecycle holders are shut
-  down in registration order; each releases its resources (database connections, Spring contexts, thread pools); class
-  loaders are closed after lifecycle shutdown completes.
-- Alternate scenario: partial lifecycle failure then one lifecycle holder's shutdown raises an error; the error is
-  logged; shutdown continues for the remaining holders.
+- Scenario: clean shutdown then the server stops accepting requests; the host closes the router, which awaits in-flight
+  handler executions within the shutdown grace period; the host then closes the capabilities JARs' class loaders.
+- Alternate scenario: in-flight work exceeds the shutdown grace period then the router stops waiting; the class loaders
+  are closed; that work is not guaranteed to complete.
 
 ---
 
@@ -292,21 +292,20 @@ Scenarios:
 - Infrastructure library ships no entry point: io.eventbob.spring and io.eventbob.dropwizard must not contain a main
   class or hard-coded handler configuration. All handler sources are provided by the importing application via
   constructor injection.
-- Application layer contains no domain logic and no infrastructure code: microlith application modules declare beans and
-  lifecycle holder wiring only.
+- Application layer contains no domain logic and no infrastructure code: microlith application modules declare
+  capabilities JAR locations, remote capabilities, and framework configuration only. They never compile against a
+  capabilities JAR.
 - Mutual exclusivity of infrastructure libraries: an application module imports and configures exactly one of
   io.eventbob.spring or io.eventbob.dropwizard as its infrastructure library, never both.
 - Location transparency: remote handler adapters are registered under capability names indistinguishable from local
   handler registrations. The router must not and cannot observe the difference between a local and a remote handler.
-- Capability uniqueness enforced before router construction: duplicate capability names across all handler sources must
-  cause a hard failure before the router is built, not at routing time.
-- Lifecycle ordering at shutdown: each lifecycle holder's shutdown phase must be invoked before the corresponding class
-  loader is closed, so handlers can reference their own classes during cleanup.
-- Blocking close contract: the router's close operation must await completion of in-flight handlers before returning, so
-  callers can safely invoke lifecycle shutdown and release class loaders without use-after-free on handler classes.
-  "TODO: close awaits only in-flight handlers that finish within the shutdown grace period."
-- Isolated lifecycle contexts per capability: each lifecycle holder in a microlith application creates its own isolated
-  framework context; no beans are shared between lifecycle holders.
-- "TODO: invariant — self-contained capabilities JARs: a hosted capabilities JAR depends on nothing outside itself
-  except EventBob's contracts and the JDK; its own libraries take precedence over the host's copies and are invisible to
-  other capabilities JARs, while EventBob's contracts and the JDK always resolve from the host."
+- Capability uniqueness enforced before router construction: duplicate capability names across all handler sources,
+  including the built-in healthcheck, must cause a hard failure before the router is built, not at routing time.
+- Blocking close contract: the router's close operation awaits in-flight handlers that finish within the shutdown grace
+  period before returning, so callers can release class loaders without use-after-free on handler classes.
+- Shutdown ordering: a host closes the router before the capabilities JARs' class loaders.
+- Self-contained capabilities JARs: a hosted capabilities JAR depends on nothing outside itself except EventBob's
+  contracts and the JDK; its own libraries take precedence over the host's copies and are invisible to other
+  capabilities JARs, while EventBob's contracts and the JDK always resolve from the host.
+- Capabilities JAR loading belongs to core: hosts load capabilities JARs only through the handler loader contract's
+  factory; no host creates its own class loader for a capabilities JAR.

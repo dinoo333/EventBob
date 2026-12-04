@@ -11,7 +11,7 @@ import java.util.Map;
  * <p>Implementations can load handlers from:
  * </p>
  * <ul>
- *   <li>JAR files with lifecycle support (see {@link #jarLoader(Collection)})</li>
+ *   <li>Capabilities JARs (see {@link #jarLoader(Collection)})</li>
  *   <li>Remote endpoints via HTTP/gRPC/etc (adapter pattern)</li>
  *   <li>Any other source that provides EventHandler implementations</li>
  * </ul>
@@ -25,75 +25,33 @@ import java.util.Map;
  * </p>
  *
  * <p>HandlerLoader extends {@link AutoCloseable} to support resource cleanup. Implementations
- * that manage resources (class loaders, handler lifecycles, HTTP clients) should release
- * them in {@link #close()}. This ensures proper cleanup when EventBob shuts down.
+ * that manage resources (class loaders, HTTP clients) should release them in {@link #close()}.
+ * Hosts close {@link EventBob} first, so in-flight events complete before a loader is closed.
  * </p>
  */
 public interface HandlerLoader extends AutoCloseable {
   /**
-   * Creates a JAR-based handler loader for POJO handlers.
+   * Creates a loader for capabilities JARs.
    *
-   * <p>This factory method returns an implementation that loads handlers
-   * from JAR files using isolated class loaders. Each JAR is scanned for
-   * classes that implement {@link EventHandler} and are annotated with
-   * {@link Capability}.
+   * <p>Each JAR is loaded by its own class loader, which no other JAR can see. Classes in
+   * {@code io.eventbob.core} resolve from the host and JDK classes from the platform; every
+   * other class resolves from the JAR first, then from the host classpath. Only classes
+   * annotated with {@link Capability} or {@link Capabilities} are loaded; each must implement
+   * {@link EventHandler} and have a no-arg constructor.
    * </p>
    *
-   * <p><b>Use this for simple handlers with no-arg constructors and no dependencies.</b>
+   * <p>{@link #loadHandlers()} aborts with an exception, and returns no handler, if a JAR cannot
+   * be read, a JAR contributes no capability, a capability class cannot be loaded or created, or
+   * a capability name is blank or duplicated. Every failure except a creation failure is detected
+   * before any capability is created. An empty path list yields no handlers. The class loaders
+   * stay open until {@link #close()}.
    * </p>
    *
-   * <p>For handlers that need initialization (Spring, Dropwizard, databases, etc.),
-   * use {@link #lifecycleLoader(Collection, Dispatcher)} instead.
-   * </p>
-   *
-   * @param jarPaths collection of paths to JAR files to scan
-   * @return a new handler loader instance configured with the specified JAR paths
+   * @param jarPaths paths to the capabilities JARs
+   * @return a new handler loader for the specified JARs
    */
   static HandlerLoader jarLoader(Collection<Path> jarPaths) {
     return new JarHandlerLoader(jarPaths);
-  }
-
-  /**
-   * Creates a lifecycle-based handler loader for full microservice handlers.
-   *
-   * <p>This factory method returns an implementation that loads handlers using the
-   * {@link HandlerLifecycle} contract. Handler JARs provide a lifecycle implementation
-   * that knows how to initialize itself with Spring, Dropwizard, manual wiring, etc.
-   * </p>
-   *
-   * <p><b>Use this for handlers that need:</b>
-   * </p>
-   * <ul>
-   *   <li>Configuration (database URLs, API keys, etc.)</li>
-   *   <li>Dependencies (DataSource, HTTP clients, etc.)</li>
-   *   <li>Framework integration (Spring contexts, Dropwizard environments)</li>
-   *   <li>Startup/shutdown hooks (resource management)</li>
-   * </ul>
-   *
-   * @param jarPaths   collection of paths to JAR files to load
-   * @param dispatcher the dispatcher to provide to handlers
-   * @return a new lifecycle handler loader instance
-   */
-  static HandlerLoader lifecycleLoader(Collection<Path> jarPaths, Dispatcher dispatcher) {
-    return new LifecycleHandlerLoader(jarPaths, dispatcher);
-  }
-
-  /**
-   * Creates a lifecycle-based handler loader with framework context.
-   *
-   * <p>Similar to {@link #lifecycleLoader(Collection, Dispatcher)} but also provides
-   * framework-specific context (Spring ApplicationContext, Dropwizard Environment, etc.)
-   * that handlers can optionally use.
-   * </p>
-   *
-   * @param jarPaths         collection of paths to JAR files to load
-   * @param dispatcher       the dispatcher to provide to handlers
-   * @param frameworkContext optional framework-specific context (e.g., ApplicationContext)
-   * @return a new lifecycle handler loader instance with framework context
-   */
-  static HandlerLoader lifecycleLoader(Collection<Path> jarPaths, Dispatcher dispatcher,
-                                       Object frameworkContext) {
-    return new LifecycleHandlerLoader(jarPaths, dispatcher, frameworkContext);
   }
 
   /**
@@ -113,15 +71,14 @@ public interface HandlerLoader extends AutoCloseable {
   /**
    * Releases resources held by this loader.
    *
-   * <p>Implementations should release class loaders, shutdown handler lifecycles,
-   * close HTTP clients, and perform any other cleanup necessary. This method
-   * is called when EventBob shuts down.
+   * <p>Implementations should release class loaders, close HTTP clients, and perform any other
+   * cleanup necessary. Hosts call this method after {@link EventBob#close()}.
    * </p>
    *
    * <p>Implementations that don't hold resources can provide an empty implementation.
    * </p>
    *
-   * @throws Exception if cleanup fails (logged but does not prevent shutdown)
+   * @throws Exception if cleanup fails
    */
   void close() throws Exception;
 }
