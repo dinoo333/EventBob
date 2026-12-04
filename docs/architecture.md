@@ -211,6 +211,10 @@ Scenarios:
   startup aborts; the process exits without accepting requests.
 - Alternate scenario: duplicate capability names across sources then the wiring configuration detects the conflict
   before building the router; startup aborts.
+- "TODO: alternate scenario — the microlith is supplied no capabilities JAR and no remote capability: then startup
+  aborts; the process exits without accepting requests."
+- "TODO: alternate scenario — a supplied capabilities JAR contributes no capability: then startup aborts; the process
+  exits without accepting requests."
 - "TODO: alternate scenario — a self-contained capabilities JAR is hosted: then the JAR is loaded in its own class
   loader that delegates child-first, except for EventBob's contracts and the JDK, which always resolve from the host;
   its capabilities are registered using only EventBob's contracts; its own libraries take precedence over the host's

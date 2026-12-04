@@ -36,7 +36,7 @@ capability is co-located or remote.
 
 | Term (synonyms)                            | Definition                                                                                                                   | Context                       | Canonical Definition                                                                                                            |
 |--------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| Microlith                                  | A deployment unit that bundles capabilities from one or more capabilities JARs into a single process                         | Deployment, routing           | A process hosting an EventBob router loaded with one or more capability handlers                                                |
+| TODO: Microlith                            | A deployment unit that bundles capabilities from capabilities JARs, remote capabilities, or both into a single process       | Deployment, routing           | A process hosting an EventBob router loaded with one or more capability handlers                                                |
 | TODO: Capabilities JAR | The packaging in which one or more capabilities and their handlers are delivered to a microlith | Integration, deployment | A JAR with no dependencies outside itself: it integrates only against EventBob's contracts; its third-party libraries travel inside it, shaded (flattened into the JAR itself; nested library JARs are not part of the meaning), take precedence over the host classpath's copies, and are invisible to other capabilities JARs; calling another capability through the Dispatcher is runtime collaboration, not a dependency; the host application's framework and configuration, and external systems it reaches itself, are outside it. Which capabilities it holds is its maintainer's choice; EventBob attaches no meaning to the grouping |
 | TODO: Host application (host)              | The Dropwizard or Spring application that runs a microlith                                                                   | Deployment                    | The realization-specific application hosting a microlith; its framework and configuration are outside any capabilities JAR; its classpath may supply shared libraries that a capabilities JAR does not carry      |
 | TODO: Operator                             | The party who runs a microlith and supplies the capabilities JARs it hosts                                                   | Deployment                    | The role that supplies a capabilities JAR's location to the host application; may add shared libraries to the host classpath at its own risk |
@@ -176,6 +176,10 @@ classDiagram
 - Shutdown ordering is deterministic: the router must complete all in-flight handler executions before handler loaders
   are closed; lifecycle shutdown must complete before the handler's class loader is released
 - "TODO: EventBob gives a handler no initialize or shutdown hook."
+- "TODO: A microlith is supplied at least one capabilities JAR or at least one remote capability: a microlith
+  supplied neither aborts startup before accepting requests."
+- "TODO: Every supplied capabilities JAR contributes at least one capability: a supplied capabilities JAR that
+  contributes none aborts startup before accepting requests, even when remote capabilities are supplied."
 - Routing envelopes are not domain events: the term "event" in EventBob refers to a routing envelope (request/response
   wrapper), not to a domain occurrence in the event-sourcing sense; this distinction must be preserved in all
   documentation and code
