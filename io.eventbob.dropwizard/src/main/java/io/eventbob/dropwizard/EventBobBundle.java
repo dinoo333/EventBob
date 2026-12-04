@@ -5,13 +5,10 @@ import io.dropwizard.core.ConfiguredBundle;
 import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
 import io.dropwizard.lifecycle.Managed;
-import io.eventbob.core.Capability;
 import io.eventbob.core.EventBob;
 import io.eventbob.core.EventBuilder;
 import io.eventbob.core.EventHandler;
-import io.eventbob.core.HandlerLifecycle;
 import io.eventbob.core.HandlerLoader;
-import io.eventbob.core.LifecycleContext;
 import io.eventbob.dropwizard.adapter.RemoteCapability;
 import io.eventbob.dropwizard.handlers.HealthcheckHandler;
 import io.eventbob.dropwizard.loader.RemoteHandlerLoader;
@@ -26,44 +23,44 @@ import org.slf4j.LoggerFactory;
 /**
  * Dropwizard Bundle for EventBob and its handlers.
  *
- * <p>This bundle supports three handler registration paths:
+ * <p>This bundle registers the healthcheck and two handler sources. Each source may be null or
+ * empty, but at least one must be supplied or startup aborts; the healthcheck counts as
+ * neither:
  * </p>
  *
  * <ul>
- *   <li><b>Inline lifecycles</b> — {@code HandlerLifecycle} instances passed directly;
- *       initialized without classloader isolation. Use this when the lifecycle class
- *       lives in the same JVM as the microlith.</li>
- *   <li><b>JAR-based lifecycles</b> — handler JARs loaded via {@code handlerJarPaths};
- *       each JAR is loaded in an isolated {@code URLClassLoader}. Use this when
- *       shipping handler JARs as separate deployment artifacts.</li>
+ *   <li><b>Capabilities JARs</b> — loaded from {@code handlerJarPaths}, each by its own
+ *       class loader.</li>
  *   <li><b>Remote handlers</b> — capabilities delegated to remote microliths via HTTP.</li>
  * </ul>
  *
- * <p>All three paths are optional. Concrete applications provide whichever apply.
+ * <p>A duplicate capability name across these sources, including {@code healthcheck}, aborts
+ * startup. On stop, EventBob is closed first, so in-flight events complete; the capabilities
+ * JARs' class loaders are closed afterwards. The bundle is single-use.
  * </p>
  */
 public class EventBobBundle implements ConfiguredBundle<Configuration> {
   private static final Logger logger = LoggerFactory.getLogger(EventBobBundle.class);
+  private static final String HEALTHCHECK = "healthcheck";
+  private static final String NO_CAPABILITIES_SUPPLIED =
+      "No capabilities supplied: no capabilities JAR and no remote capability";
 
   private final List<Path> handlerJarPaths;
-  private final List<HandlerLifecycle> inlineLifecycles;
   private final List<RemoteCapability> remoteCapabilities;
+  private HandlerLoader capabilitiesJarLoader;
 
   /**
    * Create EventBob bundle with specified handler sources.
    *
-   * <p>All parameters are optional. Pass {@code null} for any source that does not
-   * apply to the current deployment.
+   * <p>Each source may be {@code null} or empty, but at least one must be supplied or
+   * {@link #eventBob(HealthcheckHandler, HttpClient)} aborts startup.
    * </p>
    *
-   * @param handlerJarPaths    paths to handler JAR files to load (optional)
-   * @param inlineLifecycles   lifecycle instances to initialize directly (optional)
-   * @param remoteCapabilities remote capability endpoints (optional)
+   * @param handlerJarPaths    paths to the capabilities JARs to load (may be null or empty)
+   * @param remoteCapabilities remote capability endpoints (may be null or empty)
    */
-  public EventBobBundle(List<Path> handlerJarPaths, List<HandlerLifecycle> inlineLifecycles,
-                        List<RemoteCapability> remoteCapabilities) {
+  public EventBobBundle(List<Path> handlerJarPaths, List<RemoteCapability> remoteCapabilities) {
     this.handlerJarPaths = handlerJarPaths != null ? handlerJarPaths : List.of();
-    this.inlineLifecycles = inlineLifecycles != null ? inlineLifecycles : List.of();
     this.remoteCapabilities = remoteCapabilities != null ? remoteCapabilities : List.of();
   }
 
@@ -91,113 +88,76 @@ public class EventBobBundle implements ConfiguredBundle<Configuration> {
   /**
    * Create the EventBob instance with all registered handlers.
    *
-   * <p>Loads handlers from all configured sources (inline lifecycles, JARs, remote),
-   * checks for duplicate capabilities, and registers everything with EventBob.
+   * <p>Loads the healthcheck, the capabilities JARs and the remote handlers, rejects duplicate
+   * capability names, and registers everything with EventBob. The bundle keeps the
+   * capabilities JARs' loader open until stop; if loading fails, the loader is closed before
+   * the failure is rethrown.
    * </p>
    *
    * @param healthcheckHandler the healthcheck handler
    * @param httpClient         the HTTP client for remote handlers
    * @return configured EventBob instance ready to process events
-   * @throws Exception if handler loading fails
+   * @throws IllegalStateException if no capabilities JAR and no remote capability is supplied
+   * @throws Exception             if handler loading fails
    */
   public EventBob eventBob(HealthcheckHandler healthcheckHandler, HttpClient httpClient)
       throws Exception {
-    EventBob.Builder builder = EventBob.builder();
+    if (handlerJarPaths.isEmpty() && remoteCapabilities.isEmpty()) {
+      throw new IllegalStateException(NO_CAPABILITIES_SUPPLIED);
+    }
+    if (capabilitiesJarLoader != null) {
+      throw new IllegalStateException("EventBobBundle is single-use: EventBob already created");
+    }
+    HandlerLoader jarLoader = HandlerLoader.jarLoader(handlerJarPaths);
+    capabilitiesJarLoader = jarLoader;
+    try {
+      EventBob.Builder builder = EventBob.builder();
 
-    // TODO: load event builder from configuration
-    builder.eventBuilder(EventBuilder.builder().build());
-    builder.handler("healthcheck", healthcheckHandler);
+      // TODO: load event builder from configuration
+      builder.eventBuilder(EventBuilder.builder().build());
 
-    Map<String, EventHandler> allHandlers = loadAllHandlers(httpClient);
-    allHandlers.forEach(builder::handler);
-    logger.info("Registered {} total handler(s)", allHandlers.size());
+      Map<String, EventHandler> allHandlers =
+          loadAllHandlers(healthcheckHandler, jarLoader, httpClient);
+      allHandlers.forEach(builder::handler);
+      logger.info("Registered {} total handler(s)", allHandlers.size());
 
-    return builder.build();
-  }
-
-  /**
-   * Shuts down all inline lifecycle handlers.
-   */
-  public void shutdownInlineLifecycles() {
-    for (HandlerLifecycle lifecycle : inlineLifecycles) {
+      return builder.build();
+    } catch (Throwable failure) {
       try {
-        lifecycle.shutdown();
-      } catch (Exception e) {
-        logger.warn("Error shutting down inline lifecycle {}", lifecycle
-            .getClass()
-            .getSimpleName(), e);
+        jarLoader.close();
+      } catch (Exception closeFailure) {
+        failure.addSuppressed(closeFailure);
       }
+      throw failure;
     }
   }
 
-  private Map<String, EventHandler> loadAllHandlers(HttpClient httpClient) throws Exception {
+  private Map<String, EventHandler> loadAllHandlers(HealthcheckHandler healthcheckHandler,
+                                                    HandlerLoader jarLoader,
+                                                    HttpClient httpClient) throws Exception {
     Map<String, EventHandler> allHandlers = new HashMap<>();
+    allHandlers.put(HEALTHCHECK, healthcheckHandler);
 
-    // Register inline lifecycle-based handlers (same JVM, no classloader isolation)
-    // Dispatcher is intentionally null: handlers receive it at event-processing time
-    // via EventHandler.handle(Event, EventBuilder, Dispatcher).
-    if (!inlineLifecycles.isEmpty()) {
-      LifecycleContext lifecycleContext = LifecycleContext.of(Map.of(), null);
-      int registeredCapabilities = 0;
-      for (HandlerLifecycle lifecycle : inlineLifecycles) {
-        lifecycle.initialize(lifecycleContext);
-        EventHandler handler = lifecycle.getHandler();
-        Capability[] capabilities = handler
-            .getClass()
-            .getAnnotationsByType(Capability.class);
-        if (capabilities.length == 0) {
-          logger.warn(
-              "Inline lifecycle {} returned a handler with no @Capability annotations; skipping",
-              lifecycle
-                  .getClass()
-                  .getSimpleName());
-          continue;
-        }
-        for (Capability capability : capabilities) {
-          if (allHandlers.containsKey(capability.value())) {
-            throw new IllegalStateException(
-                "Duplicate capability '" + capability.value() + "' from inline lifecycle "
-                    + lifecycle
-                    .getClass()
-                    .getSimpleName());
-          }
-          allHandlers.put(capability.value(), handler);
-          registeredCapabilities++;
-        }
-      }
-      logger.info("Registered {} capability(-ies) from {} inline lifecycle(s)",
-          registeredCapabilities, inlineLifecycles.size());
-    }
+    Map<String, EventHandler> jarHandlers = jarLoader.loadHandlers();
+    register(allHandlers, jarHandlers, "capabilities JARs");
+    logger.info("Loaded {} capability(-ies) from capabilities JARs", jarHandlers.size());
 
-    // Load lifecycle-based handlers from JARs (isolated URLClassLoader per JAR)
-    if (!handlerJarPaths.isEmpty()) {
-      HandlerLoader lifecycleLoader = HandlerLoader.lifecycleLoader(handlerJarPaths, null);
-      Map<String, EventHandler> jarHandlers = lifecycleLoader.loadHandlers();
-      for (Map.Entry<String, EventHandler> entry : jarHandlers.entrySet()) {
-        if (allHandlers.containsKey(entry.getKey())) {
-          throw new IllegalStateException(
-              "Duplicate capability '" + entry.getKey()
-                  + "' found in JAR handlers and inline lifecycles");
-        }
-      }
-      allHandlers.putAll(jarHandlers);
-      logger.info("Loaded {} capability(-ies) from JARs", jarHandlers.size());
-    }
-
-    // Load remote handlers
     HandlerLoader remoteLoader = new RemoteHandlerLoader(remoteCapabilities, httpClient);
     Map<String, EventHandler> remoteHandlers = remoteLoader.loadHandlers();
-    for (String capability : remoteHandlers.keySet()) {
-      if (allHandlers.containsKey(capability)) {
-        throw new IllegalStateException(
-            "Duplicate capability '" + capability
-                + "' found in remote handlers and local handlers");
-      }
-    }
-    allHandlers.putAll(remoteHandlers);
+    register(allHandlers, remoteHandlers, "remote capabilities");
     logger.info("Loaded {} remote capability(-ies)", remoteHandlers.size());
 
     return allHandlers;
+  }
+
+  private static void register(Map<String, EventHandler> allHandlers,
+                               Map<String, EventHandler> sourceHandlers, String source) {
+    for (Map.Entry<String, EventHandler> entry : sourceHandlers.entrySet()) {
+      if (allHandlers.putIfAbsent(entry.getKey(), entry.getValue()) != null) {
+        throw new IllegalStateException(
+            "Duplicate capability: " + entry.getKey() + " (" + source + ")");
+      }
+    }
   }
 
   @Override
@@ -210,6 +170,7 @@ public class EventBobBundle implements ConfiguredBundle<Configuration> {
     HttpClient client = httpClient();
     HealthcheckHandler hc = healthcheckHandler();
     EventBob eb = eventBob(hc, client);
+    HandlerLoader jarLoader = capabilitiesJarLoader;
     environment
         .jersey()
         .register(new EventResource(eb));
@@ -221,9 +182,12 @@ public class EventBobBundle implements ConfiguredBundle<Configuration> {
           }
 
           @Override
-          public void stop() {
-            shutdownInlineLifecycles();
-            eb.close();
+          public void stop() throws Exception {
+            try {
+              eb.close();
+            } finally {
+              jarLoader.close();
+            }
           }
         });
   }

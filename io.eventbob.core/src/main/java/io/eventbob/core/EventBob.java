@@ -67,8 +67,8 @@ public class EventBob implements AutoCloseable {
    * Shuts down EventBob and waits for in-flight events to complete.
    *
    * <p>Blocks until all currently executing handlers finish or a 30-second
-   * timeout elapses. This ensures that handler lifecycles can be safely
-   * torn down after this method returns.
+   * timeout elapses. Hosts close the capabilities JARs' class loaders only after this
+   * method returns, so in-flight handlers can still load classes from their JARs.
    * </p>
    */
   @Override

@@ -14,7 +14,7 @@ event processing.
 
 ## What This Implementation Provides
 
-- **Spring configuration** (`EventBobConfig`) that loads handlers from JAR files
+- **Spring configuration** (`EventBobConfig`) that loads capabilities from capabilities JARs
 - **REST endpoint** (`EventController`) for HTTP event processing
 - **JSON serialization** (`EventDto`) for Event messages
 - **Built-in healthcheck handler** for system health monitoring
@@ -34,12 +34,12 @@ event processing.
             ↓
 ┌─────────────────────────┐
 │   EventHandler          │  Handlers loaded from:
-│   (via HandlerLoader +  │  - JARs (HandlerLoader)
+│   (via HandlerLoader +  │  - Capabilities JARs (HandlerLoader)
 │    RemoteHandlerLoader) │  - Remote HTTP (RemoteHandlerLoader)
 │                         │  - Built-in (HealthcheckHandler)
 └─────────────────────────┘
             │
-            ├──> Local Handlers (from JARs)
+            ├──> Local Handlers (from capabilities JARs)
             │
             └──> HttpEventHandlerAdapter ──> Remote Microlith
                      (HTTP POST)              (via /events endpoint)
@@ -47,9 +47,9 @@ event processing.
 
 ## Usage
 
-### 1. Configure Handler JAR Paths
+### 1. Configure Capabilities JAR Paths
 
-Provide a bean specifying which handler JARs to load:
+Provide a `List<Path>` bean listing the capabilities JARs to load:
 
 ```java
 
@@ -65,9 +65,13 @@ public class MyAppConfig {
 }
 ```
 
+Each JAR is loaded by its own class loader and must carry every library its capabilities need. Startup fails if a JAR
+cannot be read, a capability class cannot be loaded or created, or two capabilities share a name, including the
+built-in `healthcheck`.
+
 ### 2. Implement Event Handlers
 
-Create handlers that implement `EventHandler` and annotate with `@Capability`:
+Create handlers that implement `EventHandler`, annotate them with `@Capability` and give them a no-arg constructor:
 
 ```java
 
@@ -235,10 +239,11 @@ This module is named `io.eventbob.spring` because:
 
 Spring configuration that:
 
-- Loads handlers from JAR files via `HandlerLoader`
+- Loads capabilities from capabilities JARs via `HandlerLoader.jarLoader`, exposed as the `capabilitiesJarLoader` bean
 - Loads remote handlers via `RemoteHandlerLoader`
-- Registers all handlers with `EventBob` by capability name
+- Registers all handlers with `EventBob` by capability name and rejects duplicate names
 - Provides hard-coded `HealthcheckHandler` for system monitoring
+- On context close, closes `EventBob` first, so in-flight events complete, then the capabilities JARs' class loaders
 
 ### EventController
 

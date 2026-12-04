@@ -3,7 +3,7 @@
 ## 1. High Level Architectural Purpose
 
 This module is the outermost application layer: a concrete, deployable microlith. It composes the io.eventbob.dropwizard
-library with a single locally-wired capability (upper), producing a single runnable process. Its sole architectural role
+library with a single capabilities JAR (upper), producing a single runnable process. Its sole architectural role
 is configuration and wiring — it contains no domain logic and no infrastructure code of its own.
 
 ---
@@ -14,12 +14,12 @@ is configuration and wiring — it contains no domain logic and no infrastructur
 graph TD
     subgraph dwupper["io.eventbob.example.microlith.dw.upper"]
         ConfigureHandlers["Configure Handler Sources"]
-        WireUpper["Wire Upper Capability"]
+        HostUpper["Host Upper Capability"]
     end
 
     dwupper -->|imports| Dropwizard["io.eventbob.dropwizard"]
     Dropwizard -->|depends on| Core["io.eventbob.core"]
-    dwupper -->|depends on| UpperModule["Upper Handler Module"]
+    dwupper -.->|loads at runtime| UpperJar["Upper Capabilities JAR\n(/capabilities/upper.jar)"]
     HTTPClient["HTTP Client"] -->|POST /events :8082| dwupper
 ```
 
@@ -35,18 +35,14 @@ remote capability — `remoteCapabilities` is passed as `null` to EventBobBundle
     - Summary: Declares the upper handler source as a constructor argument so EventBobBundle can assemble the router
       instance.
     - Flow: UpperApplication's `initialize(Bootstrap<Configuration>)` registers an EventBobBundle constructed with
-      `handlerJarPaths=null`, `inlineLifecycles=List.of(new UpperHandlerLifecycle())`, and `remoteCapabilities=null`;
-      Dropwizard's run phase invokes `EventBobBundle.run(configuration, environment)`, which initialises the inline
-      lifecycle, builds the router, and registers EventResource with Jersey; the embedded server starts on the
-      configured port.
+      `handlerJarPaths` `/capabilities/upper.jar` and `remoteCapabilities=null`; Dropwizard's run phase invokes
+      `EventBobBundle.run(configuration, environment)`, which loads the capabilities JAR, builds the router, and
+      registers EventResource with Jersey; the embedded server starts on the configured port.
 
-- Interactor: Wire Upper Capability
-    - Summary: Initialises the upper capability via plain `new` construction and registers the resulting handler.
-    - Flow: EventBobBundle invokes `initialize(LifecycleContext)` on UpperHandlerLifecycle; UpperHandlerLifecycle
-      constructs `new UpperHandler(new UpperService())` directly, with no framework context or container involved — the
-      lifecycle holds only a private field for the handler instance; EventBobBundle reads the capability declaration
-      from the handler and registers it under the "upper" name; on teardown, EventBobBundle's `Managed.stop()` invokes
-      `shutdown()` on UpperHandlerLifecycle, which sets the field to null.
+- Interactor: Host Upper Capability
+    - Summary: Supplies the location of the upper capabilities JAR so EventBobBundle loads and registers its capability.
+    - Flow: EventBobBundle loads `/capabilities/upper.jar` in its own class loader; the upper capability is created and
+      registered under the "upper" name; its classes are never on this module's classpath.
 
 ---
 
@@ -55,15 +51,13 @@ remote capability — `remoteCapabilities` is passed as `null` to EventBobBundle
 ```mermaid
 graph TD
     AppConfig["Application Configuration"]
-    LifecycleWiring["Lifecycle Wiring"]
     DropwizardLib["io.eventbob.dropwizard"]
     Core["io.eventbob.core"]
-    HandlerModules["Handler Modules\n(upper)"]
+    CapabilitiesJar["Capabilities JAR\n(upper)"]
     AppConfig -->|constructs| DropwizardLib
-    AppConfig -->|instantiates| LifecycleWiring
-    LifecycleWiring -->|depends on| Core
-    LifecycleWiring -->|wires types from| HandlerModules
     DropwizardLib -->|depends on| Core
+    CapabilitiesJar -->|integrates against| Core
+    AppConfig -.->|supplies location of| CapabilitiesJar
 ```
 
 ### Layer: Application Configuration
@@ -73,26 +67,12 @@ delegates all wiring to the library.
 
 **Components:**
 
-- UpperApplication: an `Application<Configuration>` subclass; constructs EventBobBundle with the upper inline lifecycle
-  and no remote capabilities; registers the bundle in `initialize(Bootstrap<Configuration>)`; its
+- UpperApplication: an `Application<Configuration>` subclass; constructs EventBobBundle with the upper capabilities JAR
+  location and no remote capabilities; registers the bundle in `initialize(Bootstrap<Configuration>)`; its
   `run(Configuration, Environment)` override is empty, since EventBobBundle performs all wiring.
 
 **Inbound dependencies:** Dropwizard application runtime (startup).
-**Outbound dependencies:** io.eventbob.dropwizard (EventBobBundle); Lifecycle Wiring layer.
-
-### Layer: Lifecycle Wiring
-
-**Description:** Connects the upper handler implementation to EventBobBundle via the lifecycle holder contract. The
-lifecycle holder wires its handler using plain `new` construction — no framework context, container, or bean mechanism
-is involved.
-
-**Components:**
-
-- UpperHandlerLifecycle: fulfils the lifecycle holder contract; constructs the upper handler and its dependencies via
-  direct `new` calls; holds the handler in a plain private field; clears the field on shutdown.
-
-**Inbound dependencies:** io.eventbob.core (lifecycle holder contract, lifecycle context, handler integration contract).
-**Outbound dependencies:** io.eventbob.example.upper (upper handler and supporting services).
+**Outbound dependencies:** io.eventbob.dropwizard (EventBobBundle). No compile dependency on io.eventbob.example.upper.
 
 ---
 
@@ -113,11 +93,11 @@ graph LR
 
 **Scenarios:**
 
-- Scenario: successful startup → the Dropwizard runtime initialises; EventBobBundle initialises UpperHandlerLifecycle,
-  registers "upper" locally; the healthcheck is registered; the router is built; EventResource is registered with
-  Jersey; the embedded server starts on app port 8082 (admin port 8083).
-- Alternate: lifecycle initialisation failure → UpperHandlerLifecycle's initialisation raises an error; EventBobBundle
-  propagates the failure; Dropwizard startup fails; the process exits.
+- Scenario: successful startup → the Dropwizard runtime initialises; EventBobBundle loads the upper capabilities JAR in
+  its own class loader and registers "upper" locally; the healthcheck is registered; the router is built; EventResource
+  is registered with Jersey; the embedded server starts on app port 8082 (admin port 8083).
+- Alternate: loading failure → the capabilities JAR is missing or cannot be loaded, or the capability cannot be created;
+  EventBobBundle propagates the failure; Dropwizard startup fails; the process exits.
 
 ### Use Case: Process Local Capability Event
 
@@ -135,26 +115,23 @@ graph LR
 
 ### Use Case: Shut Down Upper Microlith
 
-**Description:** Dropwizard stops the managed lifecycle; the inline lifecycle holder is shut down cleanly.
+**Description:** Dropwizard stops its managed objects; the router is closed, then the capabilities JAR's class loader.
 
 **Scenarios:**
 
-- Scenario: clean shutdown → `Managed.stop()` invokes shutdown on UpperHandlerLifecycle; the private handler field is
-  cleared; resources released.
-- Alternate: shutdown failure → UpperHandlerLifecycle's shutdown raises an error; the error is logged.
+- Scenario: clean shutdown → in-flight requests finish within the shutdown grace period; `Managed.stop()` closes the
+  router, then the capabilities JAR loader.
 
 ---
 
 ## 5. AI Invariants: structure, boundaries, dependency direction
 
 - Configuration only: this module must contain no domain logic and no infrastructure code. Only Application/Bootstrap
-  wiring and lifecycle holder construction belong here.
+  wiring and handler source declarations belong here.
 - No direct core dependency for routing: this module does not interact with the router directly; all routing is managed
   by the imported io.eventbob.dropwizard library.
-- No framework context per lifecycle holder: UpperHandlerLifecycle holds only a plain private field for its handler
-  instance; it wires dependencies via direct `new` construction with no framework container involved.
-- Handler module remains framework-agnostic: io.eventbob.example.upper must not gain framework dependencies as a result
-  of this module. Framework-facing wiring lives exclusively in UpperHandlerLifecycle.
+- Capability by location only: the upper capability reaches this process only as a capabilities JAR at
+  `/capabilities/upper.jar`. This module never compiles against io.eventbob.example.upper.
 - No remote delegation: this module hosts a single local capability; `remoteCapabilities` is passed as `null` to
   EventBobBundle.
 - Dependency direction: this module depends on io.eventbob.dropwizard; io.eventbob.dropwizard must not depend on this

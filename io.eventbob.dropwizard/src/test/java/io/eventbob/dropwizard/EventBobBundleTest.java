@@ -1,54 +1,73 @@
 package io.eventbob.dropwizard;
 
+import static io.eventbob.core.TestCapabilitiesJars.capabilitiesJar;
+import static io.eventbob.core.TestCapabilitiesJars.handlerSource;
+import static io.eventbob.core.TestCapabilitiesJars.jar;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
 
-import io.eventbob.core.Capability;
-import io.eventbob.core.Dispatcher;
+import io.dropwizard.core.Configuration;
+import io.dropwizard.core.setup.Environment;
+import io.dropwizard.jersey.DropwizardResourceConfig;
+import io.dropwizard.jersey.setup.JerseyContainerHolder;
+import io.dropwizard.jersey.setup.JerseyEnvironment;
+import io.dropwizard.lifecycle.JettyManaged;
+import io.dropwizard.lifecycle.Managed;
 import io.eventbob.core.Event;
 import io.eventbob.core.EventBob;
-import io.eventbob.core.EventBuilder;
-import io.eventbob.core.EventHandler;
-import io.eventbob.core.HandlerLifecycle;
-import io.eventbob.core.LifecycleContext;
+import io.eventbob.dropwizard.adapter.EventDto;
 import io.eventbob.dropwizard.adapter.RemoteCapability;
 import io.eventbob.dropwizard.handlers.HealthcheckHandler;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.eclipse.jetty.util.component.LifeCycle;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class EventBobBundleTest {
+  private static final String NO_CAPABILITIES_SUPPLIED =
+      "No capabilities supplied: no capabilities JAR and no remote capability";
+
+  @TempDir
+  Path tempDir;
 
   @Test
   void shouldLoadBothJarAndRemoteHandlers() throws Exception {
+    Path jar = capabilityJar("jar-echo", "\"jar:\" + event.getPayload()");
     List<RemoteCapability> remoteCapabilities = List.of(
         new RemoteCapability("remote-upper", URI.create("http://localhost:8080"))
     );
+    EventBobBundle bundle = new EventBobBundle(List.of(jar), remoteCapabilities);
 
-    EventBobBundle bundle = new EventBobBundle(null, null, remoteCapabilities);
-    HttpClient httpClient = bundle.httpClient();
-    HealthcheckHandler healthcheckHandler = bundle.healthcheckHandler();
+    EventBob eventBob = bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient());
 
-    EventBob eventBob = bundle.eventBob(healthcheckHandler, httpClient);
-
-    assertThat(eventBob).isNotNull();
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+    assertThat(process(eventBob, "healthcheck", null)).isEqualTo(true);
+    eventBob.close();
   }
 
   @Test
-  void shouldHandleNullRemoteCapabilities() throws Exception {
-    EventBobBundle bundle = new EventBobBundle(null, null, null);
+  void shouldAbortWhenBothSourcesAreNull() {
+    EventBobBundle bundle = new EventBobBundle(null, null);
 
-    HttpClient httpClient = bundle.httpClient();
-    HealthcheckHandler healthcheckHandler = bundle.healthcheckHandler();
-    EventBob eventBob = bundle.eventBob(healthcheckHandler, httpClient);
-
-    assertThat(eventBob).isNotNull();
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(NO_CAPABILITIES_SUPPLIED);
   }
 
   @Test
   void shouldCreateHttpClient() {
-    EventBobBundle bundle = new EventBobBundle(null, null, null);
+    EventBobBundle bundle = new EventBobBundle(null, null);
 
     HttpClient httpClient = bundle.httpClient();
 
@@ -58,20 +77,31 @@ class EventBobBundleTest {
 
   @Test
   void shouldCreateHealthcheckHandler() {
-    EventBobBundle bundle = new EventBobBundle(null, null, null);
+    EventBobBundle bundle = new EventBobBundle(null, null);
 
     assertThat(bundle.healthcheckHandler()).isNotNull();
   }
 
   @Test
-  void shouldHandleEmptyHandlerJarPaths() throws Exception {
-    EventBobBundle bundle = new EventBobBundle(List.of(), null, List.of());
-    HttpClient httpClient = bundle.httpClient();
-    HealthcheckHandler healthcheckHandler = bundle.healthcheckHandler();
+  void shouldAbortWhenBothSourcesAreEmpty() {
+    EventBobBundle bundle = new EventBobBundle(List.of(), List.of());
 
-    EventBob eventBob = bundle.eventBob(healthcheckHandler, httpClient);
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(NO_CAPABILITIES_SUPPLIED);
+  }
 
-    assertThat(eventBob).isNotNull();
+  @Test
+  void shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes() {
+    Path emptyJar = jar(tempDir.resolve("empty.jar"), Map.of());
+    List<RemoteCapability> remoteCapabilities = List.of(
+        new RemoteCapability("remote-echo", URI.create("http://localhost:9000"))
+    );
+    EventBobBundle bundle = new EventBobBundle(List.of(emptyJar), remoteCapabilities);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Capabilities JAR contributes no capability: " + emptyJar);
   }
 
   @Test
@@ -81,7 +111,7 @@ class EventBobBundleTest {
         new RemoteCapability("remote-upper", URI.create("http://localhost:9001"))
     );
 
-    EventBobBundle bundle = new EventBobBundle(null, null, remoteCapabilities);
+    EventBobBundle bundle = new EventBobBundle(null, remoteCapabilities);
     HttpClient httpClient = bundle.httpClient();
     HealthcheckHandler healthcheckHandler = bundle.healthcheckHandler();
 
@@ -91,55 +121,168 @@ class EventBobBundleTest {
   }
 
   @Test
-  void shouldRegisterInlineLifecycleHandlers() throws Exception {
-    EventBobBundle bundle = new EventBobBundle(null, List.of(new StubLifecycle()), null);
-    HttpClient httpClient = bundle.httpClient();
-    HealthcheckHandler healthcheckHandler = bundle.healthcheckHandler();
-
-    EventBob eventBob = bundle.eventBob(healthcheckHandler, httpClient);
-
-    assertThat(eventBob).isNotNull();
-  }
-
-  @Test
-  void shouldThrowOnDuplicateCapabilityAcrossInlineAndRemote() {
+  void shouldThrowOnDuplicateCapabilityAcrossJarAndRemote() {
+    Path jar = capabilityJar("dup", "\"jar\"");
     List<RemoteCapability> remoteCapabilities = List.of(
-        new RemoteCapability("stub", URI.create("http://localhost:9000"))
+        new RemoteCapability("dup", URI.create("http://localhost:9000"))
     );
-    EventBobBundle bundle =
-        new EventBobBundle(null, List.of(new StubLifecycle()), remoteCapabilities);
-    HttpClient httpClient = bundle.httpClient();
-    HealthcheckHandler healthcheckHandler = bundle.healthcheckHandler();
+    EventBobBundle bundle = new EventBobBundle(List.of(jar), remoteCapabilities);
 
-    assertThatThrownBy(() -> bundle.eventBob(healthcheckHandler, httpClient))
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("stub");
+        .hasMessageContaining("Duplicate capability: dup");
   }
 
-  // --- stubs ---
+  @Test
+  void shouldThrowWhenJarDeclaresHealthcheck() {
+    Path jar = capabilityJar("healthcheck", "\"jar\"");
+    EventBobBundle bundle = new EventBobBundle(List.of(jar), null);
 
-  @Capability("stub")
-  static class StubHandler implements EventHandler {
-    @Override
-    public Event handle(Event event, EventBuilder eventBuilder, Dispatcher dispatcher) {
-      return event;
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Duplicate capability: healthcheck");
+  }
+
+  @Test
+  void shouldThrowWhenRemoteDeclaresHealthcheck() {
+    List<RemoteCapability> remoteCapabilities = List.of(
+        new RemoteCapability("healthcheck", URI.create("http://localhost:9000"))
+    );
+    EventBobBundle bundle = new EventBobBundle(null, remoteCapabilities);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Duplicate capability: healthcheck");
+  }
+
+  @Test
+  void shouldThrowWhenCapabilityCannotBeCreated() {
+    Path jar = capabilitiesJar(tempDir, "failing.jar", Map.of(
+        "fxdwfail.Failing", handlerSource("fxdwfail.Failing",
+            "@io.eventbob.core.Capability(\"failing\")",
+            "  public Failing() { throw new RuntimeException(\"Simulated failure\"); }",
+            "\"never\"")));
+    EventBobBundle bundle = new EventBobBundle(List.of(jar), null);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Cannot create capability class fxdwfail.Failing")
+        .hasRootCauseMessage("Simulated failure");
+  }
+
+  @Test
+  void stop_closesEventBobBeforeTheCapabilitiesJarLoader() throws Exception {
+    EventBobBundle bundle = new EventBobBundle(List.of(blockingJar()), null);
+    List<Object> registered = new ArrayList<>();
+    JerseyEnvironment jersey = new JerseyEnvironment(new JerseyContainerHolder(null),
+        DropwizardResourceConfig.forTesting()) {
+      @Override
+      public void register(Object component) {
+        registered.add(component);
+      }
+    };
+    Environment environment = new Environment("test") {
+      @Override
+      public JerseyEnvironment jersey() {
+        return jersey;
+      }
+    };
+    List<LifeCycle> before = List.copyOf(environment.lifecycle().getManagedObjects());
+    bundle.run(new Configuration(), environment);
+    List<LifeCycle> added = new ArrayList<>(environment.lifecycle().getManagedObjects());
+    added.removeAll(before);
+    assertThat(added).singleElement().isInstanceOf(JettyManaged.class);
+    // The unstarted JettyManaged wrapper's stop() is a no-op, so the bundle's Managed is used.
+    Managed managed = ((JettyManaged) added.get(0)).getManaged();
+    EventResource resource = registered
+        .stream()
+        .filter(EventResource.class::isInstance)
+        .map(EventResource.class::cast)
+        .findFirst()
+        .orElseThrow();
+    CountDownLatch started = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+
+    final CompletableFuture<EventDto> response = resource.processEvent(
+        new EventDto("test", "blocking", null, null, List.of(started, release)));
+    assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+    AtomicReference<Throwable> stopFailure = new AtomicReference<>();
+    Thread stopper = new Thread(() -> {
+      try {
+        managed.stop();
+      } catch (Throwable t) {
+        stopFailure.set(t);
+      }
+    }, "stopper");
+    stopper.start();
+    awaitTimedWaitingInEventBobClose(stopper);
+    release.countDown();
+
+    assertThat(response.get(10, TimeUnit.SECONDS).payload()).isEqualTo("lazy");
+    stopper.join(10_000);
+    assertThat(stopper.isAlive()).isFalse();
+    assertThat(stopFailure.get()).isNull();
+  }
+
+  // --- helpers ---
+
+  private Path capabilityJar(String capability, String payload) {
+    return capabilitiesJar(tempDir, capability + ".jar", Map.of(
+        "fxdw.JarCapability", handlerSource("fxdw.JarCapability",
+            "@io.eventbob.core.Capability(\"" + capability + "\")", "", payload)));
+  }
+
+  /**
+   * A capability that signals the first latch of its payload, waits for the second, and then
+   * loads a class of its JAR for the first time.
+   */
+  private Path blockingJar() {
+    return capabilitiesJar(tempDir, "blocking.jar", Map.of(
+        "fxblock.Lazy", "package fxblock; public class Lazy { public String value() {"
+            + " return \"lazy\"; } }",
+        "fxblock.Blocking", handlerSource("fxblock.Blocking",
+            "@io.eventbob.core.Capability(\"blocking\")",
+            String.join("\n",
+                "  private static Object block(Object payload) {",
+                "    java.util.List<?> latches = (java.util.List<?>) payload;",
+                "    ((java.util.concurrent.CountDownLatch) latches.get(0)).countDown();",
+                "    try {",
+                "      if (!((java.util.concurrent.CountDownLatch) latches.get(1))",
+                "          .await(30, java.util.concurrent.TimeUnit.SECONDS)) {",
+                "        throw new IllegalStateException(\"not released\");",
+                "      }",
+                "    } catch (InterruptedException e) {",
+                "      throw new IllegalStateException(e);",
+                "    }",
+                "    return new Lazy().value();",
+                "  }"),
+            "block(event.getPayload())")));
+  }
+
+  private static Object process(EventBob eventBob, String target, Object payload)
+      throws Exception {
+    Event request = Event.builder().source("test").target(target).payload(payload).build();
+    return eventBob
+        .processEvent(request, (error, event) -> null)
+        .get(10, TimeUnit.SECONDS)
+        .getPayload();
+  }
+
+  private static void awaitTimedWaitingInEventBobClose(Thread thread)
+      throws InterruptedException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (!(thread.getState() == Thread.State.TIMED_WAITING && inEventBobClose(thread))) {
+      if (System.nanoTime() > deadline) {
+        fail("Thread did not wait inside EventBob.close(): " + thread.getState());
+      }
+      Thread.sleep(10);
     }
   }
 
-  static class StubLifecycle extends HandlerLifecycle {
-    private final StubHandler handler = new StubHandler();
-
-    @Override
-    public void initialize(LifecycleContext context) {
-    }
-
-    @Override
-    public EventHandler getHandler() {
-      return handler;
-    }
-
-    @Override
-    public void shutdown() {
-    }
+  private static boolean inEventBobClose(Thread thread) {
+    return Arrays
+        .stream(thread.getStackTrace())
+        .anyMatch(frame -> frame.getClassName().equals(EventBob.class.getName())
+            && frame.getMethodName().equals("close"));
   }
 }

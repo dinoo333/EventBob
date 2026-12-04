@@ -25,8 +25,8 @@
         InvertCapabilityAcceptanceTest). Genuine HTTP-error/network-failure/slow-response
         conditions therefore require a process that is not running EventBob production code at
         all. Deliberately not named under the io.eventbob.acceptance.broken.* family: "broken"
-        modules run real EventBobBundle/EventBobConfig code with a misbehaving lifecycle; this
-        module runs no EventBob code whatsoever.
+        modules run real EventBobBundle/EventBobConfig code with misbehaving capabilities JARs;
+        this module runs no EventBob code whatsoever.
     </description>
 
     <build>
