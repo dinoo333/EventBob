@@ -146,6 +146,19 @@ class EventBobConfigTest {
   }
 
   @Test
+  void shouldThrowOnDuplicateRemoteCapabilities() {
+    List<RemoteCapability> remoteCapabilities = List.of(
+        new RemoteCapability("dup", URI.create("http://localhost:9000")),
+        new RemoteCapability("dup", URI.create("http://localhost:9001"))
+    );
+    EventBobConfig config = new EventBobConfig(null, remoteCapabilities);
+
+    assertThatThrownBy(() -> eventBob(config))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Duplicate capability: dup");
+  }
+
+  @Test
   void shouldThrowWhenCapabilityCannotBeCreated() {
     Path jar = capabilitiesJar(tempDir, "failing.jar", Map.of(
         "fxspfail.Failing", handlerSource("fxspfail.Failing",

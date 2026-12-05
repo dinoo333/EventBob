@@ -61,6 +61,9 @@
 
 ### 4 Release notes
 
+- 2026-12-04 / dino: `RemoteHandlerLoader#loadHandlers` throws `IllegalStateException("Duplicate capability: <name>
+  (<uri1>, <uri2>)")` on a capability name repeated within the remote capability declarations, instead of keeping the
+  last one.
 - 2026-12-03 / dino: `EventBobConfig(List<Path>, List<RemoteCapability>)`; inline wiring removed. The capabilities JAR
   loader is its own bean, destroyed after the EventBob bean. `healthcheck` takes part in duplicate detection.
 - 2026-03-24 / dino: Moved Dispatcher to call-time injection.

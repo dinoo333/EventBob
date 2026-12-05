@@ -43,7 +43,8 @@ occurs at this layer's boundary via a dedicated transfer object.
       injection; the capabilities JAR loader is its own bean, obtained from the core loader factory; the router bean
       depends on it; building the router first aborts startup if neither source is supplied; the handler map is seeded
       with the built-in healthcheck, then the capabilities from the JARs are merged, then one HTTP adapter per remote
-      capability declaration; a name already registered, including the healthcheck, causes a hard failure before the
+      capability declaration, and the remote loader causes a hard failure on a name repeated within the declarations; a
+      name already registered, including the healthcheck, causes a hard failure before the
       router is built; the router is built and exposed; on a failed startup the framework closes the loader bean.
 
 - Interactor: Accept Inbound HTTP Event
@@ -57,8 +58,8 @@ occurs at this layer's boundary via a dedicated transfer object.
 - Interactor: Delegate to Remote Capability
     - Summary: Wraps a remote microlith's events endpoint as a handler so the router treats it identically to a local
       handler.
-    - Flow: the remote loader creates one HTTP adapter per remote capability declaration; each adapter is registered
-      under the declared capability name; when the router delivers an event to that capability the adapter converts the
+    - Flow: the remote loader creates one HTTP adapter per remote capability declaration and causes a hard failure on a
+      repeated capability name; each adapter is registered under the declared capability name; when the router delivers an event to that capability the adapter converts the
       domain event to wire format, posts it to the remote endpoint, deserialises the response from wire format back to a
       domain event, and returns the result; HTTP error status codes and network failures are surfaced as handling
       failures.
@@ -97,8 +98,8 @@ microlith applications interact with through the framework's dependency injectio
 
 **Components:**
 
-- Wiring configuration: accepts the two handler sources via constructor injection, at least one required; loads and
-  de-duplicates them, wires the router, and declares the router and the capabilities JAR loader as beans closed on
+- Wiring configuration: accepts the two handler sources via constructor injection, at least one required; loads them,
+  rejects a capability name repeated across them or equal to the healthcheck's, wires the router, and declares the router and the capabilities JAR loader as beans closed on
   context close, the router first.
 
 **Inbound dependencies:** Spring Boot dependency injection; beans from the importing microlith application.
@@ -131,7 +132,7 @@ instances.
   converts the wire-format response back to a domain routing envelope; surfaces all transport and protocol failures as
   handling failures.
 - Remote loader: implements the handler loader contract; creates one remote handler adapter per remote capability
-  declaration and returns the capability-to-adapter map.
+  declaration, causes a hard failure on a repeated capability name, and returns the capability-to-adapter map.
 - Remote capability declaration: a configuration value object mapping a capability name to a remote endpoint URI.
 - Wire transfer object: shared with the Server Adapter layer for JSON translation; the same DTO is used for both inbound
   and outbound wire format.
@@ -179,9 +180,10 @@ router instance.
 - Scenario: capabilities JARs only → application declares a JAR path list bean; wiring configuration invokes the
   capabilities JAR loader, receives a capability map, registers all entries.
 - Scenario: remote capabilities only → application declares a remote capability declaration list bean; wiring
-  configuration creates the remote loader, receives an adapter map, registers all entries.
-- Alternate: both sources → wiring configuration merges both maps and causes a hard failure on any duplicate capability
-  name, including the healthcheck.
+  configuration creates the remote loader, receives an adapter map, registers all entries; a repeated remote
+  capability name makes the remote loader cause a hard failure.
+- Alternate: both sources → wiring configuration merges both maps and causes a hard failure on a capability name
+  repeated across them, including the healthcheck; a name repeated within one source is already rejected by its loader.
 - Alternate: no source supplied → both beans are absent or empty; building the router fails before anything is loaded;
   the context refresh fails and the process exits.
 - Alternate: loading fails → the capabilities JAR loader aborts; the context refresh fails; the framework closes the
@@ -238,8 +240,9 @@ router is closed, then the capabilities JAR loader.
   format. It must not be used as a domain object or passed through to core routing logic.
 - Location transparency preserved: the remote loader registers remote handler adapters under capability names
   indistinguishable from local handler registrations. The core router must not and cannot observe the difference.
-- Duplicate capability detection: the wiring configuration must detect and reject duplicate capability names across both
-  handler sources and the built-in healthcheck before building the router.
+- Duplicate capability detection: the remote loader must reject a capability name repeated within its remote capability
+  declarations; the wiring configuration must reject a capability name repeated across both handler sources or equal to
+  the built-in healthcheck's before building the router.
 - Capabilities JARs are loaded only by core: the loader bean comes from the core loader factory; this module creates no
   class loader of its own.
 - Shutdown ordering: the router bean depends on the capabilities JAR loader bean, so the framework closes the router

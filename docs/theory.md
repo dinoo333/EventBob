@@ -31,14 +31,14 @@ prod.I3.origin  pom.xml <modules>
 ```text
 prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
 prod.U1.origin  pom.xml <module> io.eventbob.core
-prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20, dw.X23 and dw.X24; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
+prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X25; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
 prod.U2.origin  pom.xml <module> io.eventbob.dropwizard
 prod.U3  acc: io.eventbob.acceptance.parent/io.eventbob.acceptance/docs/theory.md, Export acc.X1–acc.X2 [evidence-only], under the Mappings of §7
 prod.U3.gloss  The root <modules> lists the aggregator io.eventbob.acceptance.parent, which has no theory; its <modules> lists io.eventbob.acceptance. A <parent> link is not an import.
 prod.U3.origin  pom.xml <module> io.eventbob.acceptance.parent; io.eventbob.acceptance.parent/pom.xml <module> io.eventbob.acceptance
 prod.U4  not imported: io.eventbob.example, a member of the root <modules> without a theory
 prod.U4.origin  pom.xml <module> io.eventbob.example
-prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17, spring.X20 and spring.X21; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
+prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X22; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
 prod.U5.origin  pom.xml <module> io.eventbob.spring
 ```
 
@@ -450,11 +450,11 @@ prod.M1  core: indexed import; for each microlith m, each func, pred, def, Step 
 prod.M2  core sentences core.X7–core.X18 ↦ ∀m. φ[m]
 prod.M3  core Declares and the product version: ∀m,c,n. Declares[m](c,n) ↔ ∃v. DeclaresVersion(m,c,n,v) (prod.V48, prod.V49); core exports no version symbol (core.X1–core.X6), so a core declaration is a versioned declaration without its version; core unmapped: none
 prod.M4  dw: indexed import as in prod.M1 for the symbols of dw.X2–dw.X7; shared, not indexed: the sorts of dw.X1, the consts healthcheck, EventBobBundle and Managed, and the pred Implements, which denote code constants common to every Dropwizard-hosted microlith
-prod.M5  dw sentences dw.X8–dw.X20, dw.X23 and dw.X24 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
+prod.M5  dw sentences dw.X8–dw.X20 and dw.X23–dw.X25 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
 prod.M6  dw unmapped: none
 prod.M7  acc: each const M_k of acc.X1 ↦ the Microlith constant M_k, with DwHosted(M_k); each const M_k of acc.X2 ↦ the Microlith constant M_k, with SpringHosted(M_k); an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
 prod.M7.gloss  Each acc.X1 run is a run of a Dropwizard host application (acc.V1–acc.V15 origins); each acc.X2 run is a run of a Spring host application (acc.V16–acc.V30 origins).
-prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterHealthcheck, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21
+prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote, DuplicateRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterHealthcheck, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21, dw.X25 ↔ spring.X22
 prod.M8.gloss  docs/domain_spec.md §3 names one HTTP Integration context with two interchangeable realizations. A pair is one symbol, read in the theory of m's host (prod.V13); each Step keeps its own host's fluents in its frame. Wire Transfer Object and Handling Failure name no dw or spring Export symbol. Pairs with different content are in prod.M35, symbols without a twin in prod.M36. A failed Mapping is a parity finding, not a split context.
 prod.M8.origin  docs/domain_spec.md §3 "two interchangeable technology realizations, Spring and Dropwizard"
 ```
@@ -504,9 +504,9 @@ prod.M21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the 
 prod.M22  bridge  ∀m,j,c. Hosted(m) → (JarContributes(m,j,c) ↔ ∃k. InJar[m](k,j) ∧ Declares[m](k,c))
 prod.M22.gloss  A capabilities JAR contributes a capability when one of its classes declares that capability name.
 prod.M22.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "a supplied capabilities JAR contributes no capability then startup aborts"
-prod.M23  bridge  ∀m. Hosted(m) → (DuplicateNames(m) ↔ DuplicateAcrossSources[m] ∨ (∃x. Offers[m](x,healthcheck)) ∨ ∃c1,c2,j1,j2,n. SuppliedJar[m](j1) ∧ SuppliedJar[m](j2) ∧ InJar[m](c1,j1) ∧ InJar[m](c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares[m](c1,n) ∧ Declares[m](c2,n))
-prod.M23.gloss  Duplicate capability names: two handler sources contribute one name, a handler source contributes the healthcheck name, or two supplied capabilities JAR classes declare one name.
-prod.M23.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
+prod.M23  bridge  ∀m. Hosted(m) → (DuplicateNames(m) ↔ DuplicateAcrossSources[m] ∨ DuplicateRemote[m] ∨ (∃x. Offers[m](x,healthcheck)) ∨ ∃c1,c2,j1,j2,n. SuppliedJar[m](j1) ∧ SuppliedJar[m](j2) ∧ InJar[m](c1,j1) ∧ InJar[m](c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares[m](c1,n) ∧ Declares[m](c2,n))
+prod.M23.gloss  Duplicate capability names: two handler sources contribute one name, two remote capability declarations carry one name, a handler source contributes the healthcheck name, or two supplied capabilities JAR classes declare one name.
+prod.M23.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"; docs/business_use_cases.md "one with duplicate capability names"
 prod.M24  bridge  ∀m. DwHosted(m) → (Running(m) ↔ ∃s. ServerStarted[m](s))
 prod.M24.gloss  A Dropwizard-hosted microlith is running once its server has started.
 prod.M24.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the server starts accepting requests"
@@ -547,7 +547,7 @@ prod.M31.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "dupl
 
 ```text
 prod.M32  spring: indexed import as in prod.M1 for the symbols of spring.X2–spring.X7; shared, not indexed: the sorts of spring.X1 and the const healthcheck, which denote code constants common to every Spring-hosted microlith and are one symbol with their dw pairs under prod.M8
-prod.M33  spring sentences spring.X8–spring.X17, spring.X20 and spring.X21 ↦ ∀m. SpringHosted(m) → φ[m]; spring.X18 likewise under [HS1] only; spring.X19 likewise under [HS2] only
+prod.M33  spring sentences spring.X8–spring.X17 and spring.X20–spring.X22 ↦ ∀m. SpringHosted(m) → φ[m]; spring.X18 likewise under [HS1] only; spring.X19 likewise under [HS2] only
 prod.M34  spring unmapped: none
 prod.M35  dw ≡ spring, pairs with different content: Supplied (dw.V21, spring.V16; supplied handler source: dw counts a null or empty argument as not supplied, spring an absent bean or an empty list); AbortAssembly (dw.T5 closes the loader inline only when a source is supplied; spring.T5 closes the loader bean on every failed startup); StepDw and StepSpring, and dw.X23 ↔ spring.X20 (dw adds StartServer); F_dw and KeepsDw, F_spring and KeepsSpring (dw adds ServerStarted); AssembleMicrolith, ReplyOverHttp and ProcessInboundHttpEvent (dw needs a started server, spring a built router)
 prod.M36  dw ≡ spring, no twin: dw Type, EventBobBundle, Managed, Implements, ServerStarted and StartServer, and dw.X17, dw.X18 and dw.X20; spring: none

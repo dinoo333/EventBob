@@ -65,13 +65,13 @@ spring.V14.gloss  by state s, the inbound endpoint has replied to event e with t
 spring.V14.origin  io.eventbob.spring/docs/domain_spec.md §2 "invokes the router, and serialises the result back to wire format"
 spring.V15  def ∀x,n. Offers(x,n) ↔ (x = jarSource ∧ ∃c,j. SuppliedJar(j) ∧ InJar(c,j) ∧ Declares(c,n)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x ∧ remoteName(rc) = n)
 spring.V15.gloss  handler source x contributes a capability named n
-spring.V15.origin  io.eventbob.spring/docs/domain_spec.md §2 "collects all handler sources, loads them, detects duplicate capability names"
+spring.V15.origin  io.eventbob.spring/docs/domain_spec.md §2 "collects all handler sources, loads them, rejects capability names repeated across handler sources"
 spring.V16  def ∀x. Supplied(x) ↔ (x = jarSource ∧ ∃j. SuppliedJar(j)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x)
 spring.V16.gloss  handler source x is supplied: its bean is present and not empty
 spring.V16.origin  io.eventbob.spring/docs/architecture.md §1 "Each may be absent or empty, but at least one must be supplied"
 spring.V17  def DuplicateAcrossSources ↔ ∃x,y,n. x ≠ y ∧ Offers(x,n) ∧ Offers(y,n)
 spring.V17.gloss  two distinct handler sources contribute the same capability name
-spring.V17.origin  io.eventbob.spring/docs/domain_spec.md §5 "Duplicate capability names across all handler sources"
+spring.V17.origin  io.eventbob.spring/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"
 spring.V18  def JarsLoaded(s) ↔ DiscoveryComplete(s) ∧ ∀c. Discovered(s,c) → ∃h. Instantiated(s,h) ∧ classOf(h) = c
 spring.V18.gloss  in state s, the capabilities JAR loader has returned its capability map
 spring.V18.origin  io.eventbob.spring/docs/architecture.md §4 "wiring configuration invokes the capabilities JAR loader, receives a capability map"
@@ -87,6 +87,9 @@ spring.V21.origin  io.eventbob.spring/docs/domain_spec.md §2 "register the buil
 spring.V22  def [TC]  ∀s,s',e,r. ProcessInboundHttpEvent(s,s',e,r) ↔ RouterBuilt(s) ∧ ∃t. RouteInbound(s,t,e,r) ∧ KeepsSpring(s,t) ∧ ReplyOverHttp(t,s',e,r)
 spring.V22.gloss  an inbound event is routed and its result is returned as the reply
 spring.V22.origin  io.eventbob.spring/docs/architecture.md §4 "the inbound endpoint routes it through the router and returns the response"
+spring.V23  def DuplicateRemote ↔ ∃rc1,rc2. rc1 ≠ rc2 ∧ SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ remoteName(rc1) = remoteName(rc2)
+spring.V23.gloss  two distinct supplied remote capability declarations carry the same capability name
+spring.V23.origin  io.eventbob.spring/docs/domain_spec.md §5 "The remote loader rejects a name repeated within its remote capability declarations"
 ```
 
 ## 3. Axioms
@@ -94,7 +97,7 @@ spring.V22.origin  io.eventbob.spring/docs/architecture.md §4 "the inbound endp
 ```text
 spring.A1  [FOL]  ∀s. DuplicateAcrossSources → ¬RouterBuilt(s)
 spring.A1.gloss  If two handler sources contribute the same name, the router is never built.
-spring.A1.origin  io.eventbob.spring/docs/domain_spec.md §5 "Duplicate capability names across all handler sources and the built-in healthcheck must cause a hard failure before the router is built"
+spring.A1.origin  io.eventbob.spring/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"; "a duplicate must cause a hard failure before the router is built"
 spring.A2  [FOL]  ∀s,x. Offers(x,healthcheck) → ¬RouterBuilt(s)
 spring.A2.gloss  If a handler source contributes the healthcheck name, the router is never built.
 spring.A2.origin  io.eventbob.spring/docs/domain_spec.md §5 "no handler source may suppress or override it"
@@ -146,7 +149,7 @@ spring.A14.origin  io.eventbob.spring/docs/architecture.md §1 "supply two handl
 ```text
 spring.A15  [FOL][HS2]  ∀rc1,rc2. sourceOf(rc1) = sourceOf(rc2) → rc1 = rc2
 spring.A15.gloss  Each remote capability declaration is its own handler source.
-spring.A15.origin  io.eventbob.spring/docs/domain_spec.md §5 "Duplicate capability names across all handler sources"
+spring.A15.origin  docs/business_use_cases.md "Given two handler sources declare the same capability name"
 ```
 
 ## 4. Transformations
@@ -168,12 +171,12 @@ spring.T3.post  (∀n,h. Merged(s',n,h) ↔ Merged(s,n,h) ∨ ∃rc. SuppliedRem
 spring.T3.gloss  One remote handler adapter per supplied remote declaration joins the registry under its declared name.
 spring.T3.origin  io.eventbob.spring/docs/architecture.md §2 "then one HTTP adapter per remote capability declaration"
 spring.T4  BuildRouter(s,s') ↔ pre ∧ post
-spring.T4.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ JarsLoaded(s) ∧ Merged(s,healthcheck,hc) ∧ (∀n,h. Bound(s,n,h) → Merged(s,n,h)) ∧ (∀rc. SuppliedRemote(rc) → Merged(s,remoteName(rc),adapterOf(rc))) ∧ ¬DuplicateAcrossSources ∧ ¬(∃x. Offers(x,healthcheck))
+spring.T4.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ JarsLoaded(s) ∧ Merged(s,healthcheck,hc) ∧ (∀n,h. Bound(s,n,h) → Merged(s,n,h)) ∧ (∀rc. SuppliedRemote(rc) → Merged(s,remoteName(rc),adapterOf(rc))) ∧ ¬DuplicateAcrossSources ∧ ¬DuplicateRemote ∧ ¬(∃x. Offers(x,healthcheck))
 spring.T4.post  RouterBuilt(s') ∧ (∀n,h. Registered(s',n,h) ↔ Merged(s,n,h)) ∧ Keeps∖{RouterBuilt, Registered}(s,s')
 spring.T4.gloss  The router is built from the merged registry and exposed.
 spring.T4.origin  io.eventbob.spring/docs/architecture.md §2 "the router is built and exposed"
 spring.T5  AbortAssembly(s,s') ↔ pre ∧ post
-spring.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ (¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ ∃x. Offers(x,healthcheck))
+spring.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ (¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ DuplicateRemote ∨ ∃x. Offers(x,healthcheck))
 spring.T5.post  AssemblyAborted(s') ∧ LoaderClosed(s') ∧ (∀l. Closed(s',l) ↔ Closed(s,l) ∨ ∃j. CreatedFor(s,l,j)) ∧ Keeps∖{AssemblyAborted, LoaderClosed, Closed}(s,s')
 spring.T5.gloss  Startup aborts and the framework closes the capabilities JAR loader bean, also when no source is supplied, since the router bean depends on it.
 spring.T5.origin  io.eventbob.spring/docs/architecture.md §2 "building the router first aborts startup if neither source is supplied"; io.eventbob.spring/docs/architecture.md §2 "on a failed startup the framework closes the loader bean"
@@ -192,7 +195,10 @@ spring.A16.gloss  A spring transition is a guarded core loading or routing Step,
 spring.A16.origin  io.eventbob.spring/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, spring.T1–spring.T5; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, spring.T6; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → spring.T7
 spring.A17  [FOL]  ∀s. InvalidJars → ¬RouterBuilt(s)
 spring.A17.gloss  If loading fails on an invalid supplied capabilities JAR, including one whose classes are all skipped, the router is never built; InvalidJars is read under spring.M2.
-spring.A17.origin  io.eventbob.spring/docs/architecture.md §4 "loading fails → the capabilities JAR loader aborts"; io.eventbob.spring/docs/domain_spec.md §2 "collects all handler sources, loads them, detects duplicate capability names"
+spring.A17.origin  io.eventbob.spring/docs/architecture.md §4 "loading fails → the capabilities JAR loader aborts"; io.eventbob.spring/docs/domain_spec.md §2 "collects all handler sources, loads them, rejects capability names repeated across handler sources"
+spring.A18  [FOL]  ∀s. DuplicateRemote → ¬RouterBuilt(s)
+spring.A18.gloss  If two remote capability declarations share a name, the router is never built.
+spring.A18.origin  io.eventbob.spring/docs/domain_spec.md §5 "No two capability declarations may carry the same capability name, whether they come from one handler source"; "The remote loader rejects a name repeated within its remote capability declarations"
 ```
 
 ## 5. Observations
@@ -200,18 +206,18 @@ spring.A17.origin  io.eventbob.spring/docs/architecture.md §4 "loading fails �
 [ground] fixes its states as constants; it may quantify over any sort except State. [∀ code-read] starts with ∀.
 
 ```text
-spring.O1  [∀ code-read]  ∀s,rc1,rc2. RouterBuilt(s) ∧ SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ rc1 ≠ rc2 ∧ remoteName(rc1) = remoteName(rc2) → ¬Registered(s,remoteName(rc1),adapterOf(rc1)) ∨ ¬Registered(s,remoteName(rc2),adapterOf(rc2))
+spring.O1  [∀ code-read]  ∀s. DuplicateRemote → ¬RouterBuilt(s)
 spring.O1.subject  io.eventbob.spring.loader.RemoteHandlerLoader#loadHandlers
 spring.O1.file  io.eventbob.spring/src/main/java/io/eventbob/spring/loader/RemoteHandlerLoader.java
-spring.O1.token  handlers.put(capability.name()
+spring.O1.token  uris.putIfAbsent(capability.name(), capability.uri())
 spring.O1.check  code-read
-spring.O1.gloss  loadHandlers creates a new adapter per declaration and puts it in a map keyed by name; a later declaration with an equal name replaces the earlier adapter and raises nothing.
-spring.O2  [∀ code-read]  ∀s,s'. AbortAssembly(s,s') → ¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ (∃x. Offers(x,healthcheck)) ∨ (∃n,rc. Offers(jarSource,n) ∧ SuppliedRemote(rc) ∧ remoteName(rc) = n)
+spring.O1.gloss  loadHandlers keeps the first URI per name; on a repeated name it throws IllegalStateException("Duplicate capability: <name> (<uri1>, <uri2>)") before it returns a map, so EventBobConfig never reaches the router build.
+spring.O2  [∀ code-read]  ∀s,s'. AbortAssembly(s,s') → ¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ (∃x. Offers(x,healthcheck)) ∨ (∃n,rc. Offers(jarSource,n) ∧ SuppliedRemote(rc) ∧ remoteName(rc) = n) ∨ DuplicateRemote
 spring.O2.subject  io.eventbob.spring.EventBobConfig#eventBob
 spring.O2.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
 spring.O2.token  allHandlers.putIfAbsent(entry.getKey(), entry.getValue()) != null
 spring.O2.check  code-read
-spring.O2.gloss  Context-driven: the container calls eventBob once per context; it has no single-use guard. eventBob throws when no source is supplied, when JAR loading fails, or when register rejects a name already in the merged map. The JAR map and the remote map each arrive with one entry per name, so only a clash with the healthcheck or between the two maps reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
+spring.O2.gloss  Context-driven: the container calls eventBob once per context; it has no single-use guard. eventBob throws when no source is supplied, when JAR loading fails, when the remote loader rejects a repeated remote name, or when register rejects a name already in the merged map. The JAR loader and the remote loader each reject a repeated name, so only a clash with the healthcheck or between the two maps reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
 spring.O3  [∀ code-read]  ∀s,s'. (∃j. ScanJarForHandlers(s,s',j)) ∨ RegisterRemoteCapabilities(s,s') → Merged(s,healthcheck,hc)
 spring.O3.subject  io.eventbob.spring.EventBobConfig#loadAllHandlers
 spring.O3.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
@@ -266,6 +272,12 @@ spring.O11.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobCon
 spring.O11.token  public HttpClient httpClient() {
 spring.O11.check  code-read
 spring.O11.gloss  Context-driven: the context close destroys the EventBob bean, then the loader bean and the httpClient bean it depends on. The httpClient bean declares no destroyMethod, so the container infers HttpClient#close and closes it after EventBob; no symbol carries the HTTP client.
+spring.O12  [ground]  SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ rc1 ≠ rc2 ∧ remoteName(rc1) = remoteName(rc2) ∧ ¬RouterBuilt(s1)
+spring.O12.subject  io.eventbob.spring.loader.RemoteHandlerLoader#loadHandlers
+spring.O12.file  io.eventbob.spring/src/main/java/io/eventbob/spring/loader/RemoteHandlerLoader.java
+spring.O12.token  "Duplicate capability: " + capability.name()
+spring.O12.check  test EventBobConfigTest#shouldThrowOnDuplicateRemoteCapabilities
+spring.O12.gloss  rc1, rc2: two remote declarations named "dup" with different URIs and no capabilities JAR; eventBob wraps the loader failure in IllegalStateException("Handler loading failed:..."), whose message contains "Duplicate capability: dup"; s1 is the state after that call.
 ```
 
 ## 6. Export
@@ -275,7 +287,7 @@ spring.X1  sorts RemoteCapability, Source
 spring.X2  funcs remoteName, adapterOf, sourceOf
 spring.X3  consts jarSource, healthcheck, hc
 spring.X4  preds SuppliedJar, SuppliedRemote, Merged, RouterBuilt, AssemblyAborted, HttpReplied, StepSpring
-spring.X5  defs Offers (spring.V15), Supplied (spring.V16), DuplicateAcrossSources (spring.V17), JarsLoaded (spring.V18), F_spring and KeepsSpring (spring.V20)
+spring.X5  defs Offers (spring.V15), Supplied (spring.V16), DuplicateAcrossSources (spring.V17), DuplicateRemote (spring.V23), JarsLoaded (spring.V18), F_spring and KeepsSpring (spring.V20)
 spring.X6  Steps RegisterHealthcheck (spring.T1), RegisterJarCapabilities (spring.T2), RegisterRemoteCapabilities (spring.T3), BuildRouter (spring.T4), AbortAssembly (spring.T5), ReplyOverHttp (spring.T6), StopLibrary (spring.T7)
 spring.X7  composites AssembleMicrolith (spring.V21), ProcessInboundHttpEvent (spring.V22)
 spring.X8  sentence spring.A1
@@ -292,6 +304,7 @@ spring.X18  sentence [HS1] spring.A14
 spring.X19  sentence [HS2] spring.A15
 spring.X20  sentence spring.A16
 spring.X21  sentence spring.A17
+spring.X22  sentence spring.A18
 ```
 
 ## 7. Mappings

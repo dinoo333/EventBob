@@ -1,6 +1,7 @@
 package io.eventbob.spring.loader;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.eventbob.core.EventHandler;
 import io.eventbob.spring.adapter.RemoteCapability;
@@ -103,5 +104,20 @@ class RemoteHandlerLoaderTest {
 
     assertThat(handlers).hasSize(2);
     assertThat(handlers).containsKeys("local", "remote");
+  }
+
+  @Test
+  void shouldThrowOnDuplicateCapabilityName() {
+    List<RemoteCapability> remoteCapabilities = List.of(
+        new RemoteCapability("dup", URI.create("http://localhost:8080")),
+        new RemoteCapability("other", URI.create("http://localhost:8081")),
+        new RemoteCapability("dup", URI.create("http://localhost:8082"))
+    );
+
+    RemoteHandlerLoader loader = new RemoteHandlerLoader(remoteCapabilities, httpClient);
+
+    assertThatThrownBy(loader::loadHandlers)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Duplicate capability: dup (http://localhost:8080, http://localhost:8082)");
   }
 }
