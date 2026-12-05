@@ -1,17 +1,18 @@
 # EventBob Theory Conclusions
 
 Each Conclusion states a claim φ about the theories io.eventbob.core/docs/theory.md, io.eventbob.dropwizard/docs/theory.md,
-io.eventbob.acceptance.parent/io.eventbob.acceptance/docs/theory.md and docs/theory.md. T is the spec theory without
+io.eventbob.spring/docs/theory.md, io.eventbob.acceptance.parent/io.eventbob.acceptance/docs/theory.md and docs/theory.md. T is the spec theory without
 Goals and without Observations. Obs is the set of all Observations.
 
 - Verdict (about T): PROVEN (T ⊢ φ), DISPROVEN (T ⊢ ¬φ), UNPROVEN (neither), PROVEN UNDER ASSUMPTIONS (T ∪ Δ ⊢ φ),
   CONTRADICTED (T ⊢ ⊥). The pre-verdicts are INEXPRESSIBLE (the logic cannot state φ) and UNSOURCED (no spec defines its symbols).
-  Verdict N/A marks a doc-internal finding about the spec documents, not about T (D9, D14.a–D14.c, D15, D17, D18).
+  Verdict N/A marks a doc-internal finding about the spec documents, not about T (D9, D14.a–D14.c, D15, D17, D18, D28).
 - Conformance (about Obs only): CONFIRMED (Obs ⊢ φ), REFUTED (Obs ∪ {φ} ⊢ ⊥, minimal `.core`), OPEN, CONFIRMED UNDER Δ_M,
   N/A (φ out of signature, or a doc-internal finding).
 - Observations are translated into the signature of φ through definitions and Mappings only, in .derivation; no
   premise other than φ and Observations enters .core.
 - core and dw Observations carry over to every Dropwizard-hosted microlith for the symbols prod.M1 and prod.M4 image.
+- core and spring Observations carry over to every Spring-hosted microlith for the symbols prod.M1 and prod.M32 image.
 
 Abbreviations used below (not theory symbols):
 
@@ -640,4 +641,185 @@ D18.derivation  1. The AC behind prod.G3 speaks of two handler sources that decl
 D18.derivation  2. acc.O4 supplies two capabilities JAR paths, echo.jar and echo-copy.jar, that declare one name. Both belong to the one source jarSource (dw.V7, dw.V20), so DuplicateAcrossSources (dw.V22) fails and the run is no instance of prod.G3.
 D18.derivation  3. Among the cited tests of the pilot modules, only EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote (dw.O8) supplies two handler sources: a capabilities JAR and a remote declaration. The cited Spring test lies outside the pilot (prod.U4).
 D18.derivation  4. Finding: no cited acceptance test exercises a duplicate across two handler sources. The finding concerns the traceability in docs/business_use_cases.md, so Verdict and Conformance are N/A.
+```
+
+## D19
+
+```text
+D19  [FOL]  ∀m,s,s'. Hosted(m) ∧ AbortAssembly[m](s,s') ∧ (∃x. Supplied[m](x)) → LoaderClosed[m](s')
+D19.claim  Parity: at both hosts, an aborted startup with a supplied handler source closes the capabilities JAR loader.
+D19.premises  prod.V51, prod.M4, prod.M32, prod.M35, dw.T5, spring.T5
+D19.delta  none
+D19.verdict  PROVEN
+D19.conformance  OPEN
+D19.delta_m  none; spring.O10 gives the Spring half, context-driven only, and no Observation states the dw half
+D19.evidence  spring.O10, dw.O2
+D19.derivation  1. prod.V51 splits Hosted(m) into DwHosted(m) and SpringHosted(m); prod.M4 and prod.M32 read AbortAssembly[m] in the theory of m's host.
+D19.derivation  2. DwHosted(m): dw.T5.post gives LoaderClosed(s') when a source is supplied. SpringHosted(m): spring.T5.post gives LoaderClosed(s') for every abort. T ⊢ φ. PROVEN.
+D19.derivation  3. The pair differs in content (prod.M35): dw closes the loader inside eventBob, while spring leaves the close to the framework, which destroys the loader bean after the failed refresh.
+D19.derivation  4. Conformance: spring.O10 gives the Spring half, but only when the container drives the code; a direct call of eventBob, as in the abort tests of EventBobConfigTest, leaves the loader open. dw.O2 states when dw aborts, not that it closes the loader. OPEN.
+D19.derivation  5. Finding: no test of either host observes the loader close on an aborted startup.
+```
+
+## D20
+
+```text
+D20  [FOL]  ∀m,s,s'. SpringHosted(m) ∧ AbortAssembly[m](s,s') ∧ ¬(∃x. Supplied[m](x)) → LoaderClosed[m](s')
+D20.claim  Parity: an aborted Spring-hosted startup with no supplied source also closes the capabilities JAR loader; a Dropwizard-hosted one leaves it untouched.
+D20.premises  prod.M32, prod.M35, spring.T5, spring.A11, dw.T5, dw.V25, core.V37
+D20.delta  none
+D20.verdict  PROVEN
+D20.conformance  CONFIRMED
+D20.delta_m  none
+D20.evidence  spring.O10, acc.O24; BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests (realized by SpringBootstrapMicrolithAcceptanceTest)
+D20.derivation  1. spring.T5.post, read at m under prod.M32, sets LoaderClosed(s') for every abort. T ⊢ φ. PROVEN.
+D20.derivation  2. dw.T5.post keeps LoaderClosed when no source is supplied (dw.V25, core.V37): the dw no-source check runs before the loader exists.
+D20.derivation  3. At Spring the router bean depends on the loader bean, so the loader bean exists when the no-source check fails (spring.T5.origin). By spring.A11 it holds no class loader, so Closed is unchanged at both hosts.
+D20.derivation  4. Conformance: spring.O10 carries over to every Spring-hosted m and gives φ. CONFIRMED. acc.O24 shows such an abort at M_noCaps_sp.
+D20.derivation  5. Finding: AbortAssembly is a pair with different content (prod.M35); the difference is confined to LoaderClosed.
+```
+
+## D21
+
+```text
+D21  [none]  no formula: "the Spring wiring configuration builds at most one router"
+D21.claim  Parity: the single-use rule of the Dropwizard wiring configuration has no Spring twin.
+D21.premises  prod.M8, prod.M36
+D21.delta  none
+D21.verdict  UNSOURCED
+D21.conformance  N/A
+D21.delta_m  none
+D21.evidence  dw.O2, spring.O2
+D21.derivation  1. io.eventbob.dropwizard/docs/architecture.md §2 states that the bundle is single-use. No dw Export symbol counts calls, so the rule has no formula in dw either.
+D21.derivation  2. The Spring docs state no such rule, and no spring symbol counts calls of the router factory method. The claim is unsourced for Spring.
+D21.derivation  3. dw.O2: a second eventBob call throws IllegalStateException. spring.O2: EventBobConfig has no guard, and the container calls the factory method once per context.
+D21.derivation  4. Finding: one router per context holds at Spring by singleton scope, not by code; EventBobConfig does not reject a direct second call of eventBob. Conformance N/A.
+```
+
+## D22
+
+```text
+D22  [none]  no formula: "a failed startup raises the same failure at both hosts"
+D22.claim  Parity: Spring wraps every loading failure, a duplicate included, in IllegalStateException("Handler loading failed:..."); Dropwizard rethrows the original failure.
+D22.premises  prod.M35
+D22.delta  none
+D22.verdict  UNSOURCED
+D22.conformance  N/A
+D22.delta_m  none
+D22.evidence  spring.O7, spring.O9, dw.O8, acc.O23; EventBobConfigTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote, EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote
+D22.derivation  1. No theory has a symbol for the failure type or message, and neither the dw nor the spring docs name the type of a loading failure.
+D22.derivation  2. spring.O9: eventBob wraps every load failure; the "No capabilities supplied" failure stays unwrapped at both hosts.
+D22.derivation  3. Both duplicate unit tests assert the message with hasMessageContaining, so each passes with either form (spring.O7, dw.O8).
+D22.derivation  4. acc.O23: a Spring-hosted run still logs "Duplicate capability", the fragment the business tests check.
+D22.derivation  5. Finding: an undocumented parity difference in the failure value; the log fragment the business tests read is unaffected. Conformance N/A.
+```
+
+## D23
+
+```text
+D23  [none]  no formula: "the host closes the HTTP client of the remote handler adapters on shutdown"
+D23.claim  Parity: a Spring context close closes the HTTP client after the router; Dropwizard never closes it.
+D23.premises  spring.T7, dw.T8
+D23.delta  none
+D23.verdict  UNSOURCED
+D23.conformance  N/A
+D23.delta_m  none
+D23.evidence  spring.O11
+D23.derivation  1. No theory names the HTTP client, and neither the dw nor the spring docs state its lifecycle.
+D23.derivation  2. spring.O11: the httpClient bean declares no destroyMethod, so the container infers HttpClient#close and calls it after the EventBob bean that depends on it.
+D23.derivation  3. EventBobBundle#run creates the HTTP client and closes it nowhere.
+D23.derivation  4. spring.T7 and dw.T8 agree on the router and loader order; the client close follows the router close, so in-flight remote calls end first.
+D23.derivation  5. Finding: an undocumented parity difference at shutdown, outside the signature. Conformance N/A.
+```
+
+## D24
+
+```text
+D24  [none]  no formula: "the Spring wiring configuration implements a framework lifecycle contract"
+D24.claim  Parity: dw.A16, the wiring configuration type implements Managed, has no Spring twin; Spring orders shutdown by bean dependency.
+D24.premises  dw.A16, prod.M36, spring.A12, spring.T7
+D24.delta  none
+D24.verdict  UNSOURCED
+D24.conformance  N/A
+D24.delta_m  none
+D24.evidence  dw.O4, spring.O8; EventBobConfigTest#contextClose_closesEventBobBeforeTheCapabilitiesJarLoader
+D24.derivation  1. dw.A16 states that EventBobBundle implements Managed; dw.O4 shows that run registers an anonymous Managed instance instead.
+D24.derivation  2. The Spring docs name no lifecycle type for the wiring configuration, so a Spring analogue of dw.A16 is unsourced; prod.M36 lists Type, EventBobBundle, Managed and Implements without a twin.
+D24.derivation  3. The order dw.A16 serves is stated at Spring by spring.A12 and spring.T7: the router bean depends on the loader bean, so the context close destroys the router first.
+D24.derivation  4. spring.O8 observes that order in a context close.
+D24.derivation  5. Finding: the Spring spec states the mechanism, a bean dependency, where the dw spec states a type contract that its code does not meet. Conformance N/A.
+```
+
+## D25
+
+```text
+D25  [FOL]  ∀m. SpringHosted(m) → (SourcesAvailable(m) ↔ ∃x. Supplied[m](x))
+D25.claim  Parity: at a Spring-hosted microlith, the handler sources are available exactly when one is supplied, as prod.M14 states for a Dropwizard-hosted one.
+D25.premises  prod.M39, prod.M14, prod.V13, prod.M7, prod.M35, dw.V21, spring.V16
+D25.delta  none
+D25.verdict  PROVEN
+D25.conformance  CONFIRMED
+D25.delta_m  none
+D25.evidence  acc.O24
+D25.derivation  1. φ is prod.M39. T ⊢ φ. PROVEN.
+D25.derivation  2. prod.M39 and prod.M14 have one right-hand side, ∃x. Supplied[m](x), and one business reading; prod.V13 reads Supplied[m] in the theory of m's host.
+D25.derivation  3. Conformance: translated through prod.M39, φ is valid, so Obs ⊢ φ. CONFIRMED. acc.O24, read at M_noCaps_sp under prod.M7, gives the instance ¬SourcesAvailable(M_noCaps_sp).
+D25.derivation  4. dw.V21 and spring.V16 have one formula, but Supplied is a pair with different content (prod.M35). D28 records that difference.
+```
+
+## D26
+
+```text
+D26  [none]  no formula: "an aborted Spring-hosted startup never starts the server, and the server starts only with a built router"
+D26.claim  Parity: the Spring module docs state no server start, so dw.A13, dw.A14 and dw.T6 have no Spring twin, and Serves, AcceptsRequests and Running are unbridged at a Spring-hosted microlith.
+D26.premises  dw.A13, dw.A14, dw.T6, prod.M16, prod.M17, prod.M24, prod.M36, prod.M37
+D26.delta  none
+D26.verdict  UNSOURCED
+D26.conformance  N/A
+D26.delta_m  none
+D26.evidence  acc.O20, acc.O21; BootstrapMicrolithAcceptanceTest#normalStartup_acceptsRequests, BootstrapMicrolithAcceptanceTest#capabilityCannotBeCreated_abortsStartupWithoutAcceptingRequests (realized by SpringBootstrapMicrolithAcceptanceTest)
+D26.derivation  1. io.eventbob.spring/docs/domain_spec.md and architecture.md never state that a server starts; a failed startup is described only as a failed context refresh and a process exit.
+D26.derivation  2. The spring theory therefore has no ServerStarted, and dw.A13, dw.A14 and dw.T6 have no twin (prod.M36).
+D26.derivation  3. docs/architecture.md §4 states for every host that the server starts accepting requests, so the gap lies in the module docs.
+D26.derivation  4. prod.M16, prod.M17 and prod.M24 need ServerStarted and keep DwHosted(m); prod.M37 lists Serves, AcceptsRequests and Running as unbridged at a Spring-hosted m.
+D26.derivation  5. acc.O20 and acc.O21 carry the Tomcat server-started marker in their glosses only: present in a good run, absent in an aborted one.
+D26.derivation  6. Finding: the Spring docs should state the server start; with a ServerStarted symbol the three bridges could take Hosted(m). Conformance N/A.
+```
+
+## D27
+
+```text
+D27  [FOL]  ∀m. SpringHosted(m) → (Starts(m) ↔ ∃s,s'. StepSpring[m](s,s') ∧ FreshStart(m,s))
+D27.claim  Parity: a Spring-hosted microlith starts when a spring transition leaves a fresh state, as prod.M13 states for a Dropwizard-hosted one.
+D27.premises  prod.M38, prod.M13, prod.M5, prod.A21, prod.V47, prod.V52, dw.A14, prod.M15, prod.M18, prod.M19, prod.M29, prod.M37, prod.M39, prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.G6
+D27.delta  none
+D27.verdict  PROVEN
+D27.conformance  CONFIRMED UNDER Δ_M
+D27.delta_m  Δ_M = {∀m. SpringHosted(m) → ¬DwHosted(m)}: no microlith has both hosts. prod.A15 gives this for a host application module in the App layer, but no axiom makes the host of m unique or such a module.
+D27.evidence  none
+D27.derivation  1. Case ¬DwHosted(m): the clause DwHosted(m) → ¬ServerStarted[m](s) of prod.V47 holds vacuously, so FreshStart(m,s) ↔ SpringFreshStart(m,s) (prod.V52), and prod.M38 gives φ at m.
+D27.derivation  2. Case DwHosted(m) as well: dw.A14 under prod.M5 gives ServerStarted[m](s) → RouterBuilt[m](s), and prod.V52 has ¬RouterBuilt[m](s), so the equivalence of line 1 holds again. T ⊢ φ. PROVEN.
+D27.derivation  3. prod.M38 adds no constraint on structure symbols: at a microlith with both hosts, prod.A21 makes StepDw[m] and StepSpring[m] both StepProd(m), so by line 2 prod.M13 and prod.M38 define Starts(m) alike.
+D27.derivation  4. Conformance: no Observation states dw.A14 or excludes a microlith with both hosts. Under Δ_M only line 1 applies, and φ, translated through prod.V47, prod.V52 and prod.M38, is valid. CONFIRMED UNDER Δ_M.
+D27.derivation  5. Goals at a Spring-hosted m: prod.M38 bridges Starts and prod.M39 bridges SourcesAvailable. Every symbol of prod.G3 is now bridged there, with prod.M15 and prod.M18.
+D27.derivation  6. prod.G4 and prod.G5 keep Exits (prod.M19) and AcceptsRequests (prod.M37) unbridged, and prod.G2 also CannotLoadOrCreate (prod.M29). prod.G1 keeps Serves and AcceptsRequests, and prod.G6 keeps Running (prod.M37); D26 records that gap.
+D27.derivation  7. Finding: prod.M38 names no outcome. Deriving Aborts(m) at a Spring-hosted m needs a Spring analogue of Δ_term, with RouterBuilt in place of ServerStarted; no bridge states that startup terminates.
+```
+
+## D28
+
+```text
+D28  [none]  no formula: "a supplied handler source is the same configuration at both hosts"
+D28.claim  Parity: "supplied handler source" has one business reading at both hosts, at least one handler source is supplied, but the configurations it denotes differ: Dropwizard counts a null or empty argument as not supplied, Spring an absent bean or an empty list.
+D28.premises  prod.M14, prod.M39, prod.M35, dw.V21, spring.V16
+D28.delta  none
+D28.verdict  N/A
+D28.conformance  N/A
+D28.delta_m  none
+D28.evidence  acc.O5, acc.O24; EventBobBundleTest#shouldAbortWhenBothSourcesAreNull, EventBobBundleTest#shouldAbortWhenBothSourcesAreEmpty, EventBobConfigTest#shouldAbortWhenBothSourcesAreNull, EventBobConfigTest#shouldAbortWhenBothSourcesAreEmpty
+D28.derivation  1. prod.M14 and prod.M39 bridge SourcesAvailable(m) to ∃x. Supplied[m](x), with one gloss: at least one handler source is supplied.
+D28.derivation  2. dw.V21 and spring.V16 have one formula over SuppliedJar and SuppliedRemote; prod.M35 lists Supplied as a pair with different content.
+D28.derivation  3. The content lies in which configuration yields no SuppliedJar and no SuppliedRemote: a null or empty constructor argument at Dropwizard, an absent bean or an empty list at Spring. No symbol carries an argument or a bean.
+D28.derivation  4. The unit tests of both hosts pass null for an absent source, which stands in for an absent bean only at Spring. acc.O5 and acc.O24 observe the no-source abort at each host.
+D28.derivation  5. Finding: the business reading is the same; the configurations it denotes differ. Each module doc states its own rule, so the finding concerns the spec documents, not T or the code. Verdict and Conformance are N/A.
 ```
