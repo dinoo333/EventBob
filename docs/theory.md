@@ -1,5 +1,7 @@
 # io.eventbob.parent Theory
 
+Mechanical checks: `python3 scripts/check_theory.py <repo-root>`.
+
 ASCII fallback for the formula symbols of every theory.md:
 
 | Symbol | ASCII | Symbol | ASCII | Symbol | ASCII |
@@ -288,6 +290,8 @@ prod.A21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith" → Lo
 
 ## 5. Observations
 
+[ground] fixes its states as constants; it may quantify over any sort except State. [∀ code-read] starts with ∀.
+
 ```text
 prod.O1  [ground]  Member(mParent,mCore)
 prod.O1.subject  io.eventbob.parent#modules
@@ -441,7 +445,7 @@ prod.M8  dw ≡ spring Mappings: none in pilot (spring not imported)
 
 ```text
 prod.M9  bridge  sort Capability ↦ Name
-prod.M9.gloss  A capability is identified by its capability name; its version enters only through DeclaresVersion (prod.V49), which prod.M3 relates to Declares.
+prod.M9.gloss  A business AC names a capability by its name; the spec identity of a capability is its name and version (prod.V49, related to Declares by prod.M3).
 prod.M9.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 prod.M10  bridge  sort CapabilitiesJar ↦ Jar
 prod.M10.gloss  A business capabilities JAR is a core capabilities JAR.
