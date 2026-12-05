@@ -89,6 +89,8 @@ acc.A1.origin  acc.T0: acc has no use case of its own; io.eventbob.acceptance.pa
 
 ## 5. Observations
 
+[ground] fixes its states as constants; it may quantify over any sort except State. [∀ code-read] starts with ∀.
+
 ```text
 acc.O1  [ground]  M_boot ⊨ ∃s,e,r. ServerStarted(s) ∧ target(e) = healthcheck ∧ HttpReplied(s,e,r) ∧ ¬ErrorEnvelope(e,r)
 acc.O1.subject  BootstrapMicrolithAcceptanceTest#normalStartup_acceptsRequests

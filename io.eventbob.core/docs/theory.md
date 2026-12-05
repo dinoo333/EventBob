@@ -300,6 +300,8 @@ core.A27.origin  io.eventbob.core/docs/architecture.md §4 "handler fails → fa
 
 ## 5. Observations
 
+[ground] fixes its states as constants; it may quantify over any sort except State. [∀ code-read] starts with ∀.
+
 ```text
 core.O1  [∀ code-read]  ∀s,h,c1,c2,j1,j2,n. InJar(c1,j1) ∧ InJar(c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares(c1,n) ∧ Declares(c2,n) → ¬Instantiated(s,h)
 core.O1.subject  io.eventbob.core.JarHandlerLoader#scanAndLoad
@@ -337,7 +339,7 @@ core.O6.file  io.eventbob.core/src/main/java/io/eventbob/core/EventBob.java
 core.O6.token  this.dispatcher = this::processEvent;
 core.O6.check  test EventBobTest#reDispatchedEventsRouteToCorrectHandlers
 core.O6.gloss  A handler's outbound event is routed by processEvent of the router that runs the handler.
-core.O7  [∀ code-read]  ∀r. Registered(s0,n0,h0) ∧ target(e0) = n0 ∧ ¬Fails(s0,e0) ∧ ¬Routes(s0,e0,r)
+core.O7  [ground]  ∀r. Registered(s0,n0,h0) ∧ target(e0) = n0 ∧ ¬Fails(s0,e0) ∧ ¬Routes(s0,e0,r)
 core.O7.subject  io.eventbob.core.EventBob#processEvent
 core.O7.file  io.eventbob.core/src/main/java/io/eventbob/core/EventBob.java
 core.O7.token  return delegate.handle(event, eventBuilder, dispatcher);

@@ -226,6 +226,8 @@ dw.A20.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loading fails �
 
 ## 5. Observations
 
+[ground] fixes its states as constants; it may quantify over any sort except State. [∀ code-read] starts with ∀.
+
 ```text
 dw.O1  [∀ code-read]  ∀s,rc1,rc2. RouterBuilt(s) ∧ SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ rc1 ≠ rc2 ∧ remoteName(rc1) = remoteName(rc2) → ¬Registered(s,remoteName(rc1),adapterOf(rc1)) ∨ ¬Registered(s,remoteName(rc2),adapterOf(rc2))
 dw.O1.subject  io.eventbob.dropwizard.loader.RemoteHandlerLoader#loadHandlers

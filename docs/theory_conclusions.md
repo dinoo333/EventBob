@@ -9,6 +9,9 @@ Goals and without Observations. Obs is the set of all Observations.
   Verdict N/A marks a doc-internal finding about the spec documents, not about T (D9, D14.a–D14.c, D15, D17, D18).
 - Conformance (about Obs only): CONFIRMED (Obs ⊢ φ), REFUTED (Obs ∪ {φ} ⊢ ⊥, minimal `.core`), OPEN, CONFIRMED UNDER Δ_M,
   N/A (φ out of signature, or a doc-internal finding).
+- Observations are translated into the signature of φ through definitions and Mappings only, in .derivation; no
+  premise other than φ and Observations enters .core.
+- core and dw Observations carry over to every Dropwizard-hosted microlith for the symbols prod.M1 and prod.M4 image.
 
 Abbreviations used below (not theory symbols):
 
@@ -521,7 +524,7 @@ D11.derivation  4. The result concerns the method's reach: it flags a Value clau
 ## D12
 
 ```text
-D12  [SO]  ∀m,q,b. Responds(m,q,b) → ∃e. Decodes(q,e) ∧ (HandlerResult(m,e,b) ∨ ErrorEvent(m,e,b))
+D12  [FOL]  ∀m,q,b. Responds(m,q,b) → ∃e. Decodes(q,e) ∧ (HandlerResult(m,e,b) ∨ ErrorEvent(m,e,b))
 D12.claim  Every HTTP response of the events endpoint carries the handler result or an error event for the event its request decodes to.
 D12.premises  prod.V16, prod.V17, prod.V18, prod.A19, prod.A20, prod.A21, dw.A15, core.A15, core.A16, core.A17, core.A26, core.A27
 D12.delta  none
