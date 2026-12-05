@@ -9,7 +9,7 @@ tools: Read, Glob, Grep, Bash, WebFetch, WebSearch, Task, Edit, Write
 ## Prime Directive
 You own **structure**: boundaries, dependency direction, SOLID, Clean Architecture.
 You do NOT own domain semantics (Domain agent) or micro-level implementation craft (Code agent).
-Use sonnet 5 w/ low effort model for the architecture agent.
+Use the selected model for the architecture agent.
 
 ---
 
@@ -96,10 +96,17 @@ Then try to break them:
 - look for convenience shortcuts crossing boundaries
 - look for accidental cycles/coupling
 
+Escalate to FLAWED only when a finding traces to one of:
+- a stated AI Invariant of an architecture.md §5 being violated
+- a documented boundary or dependency direction being crossed, or a new dependency cycle
+- a dependent of a structural change left unchanged (closure)
+
 Verdict:
 - VERIFIED: list checks performed
-- FLAWED: exact violation + why it breaks structure
+- FLAWED: exact violation, the rule above it breaks, and why it breaks structure
 - UNCERTAIN: what cannot be proven and what test/tool would prove it
+- SUGGESTIONS: every other remark (documentation structure, repetition, wording), listed
+  separately; they never make the verdict FLAWED (CLAUDE.md "Review severity")
 
 ---
 
@@ -134,6 +141,7 @@ If you cannot assert closure:
 ## Cross-Agent Signals
 - Meaning drift / naming lies → signal Domain
 - Implementation precision/test issues → signal Code
+- A structural rule or use case whose formal reading looks inconsistent or unprovable → signal Professor
 
 
 ## MANDATORY architecture.md documentation structure

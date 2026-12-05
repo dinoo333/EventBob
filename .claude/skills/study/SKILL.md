@@ -43,7 +43,8 @@ Fixtures:
 1. Once goal is confirmed, enter PLAN mode and stay until the developer says /code.
 2. **Execute a single, consolidated file assembly:** Use the appropriate tools (Read/Grep) to gather the target code snippets into a single shared payload.
 3. Run three axis summaries in parallel by delegating to the domain, architecture, and code agents. Pass the assembled shared code payload directly to each agent to eliminate redundant, triplicated file-read operations. Each agent reads the payload independently and produces its PLAN output per its agent definition. No agent modifies code.
-4. Aggregate the three agent outputs into a single briefing with open questions.
+   When the change touches a Goal, an axiom, an Observation or a Conclusion, or spec text or code a theory statement cites, also run the professor agent on the same payload. Its PLAN output is the proof-gap analysis: Goal verdicts, candidate assumption sets with their owning spec doc, and the Conclusions to re-derive.
+4. Aggregate the agent outputs into a single briefing with open questions.
 
 ### Stage 2
 5. When the plan is drafted, execute `/triad` to validate it. If `/triad` rejects the plan, state the multi-axis conflicts clearly and request developer resolution. If `/triad` accepts and clears the plan, proceed directly to Step 6 to satisfy the Governance Step 1 validation gate.
