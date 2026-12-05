@@ -33,11 +33,13 @@ prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under
 prod.U1.origin  pom.xml <module> io.eventbob.core
 prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20, dw.X23 and dw.X24; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
 prod.U2.origin  pom.xml <module> io.eventbob.dropwizard
-prod.U3  acc: io.eventbob.acceptance.parent/io.eventbob.acceptance/docs/theory.md, Export acc.X1 [evidence-only], under the Mappings of §7
+prod.U3  acc: io.eventbob.acceptance.parent/io.eventbob.acceptance/docs/theory.md, Export acc.X1–acc.X2 [evidence-only], under the Mappings of §7
 prod.U3.gloss  The root <modules> lists the aggregator io.eventbob.acceptance.parent, which has no theory; its <modules> lists io.eventbob.acceptance. A <parent> link is not an import.
 prod.U3.origin  pom.xml <module> io.eventbob.acceptance.parent; io.eventbob.acceptance.parent/pom.xml <module> io.eventbob.acceptance
-prod.U4  not imported: io.eventbob.spring and io.eventbob.example, members of the root <modules> without a pilot theory
-prod.U4.origin  pom.xml <module> io.eventbob.spring; pom.xml <module> io.eventbob.example
+prod.U4  not imported: io.eventbob.example, a member of the root <modules> without a theory
+prod.U4.origin  pom.xml <module> io.eventbob.example
+prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17, spring.X20 and spring.X21; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
+prod.U5.origin  pom.xml <module> io.eventbob.spring
 ```
 
 ## 2. Signature
@@ -81,8 +83,8 @@ prod.V11.origin  docs/domain_spec.md §2 "The Dropwizard or Spring application t
 prod.V12  def ∀m. DwHosted(m) ↔ ∃a. HostedBy(m,a) ∧ Dep(a,mDw)
 prod.V12.gloss  microlith m is Dropwizard-hosted: its host application depends on io.eventbob.dropwizard
 prod.V12.origin  docs/architecture.md §3 "io.eventbob.spring or io.eventbob.dropwizard (per application)"
-prod.V13  def P[m], for each symbol P of an imported core or dw Export: P at microlith m, read under prod.M1 and prod.M4; φ[m] is φ with each such P replaced by P[m]
-prod.V13.gloss  the indexed import: the product holds one core ∪ dw structure per microlith
+prod.V13  def P[m], for each symbol P of an imported core, dw or spring Export: P at microlith m, read under prod.M1, prod.M4 and prod.M32; a symbol that both the dw and the spring Export name is read in the theory of m's host (prod.M8); φ[m] is φ with each such P replaced by P[m]
+prod.V13.gloss  the indexed import: the product holds one core ∪ dw structure per Dropwizard-hosted microlith and one core ∪ spring structure per Spring-hosted microlith
 prod.V13.origin  method: the code is a family of structures, one per microlith configuration
 prod.V14  sort Body
 prod.V14.gloss  the body of one HTTP response of the events endpoint
@@ -99,14 +101,14 @@ prod.V17.origin  docs/architecture.md §2 "if no handler is registered for the t
 prod.V18  def ∀m,e,b. HandlerResult(m,e,b) ↔ ∃s,r. b = wire(r) ∧ Routes[m](s,e,r) ∧ ¬Fails[m](s,e)
 prod.V18.gloss  b is the wire form of the handler result for e
 prod.V18.origin  docs/architecture.md §2 "the handler result is serialised to wire format and returned in the HTTP response"
-prod.V19  def [TC]  ∀m,s,s'. LoadHandlers(m,s,s') ↔ StartMicrolith[m](s,s') ∨ (DwHosted(m) ∧ RegisterRemoteCapabilities[m](s,s'))
+prod.V19  def [TC]  ∀m,s,s'. LoadHandlers(m,s,s') ↔ StartMicrolith[m](s,s') ∨ (Hosted(m) ∧ RegisterRemoteCapabilities[m](s,s'))
 prod.V19.gloss  capability handlers are discovered and instantiated from the capabilities JARs, or created from the remote capability declarations
 prod.V19.origin  docs/domain_spec.md §2 "discover and instantiate all capability handlers from a set of capabilities JARs or remote capability"
 prod.V20  def [TC]  ∀m,s,s',e1,e2,r. DispatchEvent(m,s,s',e1,e2,r) ↔ Delegate[m](s,s',e1,e2,r)
 prod.V20.gloss  the running handler of e1 sends e2 to another capability and receives r
 prod.V20.origin  docs/domain_spec.md §2 "send an outbound event from a running handler to another capability"
 prod.V21  pred StepProd ⊆ Microlith × State × State
-prod.V21.gloss  one transition of microlith m; fixed by prod.A21 for a Dropwizard-hosted m; distinct from core Step and StepDw
+prod.V21.gloss  one transition of microlith m; fixed by prod.A21 for a Dropwizard-hosted or Spring-hosted m; distinct from core Step, StepDw and StepSpring
 prod.V21.origin  method: the transition relation over which §4 is stated
 ```
 
@@ -198,8 +200,8 @@ prod.V46.origin  io.eventbob.dropwizard/docs/architecture.md §4 "a request body
 ### Start state
 
 ```text
-prod.V47  def ∀m,s. FreshStart(m,s) ↔ ¬(∃c. Discovered[m](s,c)) ∧ ¬(∃h. Instantiated[m](s,h)) ∧ ¬(∃n,h. Bound[m](s,n,h)) ∧ ¬(∃l,j. CreatedFor[m](s,l,j)) ∧ ¬(∃l. Closed[m](s,l)) ∧ ¬(∃n,h. Registered[m](s,n,h)) ∧ ¬(∃e. InFlight[m](s,e)) ∧ ¬GraceElapsed[m](s) ∧ ¬RouterClosed[m](s) ∧ ¬LoaderClosed[m](s) ∧ ¬Aborted[m](s) ∧ ¬(∃n,h. Merged[m](s,n,h)) ∧ ¬RouterBuilt[m](s) ∧ ¬AssemblyAborted[m](s) ∧ ¬ServerStarted[m](s) ∧ ¬(∃e,r. HttpReplied[m](s,e,r))
-prod.V47.gloss  in s, microlith m holds no fact of any exported core or dw fluent: nothing is discovered, instantiated, bound, created, closed, registered, in flight, aborted, merged, built, started or replied; ShutdownInterrupted is not exported (core.X3) and stays free
+prod.V47  def ∀m,s. FreshStart(m,s) ↔ ¬(∃c. Discovered[m](s,c)) ∧ ¬(∃h. Instantiated[m](s,h)) ∧ ¬(∃n,h. Bound[m](s,n,h)) ∧ ¬(∃l,j. CreatedFor[m](s,l,j)) ∧ ¬(∃l. Closed[m](s,l)) ∧ ¬(∃n,h. Registered[m](s,n,h)) ∧ ¬(∃e. InFlight[m](s,e)) ∧ ¬GraceElapsed[m](s) ∧ ¬RouterClosed[m](s) ∧ ¬LoaderClosed[m](s) ∧ ¬Aborted[m](s) ∧ ¬(∃n,h. Merged[m](s,n,h)) ∧ ¬RouterBuilt[m](s) ∧ ¬AssemblyAborted[m](s) ∧ (DwHosted(m) → ¬ServerStarted[m](s)) ∧ ¬(∃e,r. HttpReplied[m](s,e,r))
+prod.V47.gloss  in s, microlith m holds no fact of any exported core, dw or spring fluent: nothing is discovered, instantiated, bound, created, closed, registered, in flight, aborted, merged, built, started or replied; ShutdownInterrupted is not exported (core.X3) and stays free
 prod.V47.origin  method: a startup begins in a fresh run of the host process; docs/architecture.md §4 "The process starts"
 ```
 
@@ -212,6 +214,20 @@ prod.V48.origin  docs/domain_spec.md §2 "identified by a string name and versio
 prod.V49  pred DeclaresVersion ⊆ Microlith × Class × Name × Version
 prod.V49.gloss  in microlith m, class c carries a capability declaration naming n at version v
 prod.V49.origin  docs/domain_spec.md §5 "no two handlers may declare the same capability name and version"
+```
+
+### Spring hosting
+
+```text
+prod.V50  def ∀m. SpringHosted(m) ↔ ∃a. HostedBy(m,a) ∧ Dep(a,mSpring)
+prod.V50.gloss  microlith m is Spring-hosted: its host application depends on io.eventbob.spring; for a host application module, prod.A15 makes it disjoint from DwHosted
+prod.V50.origin  docs/architecture.md §3 "io.eventbob.spring or io.eventbob.dropwizard (per application)"
+prod.V51  def ∀m. Hosted(m) ↔ DwHosted(m) ∨ SpringHosted(m)
+prod.V51.gloss  microlith m is Dropwizard-hosted or Spring-hosted; a theory-only abbreviation for bridge guards, not the ubiquitous-language term "Host application"
+prod.V51.origin  method: abbreviation for the guard of a bridge whose symbols both hosts image (prod.M8)
+prod.V52  def ∀m,s. SpringFreshStart(m,s) ↔ ¬(∃c. Discovered[m](s,c)) ∧ ¬(∃h. Instantiated[m](s,h)) ∧ ¬(∃n,h. Bound[m](s,n,h)) ∧ ¬(∃l,j. CreatedFor[m](s,l,j)) ∧ ¬(∃l. Closed[m](s,l)) ∧ ¬(∃n,h. Registered[m](s,n,h)) ∧ ¬(∃e. InFlight[m](s,e)) ∧ ¬GraceElapsed[m](s) ∧ ¬RouterClosed[m](s) ∧ ¬LoaderClosed[m](s) ∧ ¬Aborted[m](s) ∧ ¬(∃n,h. Merged[m](s,n,h)) ∧ ¬RouterBuilt[m](s) ∧ ¬AssemblyAborted[m](s) ∧ ¬(∃e,r. HttpReplied[m](s,e,r))
+prod.V52.gloss  in s, microlith m holds no fact of any exported core or spring fluent; prod.V47 without its ServerStarted clause, a dw-only fluent (prod.M36); at a Dropwizard-hosted m the two coincide, since ¬RouterBuilt excludes ServerStarted (dw.A14); ShutdownInterrupted is not exported (core.X3) and stays free
+prod.V52.origin  method: a startup begins in a fresh run of the host process; docs/architecture.md §4 "The process starts"
 ```
 
 ## 3. Axioms
@@ -271,8 +287,8 @@ prod.A17.origin  docs/architecture.md §5 "a hosted capabilities JAR depends on 
 prod.A18  [FOL]  ∀m. InLayer(m,InfraLib) → ¬ShipsEntryPoint(m)
 prod.A18.gloss  No infrastructure library module ships an entry point.
 prod.A18.origin  docs/architecture.md §5 "must not contain a main class or hard-coded handler configuration"
-prod.A19  [FOL]  ∀m,s,e,r. DwHosted(m) ∧ HttpReplied[m](s,e,r) → ∃q. Decodes(q,e) ∧ Responds(m,q,wire(r))
-prod.A19.gloss  A reply of a Dropwizard-hosted microlith's inbound endpoint to event e answers a request whose body decodes to e; the response body is the wire form of the routing result.
+prod.A19  [FOL]  (∀m,s,e,r. DwHosted(m) ∧ HttpReplied[m](s,e,r) → ∃q. Decodes(q,e) ∧ Responds(m,q,wire(r))) ∧ (∀m,s,e,r. SpringHosted(m) ∧ HttpReplied[m](s,e,r) → ∃q. Decodes(q,e) ∧ Responds(m,q,wire(r)))
+prod.A19.gloss  A reply of a Dropwizard-hosted or Spring-hosted microlith's inbound endpoint to event e answers a request whose body decodes to e; the response body is the wire form of the routing result.
 prod.A19.origin  docs/architecture.md §2 "the inbound adapter deserialises the body into a domain event"; "the handler result is serialised to wire format and returned in the HTTP response"
 prod.A20  [FOL]  ∀q,e1,e2. Decodes(q,e1) ∧ Decodes(q,e2) → e1 = e2
 prod.A20.gloss  A request body decodes to at most one event; no axiom states that it decodes to one, nor what a request that decodes to no event receives.
@@ -282,10 +298,10 @@ prod.A20.origin  docs/architecture.md §2 "the inbound adapter deserialises the 
 ## 4. Transformations
 
 ```text
-prod.T0  none: the product defines no Step of its own; RouteEvent (core.T4, core.T5), ShutdownMicrolith (core.T6) and the dw Steps (dw.X6) enter as indexed images under prod.M1 and prod.M4
-prod.A21  [FOL][closed-world]  ∀m,s,s'. DwHosted(m) → (StepProd(m,s,s') ↔ StepDw[m](s,s'))
-prod.A21.gloss  A transition of a Dropwizard-hosted microlith is a transition of its dw structure, and nothing else; the pilot fixes no transition of a microlith hosted otherwise.
-prod.A21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith" → LoadHandlers (prod.V19) and core.T7 within dw.T1–dw.T6; "Use Case: Process Inbound Event" → core.T4, core.T5, core.T3, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for a target registered to an adapterOf image; "Use Case: Dispatch Between Local Capabilities" → DispatchEvent (prod.V20); "Use Case: Shut Down Microlith" → ShutdownMicrolith (core.T6) within dw.T8
+prod.T0  none: the product defines no Step of its own; RouteEvent (core.T4, core.T5), ShutdownMicrolith (core.T6), the dw Steps (dw.X6) and the spring Steps (spring.X6) enter as indexed images under prod.M1, prod.M4 and prod.M32
+prod.A21  [FOL][closed-world]  (∀m,s,s'. DwHosted(m) → (StepProd(m,s,s') ↔ StepDw[m](s,s'))) ∧ (∀m,s,s'. SpringHosted(m) → (StepProd(m,s,s') ↔ StepSpring[m](s,s')))
+prod.A21.gloss  A transition of a Dropwizard-hosted microlith is a transition of its dw structure, and of a Spring-hosted microlith a transition of its spring structure, and nothing else; no transition of a microlith hosted otherwise is fixed.
+prod.A21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith" → LoadHandlers (prod.V19) and core.T7 within dw.T1–dw.T6; "Use Case: Process Inbound Event" → core.T4, core.T5, core.T3, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for a target registered to an adapterOf image; "Use Case: Dispatch Between Local Capabilities" → DispatchEvent (prod.V20); "Use Case: Shut Down Microlith" → ShutdownMicrolith (core.T6) within dw.T8; at a Spring-hosted m the same use cases → spring.T1–spring.T5, spring.T6 and spring.T7 in place of dw.T1–dw.T6, dw.T7 and dw.T8
 ```
 
 ## 5. Observations
@@ -430,15 +446,17 @@ prod.X0  none: no theory imports the product theory
 ## 7. Mappings
 
 ```text
-prod.M1  core: indexed import; for each microlith m, each func, pred, def, Step and composite of core.X2–core.X6 has the image P[m] (prod.V13); the sorts of core.X1 are shared; at a Dropwizard-hosted m, quantifiers over Jar are relativized to SuppliedJar[m] as in dw.M2
+prod.M1  core: indexed import; for each microlith m, each func, pred, def, Step and composite of core.X2–core.X6 has the image P[m] (prod.V13); the sorts of core.X1 are shared; at a Dropwizard-hosted m, quantifiers over Jar are relativized to SuppliedJar[m] as in dw.M2, and at a Spring-hosted m as in spring.M2
 prod.M2  core sentences core.X7–core.X18 ↦ ∀m. φ[m]
 prod.M3  core Declares and the product version: ∀m,c,n. Declares[m](c,n) ↔ ∃v. DeclaresVersion(m,c,n,v) (prod.V48, prod.V49); core exports no version symbol (core.X1–core.X6), so a core declaration is a versioned declaration without its version; core unmapped: none
 prod.M4  dw: indexed import as in prod.M1 for the symbols of dw.X2–dw.X7; shared, not indexed: the sorts of dw.X1, the consts healthcheck, EventBobBundle and Managed, and the pred Implements, which denote code constants common to every Dropwizard-hosted microlith
 prod.M5  dw sentences dw.X8–dw.X20, dw.X23 and dw.X24 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
 prod.M6  dw unmapped: none
-prod.M7  acc: each const M_k of acc.X1 ↦ the Microlith constant M_k, with DwHosted(M_k); an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
-prod.M7.gloss  Each acc run is a run of a Dropwizard host application (acc.V1–acc.V15 origins).
-prod.M8  dw ≡ spring Mappings: none in pilot (spring not imported)
+prod.M7  acc: each const M_k of acc.X1 ↦ the Microlith constant M_k, with DwHosted(M_k); each const M_k of acc.X2 ↦ the Microlith constant M_k, with SpringHosted(M_k); an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
+prod.M7.gloss  Each acc.X1 run is a run of a Dropwizard host application (acc.V1–acc.V15 origins); each acc.X2 run is a run of a Spring host application (acc.V16–acc.V30 origins).
+prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterHealthcheck, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21
+prod.M8.gloss  docs/domain_spec.md §3 names one HTTP Integration context with two interchangeable realizations. A pair is one symbol, read in the theory of m's host (prod.V13); each Step keeps its own host's fluents in its frame. Wire Transfer Object and Handling Failure name no dw or spring Export symbol. Pairs with different content are in prod.M35, symbols without a twin in prod.M36. A failed Mapping is a parity finding, not a split context.
+prod.M8.origin  docs/domain_spec.md §3 "two interchangeable technology realizations, Spring and Dropwizard"
 ```
 
 ### Bridge definitions (business signature ↔ structure signature)
@@ -454,7 +472,7 @@ prod.M11  bridge  sort Execution ↦ Event
 prod.M11.gloss  A handler execution is identified by the event it executes.
 prod.M11.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "the host closes the router, which awaits in-flight handler executions"
 prod.M12  bridge  Healthcheck = healthcheck
-prod.M12.gloss  The business healthcheck is the dw healthcheck capability name.
+prod.M12.gloss  The business healthcheck is the healthcheck capability name of dw and of spring, one symbol under prod.M8.
 prod.M12.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the healthcheck is registered"
 prod.M13  bridge  ∀m. DwHosted(m) → (Starts(m) ↔ ∃s,s'. StepDw[m](s,s') ∧ FreshStart(m,s))
 prod.M13.gloss  A Dropwizard-hosted microlith starts when its startup begins: a dw transition leaves a fresh state (prod.V47). The bridge names no outcome and does not state that startup terminates.
@@ -462,7 +480,7 @@ prod.M13.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "The 
 prod.M14  bridge  ∀m. DwHosted(m) → (SourcesAvailable(m) ↔ ∃x. Supplied[m](x))
 prod.M14.gloss  The handler sources of a Dropwizard-hosted microlith are available when at least one is supplied.
 prod.M14.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "Scenario: all sources available then the framework runtime initialises"
-prod.M15  bridge  ∀m,x,c. DwHosted(m) → (SourceDeclares(m,x,c) ↔ Offers[m](x,c))
+prod.M15  bridge  ∀m,x,c. Hosted(m) → (SourceDeclares(m,x,c) ↔ Offers[m](x,c))
 prod.M15.gloss  A handler source declares a capability when it contributes that capability name; x is read by the [HS1] or [HS2] block.
 prod.M15.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 prod.M16  bridge  ∀m,c. DwHosted(m) → (Serves(m,c) ↔ ∃s,h. ServerStarted[m](s) ∧ Registered[m](s,c,h))
@@ -471,37 +489,37 @@ prod.M16.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the 
 prod.M17  bridge  ∀m. DwHosted(m) → (AcceptsRequests(m) ↔ ∃s. ServerStarted[m](s))
 prod.M17.gloss  A Dropwizard-hosted microlith accepts requests once its server has started.
 prod.M17.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the server starts accepting requests"
-prod.M18  bridge  ∀m. DwHosted(m) → (Aborts(m) ↔ ∃s. AssemblyAborted[m](s))
-prod.M18.gloss  The startup of a Dropwizard-hosted microlith aborts when its assembly aborts.
+prod.M18  bridge  ∀m. Hosted(m) → (Aborts(m) ↔ ∃s. AssemblyAborted[m](s))
+prod.M18.gloss  The startup of a hosted microlith aborts when its assembly aborts.
 prod.M18.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "then startup aborts"
-prod.M19  bridge  unbridged: Exits (prod.V33); no core or dw Export names a process or its exit
+prod.M19  bridge  unbridged: Exits (prod.V33); no core, dw or spring Export names a process or its exit
 prod.M19.gloss  No formula over exported structure symbols defines "the process exits"; a bridge from AssemblyAborted or from RouterClosed and LoaderClosed would state that startup or shutdown terminates, which no bridge states.
 prod.M19.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the process exits without accepting requests"
-prod.M20  bridge  ∀m,j. DwHosted(m) → (JarSupplied(m,j) ↔ SuppliedJar[m](j))
+prod.M20  bridge  ∀m,j. Hosted(m) → (JarSupplied(m,j) ↔ SuppliedJar[m](j))
 prod.M20.gloss  A capabilities JAR is supplied when it is among the capabilities JAR locations given to the wiring configuration.
 prod.M20.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the microlith is supplied no capabilities JAR and no remote capability then startup aborts"
-prod.M21  bridge  ∀m,c. DwHosted(m) → (RemoteSupplied(m,c) ↔ ∃rc. SuppliedRemote[m](rc) ∧ remoteName[m](rc) = c)
+prod.M21  bridge  ∀m,c. Hosted(m) → (RemoteSupplied(m,c) ↔ ∃rc. SuppliedRemote[m](rc) ∧ remoteName[m](rc) = c)
 prod.M21.gloss  A capability is supplied as remote when a supplied remote capability declaration names it.
 prod.M21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the microlith is supplied no capabilities JAR and no remote capability then startup aborts"
-prod.M22  bridge  ∀m,j,c. DwHosted(m) → (JarContributes(m,j,c) ↔ ∃k. InJar[m](k,j) ∧ Declares[m](k,c))
+prod.M22  bridge  ∀m,j,c. Hosted(m) → (JarContributes(m,j,c) ↔ ∃k. InJar[m](k,j) ∧ Declares[m](k,c))
 prod.M22.gloss  A capabilities JAR contributes a capability when one of its classes declares that capability name.
 prod.M22.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "a supplied capabilities JAR contributes no capability then startup aborts"
-prod.M23  bridge  ∀m. DwHosted(m) → (DuplicateNames(m) ↔ DuplicateAcrossSources[m] ∨ (∃x. Offers[m](x,healthcheck)) ∨ ∃c1,c2,j1,j2,n. SuppliedJar[m](j1) ∧ SuppliedJar[m](j2) ∧ InJar[m](c1,j1) ∧ InJar[m](c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares[m](c1,n) ∧ Declares[m](c2,n))
+prod.M23  bridge  ∀m. Hosted(m) → (DuplicateNames(m) ↔ DuplicateAcrossSources[m] ∨ (∃x. Offers[m](x,healthcheck)) ∨ ∃c1,c2,j1,j2,n. SuppliedJar[m](j1) ∧ SuppliedJar[m](j2) ∧ InJar[m](c1,j1) ∧ InJar[m](c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares[m](c1,n) ∧ Declares[m](c2,n))
 prod.M23.gloss  Duplicate capability names: two handler sources contribute one name, a handler source contributes the healthcheck name, or two supplied capabilities JAR classes declare one name.
 prod.M23.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 prod.M24  bridge  ∀m. DwHosted(m) → (Running(m) ↔ ∃s. ServerStarted[m](s))
 prod.M24.gloss  A Dropwizard-hosted microlith is running once its server has started.
 prod.M24.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the server starts accepting requests"
-prod.M25  bridge  ∀m. DwHosted(m) → (StopSignal(m) ↔ ∃s,s'. StopLibrary[m](s,s'))
-prod.M25.gloss  A Dropwizard-hosted microlith receives a stop signal when its registered Managed instance is stopped.
+prod.M25  bridge  ∀m. Hosted(m) → (StopSignal(m) ↔ ∃s,s'. StopLibrary[m](s,s'))
+prod.M25.gloss  A hosted microlith receives a stop signal when its shutdown begins: the registered Managed instance is stopped (Dropwizard) or the context closes (Spring).
 prod.M25.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "The process is stopped"
-prod.M26  bridge  ∀m. DwHosted(m) → (Stops(m) ↔ ∃s. RouterClosed[m](s) ∧ LoaderClosed[m](s))
-prod.M26.gloss  A Dropwizard-hosted microlith stops once the router and the capabilities JAR loader are closed.
+prod.M26  bridge  ∀m. Hosted(m) → (Stops(m) ↔ ∃s. RouterClosed[m](s) ∧ LoaderClosed[m](s))
+prod.M26.gloss  A hosted microlith stops once the router and the capabilities JAR loader are closed.
 prod.M26.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "the host then closes the capabilities JARs' class loaders"
-prod.M27  bridge  ∀m,x. DwHosted(m) → (InFlightAtStop(m,x) ↔ ∃s,s'. StopLibrary[m](s,s') ∧ InFlight[m](s,x))
+prod.M27  bridge  ∀m,x. Hosted(m) → (InFlightAtStop(m,x) ↔ ∃s,s'. StopLibrary[m](s,s') ∧ InFlight[m](s,x))
 prod.M27.gloss  An execution is in flight at the stop signal when a handler is still executing its event as the stop begins.
 prod.M27.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "the host closes the router, which awaits in-flight handler executions"
-prod.M28  bridge  ∀m,x. DwHosted(m) → (GivenGrace(m,x) ↔ ∀s. RouterClosed[m](s) ∧ InFlight[m](s,x) → GraceElapsed[m](s))
+prod.M28  bridge  ∀m,x. Hosted(m) → (GivenGrace(m,x) ↔ ∀s. RouterClosed[m](s) ∧ InFlight[m](s,x) → GraceElapsed[m](s))
 prod.M28.gloss  An execution is given the shutdown grace period when the router is closed while it still runs only after the grace period has elapsed.
 prod.M28.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "which awaits in-flight handler executions within the shutdown grace period"; "in-flight work exceeds the shutdown grace period then the router stops waiting"
 prod.M29  bridge  unbridged: CannotLoadOrCreate (prod.V34); the core Export names no Loadable, ImplementsHandler or Creatable (core.V12, core.V39, core.V40)
@@ -512,7 +530,7 @@ prod.M29.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "a ho
 ### HS1 — one remote list is one handler source
 
 ```text
-prod.M30  [HS1] bridge  sort HandlerSource ↦ Source, read at each Dropwizard-hosted m under dw.A17[m]
+prod.M30  [HS1] bridge  sort HandlerSource ↦ Source, read at each Dropwizard-hosted m under dw.A17[m] and at each Spring-hosted m under spring.A14[m]
 prod.M30.gloss  A handler source is the capabilities JAR locations, or the whole list of remote capability declarations.
 prod.M30.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 ```
@@ -520,9 +538,28 @@ prod.M30.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "dupl
 ### HS2 — each remote declaration is one handler source
 
 ```text
-prod.M31  [HS2] bridge  sort HandlerSource ↦ Source, read at each Dropwizard-hosted m under dw.A18[m]
+prod.M31  [HS2] bridge  sort HandlerSource ↦ Source, read at each Dropwizard-hosted m under dw.A18[m] and at each Spring-hosted m under spring.A15[m]
 prod.M31.gloss  A handler source is the capabilities JAR locations, or one remote capability declaration.
 prod.M31.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
+```
+
+### Spring realization
+
+```text
+prod.M32  spring: indexed import as in prod.M1 for the symbols of spring.X2–spring.X7; shared, not indexed: the sorts of spring.X1 and the const healthcheck, which denote code constants common to every Spring-hosted microlith and are one symbol with their dw pairs under prod.M8
+prod.M33  spring sentences spring.X8–spring.X17, spring.X20 and spring.X21 ↦ ∀m. SpringHosted(m) → φ[m]; spring.X18 likewise under [HS1] only; spring.X19 likewise under [HS2] only
+prod.M34  spring unmapped: none
+prod.M35  dw ≡ spring, pairs with different content: Supplied (dw.V21, spring.V16; supplied handler source: dw counts a null or empty argument as not supplied, spring an absent bean or an empty list); AbortAssembly (dw.T5 closes the loader inline only when a source is supplied; spring.T5 closes the loader bean on every failed startup); StepDw and StepSpring, and dw.X23 ↔ spring.X20 (dw adds StartServer); F_dw and KeepsDw, F_spring and KeepsSpring (dw adds ServerStarted); AssembleMicrolith, ReplyOverHttp and ProcessInboundHttpEvent (dw needs a started server, spring a built router)
+prod.M36  dw ≡ spring, no twin: dw Type, EventBobBundle, Managed, Implements, ServerStarted and StartServer, and dw.X17, dw.X18 and dw.X20; spring: none
+prod.M37  bridge  unbridged at a Spring-hosted m: Serves, AcceptsRequests and Running (prod.M16, prod.M17 and prod.M24 need ServerStarted, prod.M36)
+prod.M37.gloss  These bridges keep the guard DwHosted(m); a bridge takes Hosted(m) only when each symbol on its right-hand side is an interchangeable pair of prod.M8 or a core symbol. prod.M13 and prod.M14 keep DwHosted(m) as well, since StepDw and Supplied differ in content (prod.M35); their Spring twins are prod.M38 and prod.M39.
+prod.M37.origin  method: the widening rule for bridges over dw ≡ spring
+prod.M38  bridge  ∀m. SpringHosted(m) → (Starts(m) ↔ ∃s,s'. StepSpring[m](s,s') ∧ SpringFreshStart(m,s))
+prod.M38.gloss  A Spring-hosted microlith starts when its startup begins: a spring transition leaves a fresh state (prod.V52). The bridge names no outcome and does not state that startup terminates.
+prod.M38.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "The process starts"
+prod.M39  bridge  ∀m. SpringHosted(m) → (SourcesAvailable(m) ↔ ∃x. Supplied[m](x))
+prod.M39.gloss  The handler sources of a Spring-hosted microlith are available when at least one is supplied.
+prod.M39.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "Scenario: all sources available then the framework runtime initialises"; io.eventbob.spring/docs/architecture.md §1 "Each may be absent or empty, but at least one must be supplied"
 ```
 
 ## 8. Scenarios

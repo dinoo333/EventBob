@@ -10,10 +10,10 @@ index skip target, .git, node_modules, .claude and .idea. The script reads only;
 Exit codes: 0 PASS, 1 FAIL, 2 usage error (bad arguments, git or REV unavailable).
 
 Theory checks:
-- Every line in a fenced block starts with a statement ID `<ctx>.<Kind><n>[.<suffix>]`. IDs are unique corpus-wide,
-  numbered from 0 or 1 without gaps per kind, and a sub-line follows its base statement. A statement has each
-  sub-line at most once.
-- Every cited ID is defined.
+- Every line in a fenced block starts with a statement ID `<ctx>.<Kind><n>[.<suffix>]`; `<ctx>` is a lowercase prefix,
+  one per theory file, so the prefixes are discovered from the theories. IDs are unique corpus-wide, numbered from
+  0 or 1 without gaps per kind, and a sub-line follows its base statement. A statement has each sub-line at most once.
+- Every cited ID is defined; a citation whose prefix no theory uses is undefined.
 - No Verdict or Conformance word, no Conclusion ID and no reference to theory_conclusions in a theory.
 - Origin anchors: an `.origin` body is read left to right. An unquoted token that contains "/", ends in a doc or code
   extension, or names an existing file is a path; it must exist and becomes the current doc. Each quoted anchor is
@@ -36,7 +36,8 @@ Theory checks:
   whole identifier.
 - `.check absence <regex>` is a valid regex and matches no line; `.check test <Class>#<method>` resolves to one class file declaring the
   method. When the cited test class is abstract, the Observation names a class that resolves uniquely and declares
-  `extends <Class>`.
+  `extends <Class>`. A simple class name that several modules declare resolves within the module of `.file`; a
+  package-qualified name resolves by path. In a Conclusion `.evidence`, an ambiguous simple name is an error.
 
 Conclusion checks:
 - Fenced lines carry D-IDs; required fields are present; only `.derivation` repeats; Verdict and Conformance are
@@ -59,10 +60,10 @@ import sys
 SKIP_DIRS = {'target', '.git', 'node_modules', '.claude', '.idea'}
 CONCLUSIONS = 'docs/theory_conclusions.md'
 
-ID_RE = re.compile(r'^(?P<base>(?P<ctx>core|dw|acc|prod)\.(?P<kind>[IUVATOXMSKWPG])(?P<num>\d+))'
+ID_RE = re.compile(r'^(?P<base>(?P<ctx>[a-z]+)\.(?P<kind>[IUVATOXMSKWPG])(?P<num>\d+))'
                    r'(?P<suffix>\.[A-Za-z_]+)?(\s|$)')
-REF_RE = re.compile(r'\b((?:core|dw|acc|prod)\.[IUVATOXMSKWPG]\d+)\b')
-OBS_RE = re.compile(r'^(?:core|dw|acc|prod)\.O\d+$')
+REF_RE = re.compile(r'\b([a-z]+\.[IUVATOXMSKWPG]\d+)\b')
+OBS_RE = re.compile(r'^[a-z]+\.O\d+$')
 FORBIDDEN = re.compile(r'\b(PROVEN|DISPROVEN|UNPROVEN|CONTRADICTED|CONFIRMED|REFUTED|OPEN|INEXPRESSIBLE|UNSOURCED'
                        r'|TODO)\b|\bD\d+\b|theory_conclusions')
 FORBIDDEN_P = re.compile(r'\b(PROVEN|DISPROVEN|UNPROVEN|CONTRADICTED|CONFIRMED|REFUTED|OPEN|TODO)\b|\bD\d+\b'
@@ -78,7 +79,7 @@ APPLIED = re.compile(r'([A-Za-z_]\w*)(?:\[[^\]]*\])?\(')
 FORALL = re.compile(r'∀([^.]+)\.')
 
 D_RE = re.compile(r'^(?P<base>D\d+(?:\.(?:HS\d+|[a-z]|[GP]\d+(?:\.HS\d+)?))?)(?P<suffix>\.[a-z_]+)?(\s|$)')
-TEST_RE = re.compile(r'\b([A-Z]\w*Test)#(\w+)')
+TEST_RE = re.compile(r'\b((?:[a-z]\w*\.)*[A-Z]\w*Test)#(\w+)')
 VERDICTS = {'PROVEN', 'DISPROVEN', 'UNPROVEN', 'PROVEN UNDER ASSUMPTIONS', 'CONTRADICTED', 'INEXPRESSIBLE',
             'UNSOURCED', 'N/A'}
 CONFS = {'CONFIRMED', 'REFUTED', 'OPEN', 'CONFIRMED UNDER Δ_M', 'N/A'}
@@ -150,6 +151,24 @@ def split_args(text, open_idx):
     return None
 
 
+def module_of(path):
+    """The module directory of a source path (the part before '/src/'), or None."""
+    return path.split('/src/', 1)[0] + '/' if '/src/' in path else None
+
+
+def resolve_test_class(corpus, name, module=None):
+    """Files declaring test class `name`. A package-qualified name selects by path; a simple name that resolves to
+    several files is narrowed to those under `module`, if given."""
+    simple = name.rsplit('.', 1)[-1]
+    files = corpus.java_index.get(simple, [])
+    if '.' in name:
+        suffix = '/' + name.replace('.', '/') + '.java'
+        return [f for f in files if ('/' + f).endswith(suffix)]
+    if len(files) > 1 and module:
+        return [f for f in files if f.startswith(module)]
+    return files
+
+
 def ground_forall_errors(base, formula, signature):
     errors = []
     bound = set()
@@ -189,6 +208,7 @@ def check(corpus):
         in_block = False
         seq = {}
         seen_base = set()
+        prefixes = set()
         for i, line in enumerate(text.splitlines(), 1):
             if line.startswith('```'):
                 in_block = not in_block
@@ -199,6 +219,7 @@ def check(corpus):
             if not m:
                 errors.append(f'{tf}:{i} line in fenced block has no ID: {line[:60]}')
                 continue
+            prefixes.add(m['ctx'])
             base, kind, num, suffix = m['base'], m['ctx'] + '.' + m['kind'], int(m['num']), m['suffix']
             if suffix is None:
                 if base in seen_base or base in defined:
@@ -217,6 +238,8 @@ def check(corpus):
                 errors.append(f'{tf}:{i} sub-line before base statement: {base}{suffix}')
                 continue
             all_lines.append((tf, i, base, suffix, line))
+        if len(prefixes) > 1:
+            errors.append(f'{tf} uses more than one ID prefix: {", ".join(sorted(prefixes))}')
 
     for tf, i, base, suffix, line in all_lines:
         for ref in REF_RE.findall(line[len(base):]):
@@ -371,10 +394,11 @@ def check(corpus):
                 errors.append(f'Observation {base} malformed test check: {chk}')
                 continue
             cls, meth = chk[5:].split('#')
-            files = corpus.java_index.get(cls, [])
+            files = resolve_test_class(corpus, cls, module_of(fpath))
             if len(files) != 1:
                 errors.append(f'Observation {base} test class {cls} resolves to {len(files)} files')
                 continue
+            cls = cls.rsplit('.', 1)[-1]
             cls_src = corpus.read(files[0])
             if not re.search(r'\bvoid\s+' + re.escape(meth) + r'\s*\(', cls_src):
                 errors.append(f'Observation {base} test method not found: {cls}#{meth}')
@@ -426,7 +450,7 @@ def check(corpus):
                     errors.append(f'{cf}:{i} cites undefined ID {ref}')
             if suffix == '.evidence':
                 for cls, meth in TEST_RE.findall(line):
-                    files = corpus.java_index.get(cls, [])
+                    files = resolve_test_class(corpus, cls)
                     if len(files) != 1:
                         errors.append(f'{cf}:{i} test class {cls} resolves to {len(files)} files')
                     elif not re.search(r'\bvoid\s+' + re.escape(meth) + r'\s*\(', corpus.read(files[0])):
@@ -573,6 +597,17 @@ def self_test(root):
          'registers all entries" io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java'
          ' "receives a capability map"',
          'Origin anchor not found in io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java'),
+        ('theory with two ID prefixes', acc_t, 'acc.A0  ', 'acc.A0', 'zz.A0',
+         'uses more than one ID prefix: acc, zz'),
+        ('reference with an unknown prefix', CONCLUSIONS, 'D4.premises', 'prod.V48', 'zz.V48',
+         'cites undefined ID zz.V48'),
+        ('ambiguous simple test-class name', CONCLUSIONS, 'D4.evidence',
+         'JarHandlerLoaderTest#loadHandlers_withDuplicateAcrossJars_abortsBeforeAnyCapabilityIsCreated',
+         'RemoteHandlerLoaderTest#shouldCreateAdapterForEachRemoteCapability',
+         'test class RemoteHandlerLoaderTest resolves to 2 files'),
+        ('package-qualified test-class name resolves', CONCLUSIONS, 'D4.evidence',
+         'JarHandlerLoaderTest#loadHandlers_withDuplicateAcrossJars_abortsBeforeAnyCapabilityIsCreated',
+         'io.eventbob.spring.loader.RemoteHandlerLoaderTest#shouldCreateAdapterForEachRemoteCapability', None),
     ]
     for name, path, prefix, old, new, expected in cases:
         text = Corpus(root).read(path)
