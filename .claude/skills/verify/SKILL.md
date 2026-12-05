@@ -16,7 +16,8 @@ ROOT=$(git rev-parse --show-toplevel)
 rm -f "$ROOT/.claude/.domain-approved" \
       "$ROOT/.claude/.architecture-approved" \
       "$ROOT/.claude/.code-approved" \
-      "$ROOT/.claude/.po-approved"
+      "$ROOT/.claude/.po-approved" \
+      "$ROOT/.claude/.professor-approved"
 ```
 
 ## MANDATORY: Theory check
@@ -28,12 +29,12 @@ ROOT=$(git rev-parse --show-toplevel)
 python3 "$ROOT/scripts/check_theory.py" "$ROOT" --since HEAD && python3 "$ROOT/scripts/check_theory.py" "$ROOT" --self-test
 ```
 
-- Exit 1 → `/verify` returns FLAWED. For each failing statement ID, fix the statement against its current source.
-  Then re-derive every Conclusion whose `.premises`, `.delta`, `.delta_m`, `.evidence` or `.core` cites it.
-- Each `REVIEW <ID>` line → re-check the statement against its changed sentence. If its meaning changed, treat it
-  as a failing ID.
+- Exit 1 → `/verify` returns FLAWED. The Professor fixes each failing statement ID against its current source.
+  Then it re-derives every Conclusion whose `.premises`, `.delta`, `.delta_m`, `.evidence` or `.core` cites it.
+- Each `REVIEW <ID>` line → the Professor re-checks the statement against its changed sentence. If its meaning
+  changed, treat it as a failing ID.
 - Exit 2 → usage error (git or REV unavailable); fix the invocation and rerun.
-- Record the outcomes in the Code verdict.
+- Record the outcomes in the Professor verdict. A failure or a `REVIEW` line makes the Professor a required reviewer.
 
 ## Review
 
@@ -43,19 +44,26 @@ entries. If yes, PO is a required 4th reviewer, not optional.
 
 Run all applicable independent adversarial reviews in parallel:
 
-1. Domain Agent (sonnet 5 model w/ low effort)
-2. Architecture Agent (sonnet 5 model w/ low effort)
+1. Domain Agent (selected model)
+2. Architecture Agent (selected model)
 3. Code Agent (selected model)
 4. PO Agent — only when the diff touches an existing business use case, per its own VERIFY
    section (Adversarial Business-Intent Traceability): confirms every satisfied AC is cited by
    a real, accurate test, and that any anticipating `TODO` note is graduated in this diff.
+5. Professor Agent (selected model) — when the diff touches a theory file, or changes spec text
+   or code a theory statement cites, or the theory check reported a failure or a `REVIEW` line.
+   Per its own VERIFY section: every touched Goal has a verdict and a conformance, no REFUTED
+   conformance, no axiom without a spec origin, the theory stays consistent, impacted Conclusions
+   are re-derived, and the cache follows the caching rule.
 
 Each agent tries to break the change:
 - Assume invariants are violated
 - Look for edge cases
 - Look for silent failure paths
 
-Each agent returns a Review Verdict: VERIFIED | FLAWED | UNCERTAIN
+Each agent returns a Review Verdict: VERIFIED | FLAWED | UNCERTAIN, plus non-blocking
+suggestions. Suggestions are reported to the developer and never make the round FLAWED
+(CLAUDE.md "Review severity").
 
 ## HARD FAIL: Incomplete Structural Change
 
@@ -81,8 +89,8 @@ note is a closure failure, same category as the structural-change check above.
 
 ## MANDATORY: Write Approval Files on Unanimous VERIFIED
 
-After ALL agents in this round (three, or four when PO participated) return VERIFIED, you MUST
-write approval files:
+After ALL agents in this round (three, plus PO and Professor when they participated) return
+VERIFIED, you MUST write approval files:
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel)
@@ -91,6 +99,8 @@ echo "approved" > "$ROOT/.claude/.architecture-approved"
 echo "approved" > "$ROOT/.claude/.code-approved"
 # Only when PO participated this round:
 echo "approved" > "$ROOT/.claude/.po-approved"
+# Only when Professor participated this round:
+echo "approved" > "$ROOT/.claude/.professor-approved"
 ```
 
 If any agent returns FLAWED or UNCERTAIN, do NOT write approval files.

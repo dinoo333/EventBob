@@ -21,7 +21,8 @@ agents, and skills as mandatory.
 ### Entry point: new business goal
 When a change starts from a new or revised business goal — not yet expressed as an existing
 `business_use_cases.md` entry — `/manage` runs first. `/manage` sits atop everything below: PO
-drafts Role → Business Use Case → Value → Acceptance Criteria and collaborates with the triad
+drafts Role → Business Use Case → Value → Acceptance Criteria, the Professor formalizes each
+Acceptance Criterion as a Goal in `docs/theory.md`, and PO collaborates with the triad
 (who may each add a quoted, `TODO`-prefixed forward note to their own canonical doc —
 `domain_spec.md`, `architecture.md`, a module's implementation notes — see `/manage` for the
 exact contract) until `/triad` Plan Review passes and the developer approves. Its output —
@@ -36,7 +37,7 @@ For any change (`/study` classifies it and routes it):
 spine references that classifier, it does not restate it.
 
 - **Contained → Light Path:** make the edit → **Safety Floor** (`mvn -P ci verify -T 1C` +
-  checkstyle) → `/triad` (Contained-context Closure Pass: re-checks reclassify-on-growth, runs the
+  checkstyle + `scripts/check_theory.py --since HEAD`) → `/triad` (Contained-context Closure Pass: re-checks reclassify-on-growth, runs the
   single combined closure pass, then writes the approvals) → commit. This is the commit gate for
   this path.
 - **Standard → Full Path:** the numbered workflow steps below. `/study` Stage 2 runs `/triad`
@@ -85,6 +86,24 @@ satisfy an existing `business_use_cases.md` entry:
   gets graduated in the same diff).
 
 See `/triad`, `/verify`, and `agents/po.md`'s VERIFY section.
+
+**Professor joins as a required reviewer** whenever a plan or diff changes a Goal, an axiom, an
+Observation or a Conclusion, or changes spec text or code that a theory statement cites (the theory
+check reports a failure or a `REVIEW` line). Professor owns the **Logic** axis: every
+`*/docs/theory.md` and `docs/theory_conclusions.md`. It locates disagreements between intent, specs,
+theory and code and names their owner. It never decides which side changes. See
+`agents/professor.md`.
+
+### Review severity
+Every reviewer reports two kinds of finding:
+- **Blocking (FLAWED):** traces to a stated rule and has a concrete consequence. The finding names both.
+- **Suggestion:** everything else. Suggestions are listed for the developer and never reject a plan or diff.
+
+Wording is blocking only when it (1) changes the formal reading of a sentence a theory statement
+quotes (the theory check's `REVIEW` line and the Professor's verdict decide), or (2) contradicts or
+redefines a term of a `domain_spec.md` Ubiquitous Language table. Every other wording, style,
+repetition or structure remark is a suggestion. WRITING PROSE below guides authors; it is not a
+review criterion.
 
 ### MANDATORY Conflict resolution
 If agents cannot find a resolution, delegate to the developer with a clear explanation of the conflict and the options for resolution. 

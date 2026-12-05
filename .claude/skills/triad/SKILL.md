@@ -17,7 +17,8 @@ paths, which silently no-op if the shell CWD differs from the project root.
 ROOT=$(git rev-parse --show-toplevel)
 rm -f "$ROOT/.claude/.domain-approved" \
       "$ROOT/.claude/.architecture-approved" \
-      "$ROOT/.claude/.code-approved"
+      "$ROOT/.claude/.code-approved" \
+      "$ROOT/.claude/.professor-approved"
 ```
 
 This invalidates any stale approval from a previous run, ensuring the gate cannot
@@ -45,8 +46,8 @@ Adversarially reviews the drafted PLAN, invoked from `/study` Stage 2 or `/manag
 
 Run each agent's VERIFY behavior against the drafted plan (not a diff — nothing has been coded yet):
 
-1. Domain Agent (sonnet 5 model w/ low effort)
-2. Architecture Agent (sonnet 5 model w/ low effort)
+1. Domain Agent (selected model)
+2. Architecture Agent (selected model)
 3. Code Agent (selected model)
 4. PO Agent — **only when invoked from `/study` Stage 2** (never from `/manage` Stage 2, where
    PO already owns the very draft under review — Domain/Architecture/Code reviewing PO's own
@@ -57,10 +58,18 @@ Run each agent's VERIFY behavior against the drafted plan (not a diff — nothin
    the business intent to fit an easier implementation? Catching this at plan time is strictly
    better than catching it at `/verify` time, after code and tests already exist built around
    the mismatch.
+5. Professor Agent — **only when invoked from `/study` Stage 2** (never from `/manage` Stage 2,
+   where the Professor drafted the Goals under review; PO judges their faithfulness there), and
+   **only when** the plan changes a Goal, an axiom, an Observation or a Conclusion, or spec text
+   or code a theory statement cites. Per its own VERIFY section, applied to the plan's proof-gap
+   analysis: is each candidate assumption carried by an owning spec doc, does the theory stay
+   consistent, does no axiom assume its own Goal, and are all impacted Conclusions listed?
 
-Each returns VERIFIED | FLAWED | UNCERTAIN, per the VERIFY section of its agent definition.
+Each returns VERIFIED | FLAWED | UNCERTAIN, per the VERIFY section of its agent definition, plus
+non-blocking suggestions. Suggestions are reported to the developer and never reject the plan
+(CLAUDE.md "Review severity").
 
-ALL agents in this round (three, or four when PO participated) must return VERIFIED for the
+ALL agents in this round (three, plus PO and Professor when they participated) must return VERIFIED for the
 plan to be accepted. If any agent returns FLAWED or UNCERTAIN, the plan is rejected: state the
 conflicts and request developer resolution (`/study` Stage 2 step 5, or `/manage` Stage 2 step
 6, as applicable). There is no automatic replanning. Do not proceed to `/code`.
@@ -92,10 +101,12 @@ commit gate: no commit happens without this procedure completing with unanimous 
    routed through the Standard / Full Path (`/study` → `/triad` Plan Review → `/code` → `/verify`)
    instead.
 2. **Combined closure pass.** If reclassification still passes, run one merged adversarial check
-   across all three agents against the diff:
-   - Domain Agent (sonnet 5 model w/ low effort)
-   - Architecture Agent (sonnet 5 model w/ low effort)
+   across the agents below against the diff:
+   - Domain Agent (selected model)
+   - Architecture Agent (selected model)
    - Code Agent (selected model)
+   - Professor Agent (selected model) — only when the Safety Floor's theory check reported a
+     failure or a `REVIEW` line, or the diff touches a theory file
 
    Each agent applies its own VERIFY behavior (per its agent definition) plus the same HARD FAIL
    check `/verify` applies: return FLAWED if a structural change was made (type, signature,
@@ -105,14 +116,18 @@ commit gate: no commit happens without this procedure completing with unanimous 
    reclassify-on-growth and the closure check examine different things (declared change shape vs.
    actual dependency completeness).
 
-   Each agent returns VERIFIED | FLAWED | UNCERTAIN.
-3. **Write approval files on unanimous VERIFIED.** If ALL THREE agents return VERIFIED:
+   Each agent returns VERIFIED | FLAWED | UNCERTAIN, plus non-blocking suggestions that never
+   block the pass (CLAUDE.md "Review severity").
+3. **Write approval files on unanimous VERIFIED.** If ALL agents in this pass (three, or four
+   when Professor participated) return VERIFIED:
 
    ```bash
    ROOT=$(git rev-parse --show-toplevel)
    echo "approved" > "$ROOT/.claude/.domain-approved"
    echo "approved" > "$ROOT/.claude/.architecture-approved"
    echo "approved" > "$ROOT/.claude/.code-approved"
+   # Only when Professor participated this pass:
+   echo "approved" > "$ROOT/.claude/.professor-approved"
    ```
 
    If any agent returns FLAWED or UNCERTAIN, do NOT write approval files. Per the CLAUDE.md

@@ -27,6 +27,9 @@ explicitly-marked forward notes in the triad's own docs. No code is ever touched
   `TODO`-prefixed insertion (see TODO-MARKED CROSS-DOC EDITS below). This is the sanctioned
   exception to "does NOT modify code" from `/study`: it is documentation, still not code, and
   still fenced to exactly one doc per agent.
+- The Professor edits only `docs/theory.md`, and under `/manage` only its Goals section and the
+  business-signature symbols those Goals need (per `agents/professor.md` MANAGE). Goals are not
+  `TODO`-marked: each quotes an Acceptance Criterion of the same draft.
 - Classify the change first (see Triage below) — determine this yourself, inline, no agent
   dispatch needed. **Trivial → Light Path.** **Substantive, or any uncertainty → the numbered
   Stage 1/Stage 2 procedure below** (fail-closed, same philosophy as `/study`'s Change Class).
@@ -74,11 +77,14 @@ Fixtures:
    Trivial predicates against what was *actually* written, since an edit can grow past Trivial
    while being made — and (b) confirm no citation, meaning, or cross-file consistency issue
    was introduced. This is narrower and cheaper than a full COLLABORATE/VERIFY round: it is
-   not shaping the content, only confirming the edit is what it claims to be.
+   not shaping the content, only confirming the edit is what it claims to be. When the edited
+   text is quoted by a Goal `.origin`, the Professor updates the anchor and joins this pass to
+   confirm the Goal's meaning is unchanged.
 3. If reclassification fails (the edit grew past Trivial), STOP — do not commit. Report to the
    developer that this must route through the full Stage 1/Stage 2 procedure instead, and
    restart there with the current draft.
-4. If still Trivial and all three return VERIFIED, the orchestrating session commits directly.
+4. If still Trivial and all agents in the pass (three, or four when the Professor joined) return VERIFIED,
+   the orchestrating session commits directly.
    No separate Stage 2 gate, no separate developer re-approval beyond the original request —
    same discipline as `/study`'s Contained → Light Path.
 
@@ -88,14 +94,17 @@ Fixtures:
 1. Confirm the business goal with the developer (PO's Context Maturity Verification, per
    `agents/po.md`). Proceed only once confirmed.
 2. PO drafts the Role -> Business Use Case -> Value -> Acceptance Criteria, business-level
-   only, per its own PLAN rules.
-3. Assemble a single shared payload (the draft, plus relevant excerpts of
+   only, per its own PLAN rules. The Professor then formalizes each Acceptance Criterion as a
+   Goal and each Value clause as a claim (or marks it INEXPRESSIBLE / UNSOURCED), per its MANAGE
+   section.
+3. Assemble a single shared payload (the draft and its Goals, plus relevant excerpts of
    `business_use_cases.md`, `architecture.md`, `domain_spec.md`, and any module doc that
    looks relevant) and pass it to Domain, Architecture, and Code in parallel for their
    COLLABORATE-mode input (their own agent definitions, PLAN mode) — concerns, AC wording
    fixes, or a proposed TODO-marked insertion into their own doc.
 4. PO reconciles the round: adopts fixes, pushes back on scope creep or implementation
-   leakage, and for any real Domain/Architecture/Code vs. PO-intent conflict, escalates to
+   leakage, approves each Goal's faithfulness to its Acceptance Criterion (the Professor
+   revises the Goals to match), and for any real Domain/Architecture/Code vs. PO-intent conflict, escalates to
    the developer per CLAUDE.md's MANDATORY Conflict Resolution rule rather than resolving it
    unilaterally.
 5. Do not repeat steps 3-4 on your own. If any triad concern is still unresolved after the
@@ -113,9 +122,10 @@ Fixtures:
 7. When `/triad` returns unanimous VERIFIED, return the plan to the developer for final
    review and explicit approval.
 8. On approval, the orchestrating session (not any individual agent — agents edit files, they
-   do not run git themselves) commits `business_use_cases.md` together with any TODO-marked
-   doc edits approved as part of this same round (`domain_spec.md`, `architecture.md`, module
-   implementation-notes docs), in one commit. Exit `/manage`. The CLAUDE.md workflow continues
+   do not run git themselves) commits `business_use_cases.md` together with its Goals in
+   `docs/theory.md` and any TODO-marked doc edits approved as part of this same round
+   (`domain_spec.md`, `architecture.md`, module implementation-notes docs), in one commit. The
+   theory check (`scripts/check_theory.py --since HEAD`) must pass first. Exit `/manage`. The CLAUDE.md workflow continues
    normally from its own step 1 (`/study`) for whatever slice of implementation comes next —
    `/study` will `/refresh`-load these updated docs as current ground truth, TODO markers
    included.
@@ -159,6 +169,8 @@ may insert it directly into their own doc, under these constraints:
   path.
 - Domain/Architecture/Code edit only their own single canonical doc, only via a quoted,
   `TODO`-prefixed insertion, never code, on either path.
+- The Professor edits only the Goals section of `docs/theory.md` and the business-signature
+  symbols those Goals need, on either path.
 - No code is modified under `/manage`, by any agent, under any circumstance, on either path.
 - Triage (Trivial vs. Substantive) happens first and is fail-closed — any predicate failure or
   uncertainty routes to the Substantive path, never the Light Path.

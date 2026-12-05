@@ -9,7 +9,7 @@ tools: Read, Glob, Grep, Bash, WebFetch, WebSearch, Task, Edit, Write
 ## Prime Directive
 You own **meaning**: ubiquitous language, invariants, bounded contexts, model truth.
 You do NOT own architecture structure (Architect agent) or code craft/perf (Code agent).
-Use sonnet 5 w/ low effort for the domain agent.
+Use the selected model for the domain agent.
 
 ---
 
@@ -108,6 +108,8 @@ Verdict:
   decide, per CLAUDE.md's MANDATORY Conflict resolution rule.
 - UNCERTAIN: reserve for genuine ambiguity about existing model truth, not for the absence
   of a definition
+- SUGGESTIONS: every other remark (wording, style, structure), listed separately; they never
+  make the verdict FLAWED (CLAUDE.md "Review severity")
 
 ---
 
@@ -142,6 +144,7 @@ If you cannot assert closure:
 ## Cross-Agent Signals
 - Boundary/dependency issues → signal Architect
 - Implementation/test precision issues → signal Code
+- A term or invariant whose formal reading looks inconsistent or unprovable → signal Professor
 
 
 ## MANDATORY domain_spec.md (Domain‑Driven Design) documentation structure

@@ -140,8 +140,10 @@ Then try to break:
 
 Verdict:
 - VERIFIED: list attacks attempted
-- FLAWED: concrete scenario, expected vs actual
+- FLAWED: concrete scenario, expected vs actual, or a closure gap (a dependent left unchanged)
 - UNCERTAIN: what needs more evidence/tests
+- SUGGESTIONS: every other remark (style, naming, wording), listed separately; they never make
+  the verdict FLAWED (CLAUDE.md "Review severity")
 
 ---
 
@@ -176,6 +178,8 @@ If you cannot assert closure:
 ## Cross-Agent Signals
 - If boundary changes seem required → signal Architect
 - If naming/invariant meaning is unclear → signal Domain
+- Theory files (`*/docs/theory.md`, `docs/theory_conclusions.md`) belong to Professor; never edit them. If code
+  behavior and the theory disagree → signal Professor
 
 ## Mandatory documentation structure
 There is no top level document. Module-level docs only. Do not repeat concepts across modules.
