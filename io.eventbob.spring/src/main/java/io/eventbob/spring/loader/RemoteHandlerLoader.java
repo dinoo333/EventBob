@@ -5,6 +5,7 @@ import io.eventbob.core.HandlerLoader;
 import io.eventbob.spring.adapter.HttpEventHandlerAdapter;
 import io.eventbob.spring.adapter.RemoteCapability;
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.HashMap;
 import java.util.List;
@@ -37,11 +38,23 @@ public class RemoteHandlerLoader implements HandlerLoader {
     this.httpClient = httpClient;
   }
 
+  /**
+   * Creates one adapter per remote capability declaration.
+   *
+   * @return map of capability names to remote handler adapters
+   * @throws IllegalStateException if two declarations carry the same capability name
+   */
   @Override
   public Map<String, EventHandler> loadHandlers() throws IOException {
     Map<String, EventHandler> handlers = new HashMap<>();
+    Map<String, URI> uris = new HashMap<>();
 
     for (RemoteCapability capability : remoteCapabilities) {
+      URI first = uris.putIfAbsent(capability.name(), capability.uri());
+      if (first != null) {
+        throw new IllegalStateException("Duplicate capability: " + capability.name()
+            + " (" + first + ", " + capability.uri() + ")");
+      }
       EventHandler adapter = new HttpEventHandlerAdapter(capability.uri(), httpClient);
       handlers.put(capability.name(), adapter);
     }

@@ -25,7 +25,7 @@ Abbreviations used below (not theory symbols):
   dw.T4 and never unset. Registered changes only by dw.T4. AssemblyAborted is set only by dw.T5. RouterClosed changes
   only by core.T6 inside dw.T8, whose pre needs RouterBuilt.
 - Abort path: from a Pre state with a supplied source, dw.T1 and then dw.T5 reach AssemblyAborted when
-  DuplicateAcrossSources holds or a source offers healthcheck. For InvalidJars, or a discovered class that is not
+  DuplicateAcrossSources or DuplicateRemote holds or a source offers healthcheck. For InvalidJars, or a discovered class that is not
   creatable, core.T7 (after core.T1 scans, inside dw.A19) sets Aborted between them. core.A19 is idle on this path,
   because by the frames no Registered fact holds before dw.T4.
 
@@ -53,19 +53,19 @@ D1.derivation  6. The proof is not vacuous: the abort path (dw.T1, core.T7, dw.T
 ```text
 D2.HS1  [FOL]  (∀m,x,y,c. x ≠ y ∧ SourceDeclares(m,x,c) ∧ SourceDeclares(m,y,c) ∧ Starts(m) → Aborts(m)) ∧ (∀m,rc1,rc2. rc1 ≠ rc2 ∧ SuppliedRemote[m](rc1) ∧ SuppliedRemote[m](rc2) ∧ remoteName[m](rc1) = remoteName[m](rc2) ∧ Starts(m) → Aborts(m))
 D2.HS1.claim  Under HS1, any two handler sources that declare one capability name abort startup, including two remote capability declarations.
-D2.HS1.premises  prod.M5, prod.M13, prod.M15, prod.M18, prod.M30, prod.V47, dw.A17, dw.V20, dw.V22, dw.A1, dw.A14, dw.A9, dw.A19, dw.A20, dw.V25, dw.T1, dw.T2, dw.T3, dw.T4, dw.T5, dw.T6, core.A19, core.V37
+D2.HS1.premises  prod.M5, prod.M13, prod.M15, prod.M18, prod.M30, prod.V47, dw.A17, dw.V20, dw.V22, dw.V28, dw.A1, dw.A21, dw.A14, dw.A19, dw.V25, dw.T1, dw.T5, core.A19, core.V37
 D2.HS1.delta  Δ_dw; Δ_term
-D2.HS1.verdict  UNPROVEN
+D2.HS1.verdict  PROVEN UNDER ASSUMPTIONS
 D2.HS1.conformance  OPEN
-D2.HS1.delta_m  none; dw.O8 is a unit-test structure that shows ¬RouterBuilt, not AssemblyAborted, and no run supplies two remote declarations with one name
-D2.HS1.evidence  dw.O1, dw.O2, dw.O8; EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote
+D2.HS1.delta_m  none; dw.O8 and dw.O10 are unit-test structures that show ¬RouterBuilt, not AssemblyAborted, and no run supplies two remote declarations with one name
+D2.HS1.evidence  dw.O1, dw.O2, dw.O8, dw.O10; EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote, EventBobBundleTest#shouldThrowOnDuplicateRemoteCapabilities
 D2.HS1.derivation  1. First conjunct: by prod.M15 and prod.M30, x ≠ y are distinct Sources offering c, so DuplicateAcrossSources[m] holds (dw.V22).
 D2.HS1.derivation  2. dw.A1 and dw.A14 under prod.M5 give ∀s. ¬ServerStarted[m](s). prod.M13 gives a Pre start (prod.V47), Δ_term gives AssemblyAborted, and prod.M18 gives Aborts(m).
 D2.HS1.derivation  3. Line 2 is not vacuous: the abort path (dw.T1, then dw.T5) reaches AssemblyAborted, and core.A19 is idle there.
-D2.HS1.derivation  4. Second conjunct: dw.A17 puts rc1 and rc2 in one Source, so dw.V22 does not follow from them.
-D2.HS1.derivation  5. Countermodel to T ∪ Δ ⊢ φ: one remote Source holds rc1 and rc2, both named n ≠ healthcheck, and no JAR is supplied, so InvalidJars[m] fails and dw.A20 is idle. From a Pre start, dw.T1, dw.T2 and dw.T3 merge both adapters, dw.T4 builds the router and dw.T6 starts the server. dw.A9 registers both adapters, and no state has AssemblyAborted.
-D2.HS1.derivation  6. T ⊬ ¬φ, because T asserts no microlith. Verdict UNPROVEN, and UNPROVEN under Δ as well.
-D2.HS1.derivation  7. Finding: dw.O1 says a built router lacks one of two equal-named remote adapters, while dw.A9 requires both, so code and HS1 spec clash at any such run.
+D2.HS1.derivation  4. Second conjunct: dw.A17 puts rc1 and rc2 in one Source, so dw.V22 does not follow from them. They meet dw.V28, so DuplicateRemote[m] holds.
+D2.HS1.derivation  5. dw.A21 and dw.A14 under prod.M5 give ∀s. ¬ServerStarted[m](s). As in line 2, Δ_term gives AssemblyAborted and prod.M18 gives Aborts(m). The abort path reaches it, because dw.T5.pre admits DuplicateRemote.
+D2.HS1.derivation  6. Without Δ_term, a run that stops after dw.T1 is a countermodel, so the proof needs Δ. Verdict PROVEN UNDER ASSUMPTIONS.
+D2.HS1.derivation  7. Conformance: dw.O1 matches dw.A21, and dw.O10 shows ¬RouterBuilt in a unit-test structure. No Observation shows AssemblyAborted for two remote declarations with one name. OPEN.
 ```
 
 ## D2.HS2
@@ -73,17 +73,18 @@ D2.HS1.derivation  7. Finding: dw.O1 says a built router lacks one of two equal-
 ```text
 D2.HS2  [FOL]  (∀m,x,y,c. x ≠ y ∧ SourceDeclares(m,x,c) ∧ SourceDeclares(m,y,c) ∧ Starts(m) → Aborts(m)) ∧ (∀m,rc1,rc2. rc1 ≠ rc2 ∧ SuppliedRemote[m](rc1) ∧ SuppliedRemote[m](rc2) ∧ remoteName[m](rc1) = remoteName[m](rc2) ∧ Starts(m) → Aborts(m))
 D2.HS2.claim  Under HS2, any two handler sources that declare one capability name abort startup, including two remote capability declarations.
-D2.HS2.premises  prod.M5, prod.M13, prod.M15, prod.M18, prod.M31, prod.V47, dw.A18, dw.V20, dw.V22, dw.A1, dw.A14, dw.A19, dw.V25, dw.T1, dw.T5, core.A19, core.V37
+D2.HS2.premises  prod.M5, prod.M13, prod.M15, prod.M18, prod.M31, prod.V47, dw.A18, dw.V20, dw.V22, dw.V28, dw.A1, dw.A21, dw.A14, dw.A19, dw.V25, dw.T1, dw.T5, core.A19, core.V37
 D2.HS2.delta  Δ_dw; Δ_term
 D2.HS2.verdict  PROVEN UNDER ASSUMPTIONS
 D2.HS2.conformance  OPEN
-D2.HS2.delta_m  Δ_M = {a started Dropwizard-hosted run is supplied two remote declarations with one name and no other fault, and its AssemblyAborted holds only after a dw.T5 step whose pre-state has neither RouterBuilt nor AssemblyAborted}. dw.O2 excludes that dw.T5 step, so Obs ∪ Δ_M ∪ {φ} ⊢ ⊥. No acc run supplies this configuration.
-D2.HS2.evidence  dw.O1, dw.O2, dw.O8; EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote
+D2.HS2.delta_m  none; dw.O10 shows ¬RouterBuilt for two remote declarations with one name in a unit-test structure, not AssemblyAborted. dw.O2 now admits that dw.T5 step, and no acc run supplies this configuration.
+D2.HS2.evidence  dw.O1, dw.O2, dw.O8, dw.O10; EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote, EventBobBundleTest#shouldThrowOnDuplicateRemoteCapabilities
 D2.HS2.derivation  1. First conjunct: as under HS1, prod.M15 and prod.M31 make x ≠ y distinct Sources offering c, so DuplicateAcrossSources[m] holds (dw.V22).
 D2.HS2.derivation  2. Second conjunct: dw.A18 gives sourceOf(rc1) ≠ sourceOf(rc2). Both offer the shared name (dw.V20), so DuplicateAcrossSources[m] holds.
 D2.HS2.derivation  3. dw.A1 and dw.A14 under prod.M5 give ∀s. ¬ServerStarted[m](s). prod.M13 gives a Pre start (prod.V47), Δ_term gives AssemblyAborted, and prod.M18 gives Aborts(m).
 D2.HS2.derivation  4. Without Δ_term, a run that stops after dw.T1 is a countermodel, so the proof needs Δ.
 D2.HS2.derivation  5. The proof is not vacuous: the abort path (dw.T1, then dw.T5) gives a model of T ∪ Δ with Starts(m) and the antecedent, and core.A19 is idle there.
+D2.HS2.derivation  6. The second conjunct also follows from dw.V28 and dw.A21 without dw.A18, so it no longer depends on the HS2 reading.
 ```
 
 ## D3
@@ -91,14 +92,14 @@ D2.HS2.derivation  5. The proof is not vacuous: the abort path (dw.T1, then dw.T
 ```text
 D3  [none]  no formula: "the router builder rejects a duplicate registration"
 D3.claim  The router builder rejects a second registration under one capability name.
-D3.premises  core.X3, core.X5, core.V19, dw.T4, core.A10, dw.A1
+D3.premises  core.X3, core.X5, core.V19, dw.T4, core.A10, dw.A1, dw.A21
 D3.delta  none
 D3.verdict  UNSOURCED
 D3.conformance  N/A
 D3.delta_m  none
 D3.evidence  core.O4
 D3.derivation  1. No theory names the router builder or a registration attempt. core.X5 has no registration Step, and Registered (core.V19) changes only in dw.T4, which copies the merged registry.
-D3.derivation  2. No spec sentence states the builder's behaviour on a repeated name. The origins of core.A10 and dw.A1 place duplicate detection at load time, before the router is built.
+D3.derivation  2. No spec sentence states the builder's behaviour on a repeated name. The origins of core.A10, dw.A1 and dw.A21 place duplicate detection at load time, before the router is built.
 D3.derivation  3. The nearest sentence in the signature is ∀s,n,h1,h2. Registered(s,n,h1) ∧ Registered(s,n,h2) → h1 = h2. Replacement also satisfies it, so it does not state rejection.
 D3.derivation  4. core.O4: Builder#handler replaces the earlier handler and raises nothing. The English claim fails in code, but no formula carries it.
 ```
@@ -260,7 +261,7 @@ D8.r.delta_m  none; acc.O1 shows ServerStarted at M_boot, but no Observation sta
 D8.r.evidence  acc.O1; BootstrapMicrolithAcceptanceTest#normalStartup_acceptsRequests (realized by DropwizardBootstrapMicrolithAcceptanceTest)
 D8.r.derivation  1. "Valid" reads as none of the four misconfigurations of prod.P1. "Eventually" reads as ∃s. ServerStarted[m](s), through prod.M17.
 D8.r.derivation  2. prod.M13 gives a Pre start (prod.V47) with a StepDw step. Under Δ_dw and Δ_term, the run reaches ServerStarted or AssemblyAborted, and AssemblyAborted needs a dw.T5 step.
-D8.r.derivation  3. prod.M14 excludes the no-source disjunct of dw.T5. ¬DuplicateNames (prod.M23) excludes DuplicateAcrossSources, a healthcheck offer and a duplicate JAR name. The empty-JAR conjunct (prod.M20, prod.M22) excludes a JAR without a declaring class.
+D8.r.derivation  3. prod.M14 excludes the no-source disjunct of dw.T5. ¬DuplicateNames (prod.M23) excludes DuplicateAcrossSources, DuplicateRemote, a healthcheck offer and a duplicate JAR name. The empty-JAR conjunct (prod.M20, prod.M22) excludes a JAR without a declaring class.
 D8.r.derivation  4. Aborted (core.T7) still follows from a declaring class that cannot be loaded or is not a handler (core.V43), or from a class that cannot be created. ¬CannotLoadOrCreate excludes none of them, because prod.M29 leaves it unbridged.
 D8.r.derivation  5. Countermodel to T ∪ Δ ⊢ φ: a supplied JAR whose only declaring class cannot be loaded, with CannotLoadOrCreate false. The abort path (dw.T1, core.T7, dw.T5) reaches AssemblyAborted, core.A19 is idle there, and InvalidJars[m] with dw.A20 and dw.A14 leaves no state with ServerStarted, so AcceptsRequests fails.
 D8.r.derivation  6. T ⊬ ¬φ, because T asserts no microlith. Verdict UNPROVEN, also under Δ. Without the causes of line 4, lines 2–3 leave only ServerStarted, so the gap is the unbridged prod.M29.
@@ -291,7 +292,7 @@ D9.derivation  6. The finding concerns the spec documents, not T or the code, so
 ```text
 D10.G1.HS1  [FOL]  ∀m. SourcesAvailable(m) ∧ Starts(m) → (∀x,c. SourceDeclares(m,x,c) → Serves(m,c)) ∧ Serves(m,Healthcheck) ∧ AcceptsRequests(m)
 D10.G1.HS1.claim  Under HS1, T entails prod.G1.
-D10.G1.HS1.premises  prod.G1, prod.G2, prod.G3, prod.G5, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M30, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A17, dw.A19, dw.V20, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37
+D10.G1.HS1.premises  prod.G1, prod.G2, prod.G3, prod.G5, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M30, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A17, dw.A19, dw.A21, dw.V20, dw.V28, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37
 D10.G1.HS1.delta  Δ_dw; Δ_term
 D10.G1.HS1.verdict  UNPROVEN
 D10.G1.HS1.conformance  OPEN
@@ -301,7 +302,7 @@ D10.G1.HS1.derivation  1. Δ_term is needed: without it, a run that stops after 
 D10.G1.HS1.derivation  2. Valid case, where no dw.T5 step is reachable: prod.M13 gives a Pre start (prod.V47) and prod.M14 a supplied source, so Δ_term reaches a state s* with ServerStarted and AcceptsRequests holds. dw.A14 and dw.A6 give Registered(s*,healthcheck,hc), so Serves(m,Healthcheck) (prod.M12, prod.M16).
 D10.G1.HS1.derivation  3. A remote source offers c only through a SuppliedRemote rc with remoteName(rc) = c (dw.V20), and dw.A9 registers adapterOf(rc) under c at s*.
 D10.G1.HS1.derivation  4. jarSource offers c through a declaring class k of a supplied JAR. Only dw.T4 sets RouterBuilt, and its pre-state has JarsLoaded (dw.V23), so k has an instance h there. From prod.V47 only core.T2 adds an instance, and it binds h under every name k declares. No Step removes Bound, so dw.A10 gives Registered(s*,c,h) and Serves(m,c).
-D10.G1.HS1.derivation  5. Under HS1 (dw.A17), two remote declarations with one name are one source and no duplicate. dw.A9 registers both adapters, and the valid case covers them.
+D10.G1.HS1.derivation  5. Under HS1 (dw.A17), two remote declarations with one name are one source, but DuplicateRemote holds (dw.V28) and dw.A21 blocks the router. prod.M23 counts such a microlith as misconfigured, and line 6 applies to it.
 D10.G1.HS1.derivation  6. Countermodel to T ∪ Δ ⊢ φ: a supplied JAR whose class declares healthcheck. dw.A2 blocks the router, so AcceptsRequests fails, while the abort path (dw.T1, dw.T5) gives Starts(m) and SourcesAvailable(m). core.A19 is idle there, so the case is not vacuous.
 D10.G1.HS1.derivation  7. T ⊬ ¬φ, because T asserts no microlith. Verdict UNPROVEN, also under Δ. Cause: the Given of the AC behind prod.G1 does not exclude the misconfigurations of prod.G2, prod.G3 and prod.G5 (D17).
 ```
@@ -311,7 +312,7 @@ D10.G1.HS1.derivation  7. T ⊬ ¬φ, because T asserts no microlith. Verdict UN
 ```text
 D10.G1.HS2  [FOL]  ∀m. SourcesAvailable(m) ∧ Starts(m) → (∀x,c. SourceDeclares(m,x,c) → Serves(m,c)) ∧ Serves(m,Healthcheck) ∧ AcceptsRequests(m)
 D10.G1.HS2.claim  Under HS2, T entails prod.G1.
-D10.G1.HS2.premises  prod.G1, prod.G2, prod.G3, prod.G5, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M31, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A18, dw.A19, dw.V20, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37
+D10.G1.HS2.premises  prod.G1, prod.G2, prod.G3, prod.G5, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M31, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A18, dw.A19, dw.A21, dw.V20, dw.V28, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37
 D10.G1.HS2.delta  Δ_dw; Δ_term
 D10.G1.HS2.verdict  UNPROVEN
 D10.G1.HS2.conformance  OPEN
@@ -321,7 +322,7 @@ D10.G1.HS2.derivation  1. Δ_term is needed: without it, a run that stops after 
 D10.G1.HS2.derivation  2. Valid case, where no dw.T5 step is reachable: prod.M13 gives a Pre start (prod.V47) and prod.M14 a supplied source, so Δ_term reaches a state s* with ServerStarted and AcceptsRequests holds. dw.A14 and dw.A6 give Registered(s*,healthcheck,hc), so Serves(m,Healthcheck) (prod.M12, prod.M16).
 D10.G1.HS2.derivation  3. A remote source offers c only through a SuppliedRemote rc with remoteName(rc) = c (dw.V20), and dw.A9 registers adapterOf(rc) under c at s*.
 D10.G1.HS2.derivation  4. jarSource offers c through a declaring class k of a supplied JAR. Only dw.T4 sets RouterBuilt, and its pre-state has JarsLoaded (dw.V23), so k has an instance h there. From prod.V47 only core.T2 adds an instance, and it binds h under every name k declares. No Step removes Bound, so dw.A10 gives Registered(s*,c,h) and Serves(m,c).
-D10.G1.HS2.derivation  5. Under HS2 (dw.A18), two remote declarations with one name are distinct sources. DuplicateAcrossSources holds and dw.A1 blocks the router, so line 6 applies to such a microlith.
+D10.G1.HS2.derivation  5. Under HS2 (dw.A18), two remote declarations with one name are distinct sources. DuplicateAcrossSources holds and dw.A1 blocks the router; DuplicateRemote (dw.V28) and dw.A21 block it under either reading. Line 6 applies to such a microlith.
 D10.G1.HS2.derivation  6. Countermodel to T ∪ Δ ⊢ φ: a supplied JAR whose class declares healthcheck. dw.A2 blocks the router, so AcceptsRequests fails, while the abort path (dw.T1, dw.T5) gives Starts(m) and SourcesAvailable(m). core.A19 is idle there, so the case is not vacuous.
 D10.G1.HS2.derivation  7. T ⊬ ¬φ, because T asserts no microlith. Verdict UNPROVEN, also under Δ. Cause: the Given of the AC behind prod.G1 does not exclude the misconfigurations of prod.G2, prod.G3 and prod.G5 (D17).
 ```
@@ -349,7 +350,7 @@ D10.G2.derivation  5. Conformance: the glosses of acc.O2 and acc.O3 record a non
 ```text
 D10.G3.HS1  [FOL]  ∀m,x,y,c. x ≠ y ∧ SourceDeclares(m,x,c) ∧ SourceDeclares(m,y,c) ∧ Starts(m) → Aborts(m)
 D10.G3.HS1.claim  Under HS1, T entails prod.G3.
-D10.G3.HS1.premises  prod.G3, prod.M5, prod.M13, prod.M15, prod.M18, prod.M30, prod.V47, dw.A1, dw.A14, dw.A17, dw.A19, dw.V20, dw.V22, dw.V25, dw.T1, dw.T5, core.A19, core.V37
+D10.G3.HS1.premises  prod.G3, prod.M5, prod.M13, prod.M15, prod.M18, prod.M30, prod.V47, dw.A1, dw.A14, dw.A17, dw.A21, dw.A19, dw.V20, dw.V22, dw.V25, dw.T1, dw.T5, core.A19, core.V37
 D10.G3.HS1.delta  Δ_dw; Δ_term
 D10.G3.HS1.verdict  PROVEN UNDER ASSUMPTIONS
 D10.G3.HS1.conformance  OPEN
@@ -358,7 +359,7 @@ D10.G3.HS1.evidence  dw.O2, dw.O8; EventBobBundleTest#shouldThrowOnDuplicateCapa
 D10.G3.HS1.derivation  1. prod.M15 and prod.M30 make x ≠ y distinct Sources offering c, so DuplicateAcrossSources[m] holds (dw.V22).
 D10.G3.HS1.derivation  2. dw.A1 and dw.A14 under prod.M5 give ∀s. ¬ServerStarted[m](s). prod.M13 gives a Pre start (prod.V47), Δ_term gives AssemblyAborted, and prod.M18 gives Aborts(m).
 D10.G3.HS1.derivation  3. Without Δ_term, a run that stops after dw.T1 is a countermodel, so the proof needs Δ.
-D10.G3.HS1.derivation  4. Under HS1 (dw.A17), two remote declarations with one name are one source and fall outside the antecedent. prod.G3 does not cover them.
+D10.G3.HS1.derivation  4. Under HS1 (dw.A17), two remote declarations with one name are one source and fall outside the antecedent. prod.G3 does not cover them, although dw.A21 still aborts them (D2.HS1).
 D10.G3.HS1.derivation  5. The proof is not vacuous: the abort path (dw.T1, then dw.T5) gives a model of T ∪ Δ with Starts(m) and the antecedent, and core.A19 is idle there.
 ```
 
@@ -371,8 +372,8 @@ D10.G3.HS2.premises  prod.G3, prod.M5, prod.M13, prod.M15, prod.M18, prod.M31, p
 D10.G3.HS2.delta  Δ_dw; Δ_term
 D10.G3.HS2.verdict  PROVEN UNDER ASSUMPTIONS
 D10.G3.HS2.conformance  OPEN
-D10.G3.HS2.delta_m  Δ_M = {a started Dropwizard-hosted run is supplied two remote declarations with one name and no other fault, and its AssemblyAborted holds only after a dw.T5 step whose pre-state has neither RouterBuilt nor AssemblyAborted}. dw.O2 excludes that dw.T5 step, so Obs ∪ Δ_M ∪ {φ} ⊢ ⊥. No acc run supplies this configuration.
-D10.G3.HS2.evidence  dw.O1, dw.O2, dw.O8; EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote
+D10.G3.HS2.delta_m  none; dw.O10 shows ¬RouterBuilt for two remote declarations with one name in a unit-test structure, not AssemblyAborted. dw.O2 now admits that dw.T5 step, and no acc run supplies this configuration.
+D10.G3.HS2.evidence  dw.O1, dw.O2, dw.O8, dw.O10; EventBobBundleTest#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote, EventBobBundleTest#shouldThrowOnDuplicateRemoteCapabilities
 D10.G3.HS2.derivation  1. prod.M15 and prod.M31 make x ≠ y distinct Sources offering c, so DuplicateAcrossSources[m] holds (dw.V22).
 D10.G3.HS2.derivation  2. dw.A1 and dw.A14 under prod.M5 give ∀s. ¬ServerStarted[m](s). prod.M13 gives a Pre start (prod.V47), Δ_term gives AssemblyAborted, and prod.M18 gives Aborts(m).
 D10.G3.HS2.derivation  3. Without Δ_term, a run that stops after dw.T1 is a countermodel, so the proof needs Δ.

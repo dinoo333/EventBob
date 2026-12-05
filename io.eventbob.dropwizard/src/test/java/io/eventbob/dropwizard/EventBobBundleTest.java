@@ -156,6 +156,19 @@ class EventBobBundleTest {
   }
 
   @Test
+  void shouldThrowOnDuplicateRemoteCapabilities() {
+    List<RemoteCapability> remoteCapabilities = List.of(
+        new RemoteCapability("dup", URI.create("http://localhost:9000")),
+        new RemoteCapability("dup", URI.create("http://localhost:9001"))
+    );
+    EventBobBundle bundle = new EventBobBundle(null, remoteCapabilities);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Duplicate capability: dup");
+  }
+
+  @Test
   void shouldThrowWhenCapabilityCannotBeCreated() {
     Path jar = capabilitiesJar(tempDir, "failing.jar", Map.of(
         "fxdwfail.Failing", handlerSource("fxdwfail.Failing",

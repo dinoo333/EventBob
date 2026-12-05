@@ -34,7 +34,7 @@ microlith's internal routing hub.
 | Inbound Endpoint (events endpoint)         | The single HTTP entry point that receives routing envelopes submitted by external callers and routes them through the local router                                  | Server adapter                 | The HTTP surface of a microlith; it deserialises the wire format, invokes the router, and serialises the result back to wire format                                        |
 | Remote Handler Adapter (HTTP adapter)      | An implementation of the handler contract that wraps a remote microlith's inbound endpoint and makes it indistinguishable from a local handler at the routing level | Client adapter                 | The adapter that converts domain routing envelopes to wire format, posts them to a remote inbound endpoint, and converts the response back to a domain routing envelope    |
 | Remote Loader                              | The handler loader implementation that creates one remote handler adapter per remote capability declaration and returns the resulting capability-to-adapter map     | Startup, client adapter        | The loading strategy for remote capabilities; it satisfies the HandlerLoader contract using RemoteCapability configuration records                                         |
-| Wiring Configuration (microlith assembler) | The single integration point that collects all handler sources, loads them, detects duplicate capability names, and produces a ready router bean                   | Startup, configuration         | The component that merges capabilities JAR and remote handler sources, with the healthcheck capability, into a single capability registry and builds the router; each source may be null (no bean) or empty, but at least one must be supplied or startup aborts |
+| Wiring Configuration (microlith assembler) | The integration point that collects all handler sources, loads them, rejects capability names repeated across handler sources, and produces a ready router bean                   | Startup, configuration         | The component that merges capabilities JAR and remote handler sources, with the healthcheck capability, into a single capability registry and builds the router; each source may be null (no bean) or empty, but at least one must be supplied or startup aborts |
 | Healthcheck Capability                     | A built-in handler shipped with this library and registered unconditionally under the "healthcheck" capability name                                                 | Built-in handlers              | The infrastructure-owned capability that returns system health status; it requires no configuration. It cannot be overridden: a capabilities JAR or remote capability named "healthcheck" is a duplicate. It is not a handler source, so it does not count as one supplied |
 | Handling Failure                           | The domain-level error that surfaces transport problems, HTTP error responses, and wire-format parse errors back into the routing core as a uniform failure type    | Client adapter, error handling | The core's error type used to communicate handler-level failures; remote adapter failures are always reported through this type                                            |
 
@@ -53,8 +53,9 @@ microlith's internal routing hub.
 
 - MicrolithAssembled: the wiring configuration successfully merged all handler sources, registered the built-in
   healthcheck, and produced a ready router
-- DuplicateCapabilityRejected: two capabilities, from the handler sources or the built-in healthcheck, declared the same
-  capability name; assembly was aborted before the router was built
+- DuplicateCapabilityRejected: two capability declarations, from one handler source or from different ones, or a
+  declaration and the built-in healthcheck, carried the same capability name; assembly was aborted before the router
+  was built
 - InboundEventAccepted: an HTTP POST arrived at the inbound endpoint and was successfully translated into a domain
   routing envelope for routing
 - RemoteDelegationSucceeded: the remote handler adapter received a 2xx response and returned a domain routing envelope
@@ -131,8 +132,10 @@ classDiagram
   be used as a domain object or passed through core routing logic
 - The remote handler adapter must implement the handler contract without modification; the core router must not and
   cannot distinguish a remote adapter from a local handler
-- Duplicate capability names across all handler sources and the built-in healthcheck must cause a hard failure before
-  the router is built; the wiring configuration is the single enforcement point for this rule
+- No two capability declarations may carry the same capability name, whether they come from one handler source or
+  from different ones, and none may carry the name of the built-in healthcheck; a duplicate must cause a hard failure
+  before the router is built. The remote loader rejects a name repeated within its remote capability declarations; the
+  wiring configuration rejects a name repeated across handler sources or equal to "healthcheck"
 - At least one handler source is supplied: capabilities JAR locations and remote capability declarations may each be
   null (no bean) or empty, but if neither is supplied, startup aborts before anything is loaded; the built-in healthcheck does
   not count as a supplied handler source

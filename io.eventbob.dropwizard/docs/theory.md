@@ -80,13 +80,13 @@ dw.V19.gloss  by state s, the inbound endpoint has replied to event e with the w
 dw.V19.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "invokes the router, and serialises the result back to wire format"
 dw.V20  def ∀x,n. Offers(x,n) ↔ (x = jarSource ∧ ∃c,j. SuppliedJar(j) ∧ InJar(c,j) ∧ Declares(c,n)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x ∧ remoteName(rc) = n)
 dw.V20.gloss  handler source x contributes a capability named n
-dw.V20.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "collects all handler sources, loads them, detects duplicate capability names"
+dw.V20.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "collects all handler sources, loads them, rejects capability names repeated across handler sources"
 dw.V21  def ∀x. Supplied(x) ↔ (x = jarSource ∧ ∃j. SuppliedJar(j)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x)
 dw.V21.gloss  handler source x is supplied: it is neither null nor empty
 dw.V21.origin  io.eventbob.dropwizard/docs/architecture.md §1 "Each may be null or empty, but at least one must be supplied"
 dw.V22  def DuplicateAcrossSources ↔ ∃x,y,n. x ≠ y ∧ Offers(x,n) ∧ Offers(y,n)
 dw.V22.gloss  two distinct handler sources contribute the same capability name
-dw.V22.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "Duplicate capability names across all handler sources"
+dw.V22.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"
 dw.V23  def JarsLoaded(s) ↔ DiscoveryComplete(s) ∧ ∀c. Discovered(s,c) → ∃h. Instantiated(s,h) ∧ classOf(h) = c
 dw.V23.gloss  in state s, the capabilities JAR loader has returned its capability map
 dw.V23.origin  io.eventbob.dropwizard/docs/architecture.md §4 "invokes `HandlerLoader.jarLoader`, receives a capability map"
@@ -102,6 +102,9 @@ dw.V26.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loads all handle
 dw.V27  def [TC]  ∀s,s',e,r. ProcessInboundHttpEvent(s,s',e,r) ↔ ServerStarted(s) ∧ ∃t. RouteInbound(s,t,e,r) ∧ KeepsDw(s,t) ∧ ReplyOverHttp(t,s',e,r)
 dw.V27.gloss  an inbound event is routed and its result is returned as the reply
 dw.V27.origin  io.eventbob.dropwizard/docs/architecture.md §4 "EventResource routes it through the router and returns the response"
+dw.V28  def DuplicateRemote ↔ ∃rc1,rc2. rc1 ≠ rc2 ∧ SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ remoteName(rc1) = remoteName(rc2)
+dw.V28.gloss  two distinct supplied remote capability declarations carry the same capability name
+dw.V28.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "The remote loader rejects a name repeated within its remote capability declarations"
 ```
 
 ## 3. Axioms
@@ -109,7 +112,7 @@ dw.V27.origin  io.eventbob.dropwizard/docs/architecture.md §4 "EventResource ro
 ```text
 dw.A1  [FOL]  ∀s. DuplicateAcrossSources → ¬RouterBuilt(s)
 dw.A1.gloss  If two handler sources contribute the same name, the router is never built.
-dw.A1.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "Duplicate capability names across all handler sources and the built-in healthcheck must cause a hard failure before the router is built"
+dw.A1.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"; "a duplicate must cause a hard failure before the router is built"
 dw.A2  [FOL]  ∀s,x. Offers(x,healthcheck) → ¬RouterBuilt(s)
 dw.A2.gloss  If a handler source contributes the healthcheck name, the router is never built.
 dw.A2.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "no handler source may suppress or override it"
@@ -170,7 +173,7 @@ dw.A17.origin  io.eventbob.dropwizard/docs/architecture.md §1 "EventBobBundle t
 ```text
 dw.A18  [FOL][HS2]  ∀rc1,rc2. sourceOf(rc1) = sourceOf(rc2) → rc1 = rc2
 dw.A18.gloss  Each remote capability declaration is its own handler source.
-dw.A18.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "Duplicate capability names across all handler sources"; docs/business_use_cases.md "Given two handler sources declare the same capability name"
+dw.A18.origin  docs/business_use_cases.md "Given two handler sources declare the same capability name"
 ```
 
 ## 4. Transformations
@@ -192,12 +195,12 @@ dw.T3.post  (∀n,h. Merged(s',n,h) ↔ Merged(s,n,h) ∨ ∃rc. SuppliedRemote(
 dw.T3.gloss  One remote handler adapter per supplied remote declaration joins the registry under its declared name.
 dw.T3.origin  io.eventbob.dropwizard/docs/architecture.md §2 "then one HttpEventHandlerAdapter per remote capability via RemoteHandlerLoader"
 dw.T4  BuildRouter(s,s') ↔ pre ∧ post
-dw.T4.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ JarsLoaded(s) ∧ Merged(s,healthcheck,hc) ∧ (∀n,h. Bound(s,n,h) → Merged(s,n,h)) ∧ (∀rc. SuppliedRemote(rc) → Merged(s,remoteName(rc),adapterOf(rc))) ∧ ¬DuplicateAcrossSources ∧ ¬(∃x. Offers(x,healthcheck))
+dw.T4.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ JarsLoaded(s) ∧ Merged(s,healthcheck,hc) ∧ (∀n,h. Bound(s,n,h) → Merged(s,n,h)) ∧ (∀rc. SuppliedRemote(rc) → Merged(s,remoteName(rc),adapterOf(rc))) ∧ ¬DuplicateAcrossSources ∧ ¬DuplicateRemote ∧ ¬(∃x. Offers(x,healthcheck))
 dw.T4.post  RouterBuilt(s') ∧ (∀n,h. Registered(s',n,h) ↔ Merged(s,n,h)) ∧ Keeps∖{RouterBuilt, Registered}(s,s')
 dw.T4.gloss  The router is built from the merged registry.
 dw.T4.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "and produces a ready router"
 dw.T5  AbortAssembly(s,s') ↔ pre ∧ post
-dw.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ (¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ ∃x. Offers(x,healthcheck))
+dw.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ (¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ DuplicateRemote ∨ ∃x. Offers(x,healthcheck))
 dw.T5.post  AssemblyAborted(s') ∧ ((∃x. Supplied(x)) → LoaderClosed(s') ∧ ∀l. Closed(s',l) ↔ Closed(s,l) ∨ ∃j. CreatedFor(s,l,j)) ∧ (¬(∃x. Supplied(x)) → Keeps_LoaderClosed(s,s') ∧ Keeps_Closed(s,s')) ∧ Keeps∖{AssemblyAborted, LoaderClosed, Closed}(s,s')
 dw.T5.gloss  Startup aborts; when a source was supplied, the capabilities JAR loader is closed before the failure is rethrown.
 dw.T5.origin  io.eventbob.dropwizard/docs/architecture.md §2 "on any failure the loader is closed before the failure is rethrown"; io.eventbob.dropwizard/docs/architecture.md §4 "Alternate: no source supplied"
@@ -221,7 +224,10 @@ dw.A19.gloss  A dw transition is a guarded core loading or routing Step, or one 
 dw.A19.origin  io.eventbob.dropwizard/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, dw.T1–dw.T6; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → dw.T8
 dw.A20  [FOL]  ∀s. InvalidJars → ¬RouterBuilt(s)
 dw.A20.gloss  If loading fails on an invalid supplied capabilities JAR, including one whose classes are all skipped, the router is never built; InvalidJars is read under dw.M2.
-dw.A20.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loading fails → the capabilities JAR loader aborts"; io.eventbob.dropwizard/docs/domain_spec.md §2 "loads them, detects duplicate capability names, and produces a ready router"
+dw.A20.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loading fails → the capabilities JAR loader aborts"; io.eventbob.dropwizard/docs/domain_spec.md §2 "loads them, rejects capability names repeated across handler sources, and produces a ready router"
+dw.A21  [FOL]  ∀s. DuplicateRemote → ¬RouterBuilt(s)
+dw.A21.gloss  If two remote capability declarations share a name, the router is never built.
+dw.A21.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "No two capability declarations may carry the same capability name, whether they come from one handler source"; "The remote loader rejects a name repeated within its remote capability declarations"
 ```
 
 ## 5. Observations
@@ -229,18 +235,18 @@ dw.A20.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loading fails �
 [ground] fixes its states as constants; it may quantify over any sort except State. [∀ code-read] starts with ∀.
 
 ```text
-dw.O1  [∀ code-read]  ∀s,rc1,rc2. RouterBuilt(s) ∧ SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ rc1 ≠ rc2 ∧ remoteName(rc1) = remoteName(rc2) → ¬Registered(s,remoteName(rc1),adapterOf(rc1)) ∨ ¬Registered(s,remoteName(rc2),adapterOf(rc2))
+dw.O1  [∀ code-read]  ∀s. DuplicateRemote → ¬RouterBuilt(s)
 dw.O1.subject  io.eventbob.dropwizard.loader.RemoteHandlerLoader#loadHandlers
 dw.O1.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/loader/RemoteHandlerLoader.java
-dw.O1.token  handlers.put(capability.name()
+dw.O1.token  uris.putIfAbsent(capability.name(), capability.uri())
 dw.O1.check  code-read
-dw.O1.gloss  loadHandlers creates a new adapter per declaration and puts it in a map keyed by name; a later declaration with an equal name replaces the earlier adapter and raises nothing.
-dw.O2  [∀ code-read]  ∀s,s'. AbortAssembly(s,s') → ¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ (∃x. Offers(x,healthcheck)) ∨ (∃n,rc. Offers(jarSource,n) ∧ SuppliedRemote(rc) ∧ remoteName(rc) = n) ∨ RouterBuilt(s) ∨ AssemblyAborted(s)
+dw.O1.gloss  loadHandlers keeps the first URI per name; on a repeated name it throws IllegalStateException("Duplicate capability: <name> (<uri1>, <uri2>)") before it returns a map, so EventBobBundle never reaches the router build.
+dw.O2  [∀ code-read]  ∀s,s'. AbortAssembly(s,s') → ¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ (∃x. Offers(x,healthcheck)) ∨ (∃n,rc. Offers(jarSource,n) ∧ SuppliedRemote(rc) ∧ remoteName(rc) = n) ∨ DuplicateRemote ∨ RouterBuilt(s) ∨ AssemblyAborted(s)
 dw.O2.subject  io.eventbob.dropwizard.EventBobBundle#eventBob
 dw.O2.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
 dw.O2.token  allHandlers.putIfAbsent(entry.getKey(), entry.getValue()) != null
 dw.O2.check  code-read
-dw.O2.gloss  eventBob throws when no source is supplied, when an earlier call has already built the router or aborted (single-use IllegalStateException), when JAR loading fails, or when register rejects a name already in the merged map. The JAR map and the remote map each arrive with one entry per name, so only a clash with the healthcheck or between the two maps reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
+dw.O2.gloss  eventBob throws when no source is supplied, when an earlier call has already built the router or aborted (single-use IllegalStateException), when JAR loading fails, when RemoteHandlerLoader rejects a repeated remote name, or when register rejects a name already in the merged map. The JAR loader and the remote loader each reject a repeated name, so only a clash with the healthcheck or between the two maps reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
 dw.O3  [∀ code-read]  ∀s,s'. (∃j. ScanJarForHandlers(s,s',j)) ∨ RegisterRemoteCapabilities(s,s') → Merged(s,healthcheck,hc)
 dw.O3.subject  io.eventbob.dropwizard.EventBobBundle#loadAllHandlers
 dw.O3.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
@@ -283,6 +289,12 @@ dw.O9.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBob
 dw.O9.token  eb.close();
 dw.O9.check  test EventBobBundleTest#stop_closesEventBobBeforeTheCapabilitiesJarLoader
 dw.O9.gloss  s1, s2: successive states of one Managed.stop() call; EventBob.close() returns before the capabilities JAR loader is closed.
+dw.O10  [ground]  SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ rc1 ≠ rc2 ∧ remoteName(rc1) = remoteName(rc2) ∧ ¬RouterBuilt(s1)
+dw.O10.subject  io.eventbob.dropwizard.loader.RemoteHandlerLoader#loadHandlers
+dw.O10.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/loader/RemoteHandlerLoader.java
+dw.O10.token  "Duplicate capability: " + capability.name()
+dw.O10.check  test EventBobBundleTest#shouldThrowOnDuplicateRemoteCapabilities
+dw.O10.gloss  rc1, rc2: two remote declarations named "dup" with different URIs and no capabilities JAR; eventBob throws IllegalStateException with a message containing "Duplicate capability: dup"; s1 is the state after that call.
 ```
 
 ## 6. Export
@@ -292,7 +304,7 @@ dw.X1  sorts RemoteCapability, Source, Type
 dw.X2  funcs remoteName, adapterOf, sourceOf
 dw.X3  consts jarSource, healthcheck, hc, EventBobBundle, Managed
 dw.X4  preds SuppliedJar, SuppliedRemote, Implements, Merged, RouterBuilt, AssemblyAborted, ServerStarted, HttpReplied, StepDw
-dw.X5  defs Offers (dw.V20), Supplied (dw.V21), DuplicateAcrossSources (dw.V22), JarsLoaded (dw.V23), F_dw and KeepsDw (dw.V25)
+dw.X5  defs Offers (dw.V20), Supplied (dw.V21), DuplicateAcrossSources (dw.V22), DuplicateRemote (dw.V28), JarsLoaded (dw.V23), F_dw and KeepsDw (dw.V25)
 dw.X6  Steps RegisterHealthcheck (dw.T1), RegisterJarCapabilities (dw.T2), RegisterRemoteCapabilities (dw.T3), BuildRouter (dw.T4), AbortAssembly (dw.T5), StartServer (dw.T6), ReplyOverHttp (dw.T7), StopLibrary (dw.T8)
 dw.X7  composites AssembleMicrolith (dw.V26), ProcessInboundHttpEvent (dw.V27)
 dw.X8  sentence dw.A1
@@ -312,6 +324,7 @@ dw.X21  sentence [HS1] dw.A17
 dw.X22  sentence [HS2] dw.A18
 dw.X23  sentence dw.A19
 dw.X24  sentence dw.A20
+dw.X25  sentence dw.A21
 ```
 
 ## 7. Mappings
