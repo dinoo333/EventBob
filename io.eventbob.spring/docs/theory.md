@@ -278,6 +278,12 @@ spring.O12.file  io.eventbob.spring/src/main/java/io/eventbob/spring/loader/Remo
 spring.O12.token  "Duplicate capability: " + capability.name()
 spring.O12.check  test EventBobConfigTest#shouldThrowOnDuplicateRemoteCapabilities
 spring.O12.gloss  rc1, rc2: two remote declarations named "dup" with different URIs and no capabilities JAR; eventBob wraps the loader failure in IllegalStateException("Handler loading failed:..."), whose message contains "Duplicate capability: dup"; s1 is the state after that call.
+spring.O13  [∀ code-read]  ∀s,t,u,e,rc. Registered(s,target(e),adapterOf(rc)) ∧ RouteEvent.begin(s,t,e) ∧ Step*(t,u) ∧ ¬InFlight(u,e) → Fails(s,e) ∨ ∃r. Routes(s,e,r)
+spring.O13.subject  io.eventbob.spring.adapter.HttpEventHandlerAdapter#parseResponse
+spring.O13.file  io.eventbob.spring/src/main/java/io/eventbob/spring/adapter/HttpEventHandlerAdapter.java
+spring.O13.token  if (status >= 400 && status < 500) {
+spring.O13.check  test HttpEventHandlerAdapterTest#shouldThrowEventHandlingExceptionOn404
+spring.O13.gloss  A routing to a remote handler adapter that ends fails or completes with an event; it never completes with no event. parseResponse throws EventHandlingException for HTTP status 400 and above, so the routing fails (Fails). For a status below 400 it returns the event decoded from the body, an error envelope included, and throws when the body does not decode; a body "null" decodes to no DTO, and the NullPointerException that follows is wrapped by SyncForwardingEventHandler#handle into an EventHandlingException. sendToTarget throws on a network error. The httpClient bean of EventBobConfig and the HttpRequest of buildRequest set no timeout, so a silent endpoint keeps the routing in flight. The routing may be delegated (core.V50). No symbol carries the HTTP status. The cited test drives a WireMock endpoint, not a router.
 ```
 
 ## 6. Export

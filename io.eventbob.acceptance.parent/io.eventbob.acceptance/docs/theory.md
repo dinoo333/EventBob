@@ -16,13 +16,22 @@ acc.I3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <des
 ```text
 acc.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18 [test-scope, evidence-only]
 acc.U1.gloss  acc reaches core only through test-scope dependencies on Dropwizard and Spring microliths, which depend on io.eventbob.dropwizard or io.eventbob.spring, which depend on io.eventbob.core; acc uses core symbols as evidence only.
-acc.U1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.example.microlith.dw.echo, io.eventbob.acceptance.broken.dw, io.eventbob.example.microlith.spring.echo and io.eventbob.acceptance.broken.spring, test scope
+acc.U1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.example.microlith.dw.echo, io.eventbob.example.microlith.dw.upper, io.eventbob.acceptance.broken.dw, io.eventbob.example.microlith.spring.echo, io.eventbob.example.microlith.spring.upper and io.eventbob.acceptance.broken.spring, test scope
 acc.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20, dw.X23 and dw.X24 [test-scope, evidence-only]
 acc.U2.gloss  acc reaches dw only through test-scope dependencies on Dropwizard microliths (io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml); the alternatives dw.X21 and dw.X22 are not imported, and no acc Observation depends on them.
-acc.U2.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.example.microlith.dw.echo and io.eventbob.acceptance.broken.dw, test scope
+acc.U2.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.example.microlith.dw.echo, io.eventbob.example.microlith.dw.upper and io.eventbob.acceptance.broken.dw, test scope
 acc.U3  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17, spring.X20 and spring.X21 [test-scope, evidence-only]
 acc.U3.gloss  acc reaches spring only through test-scope dependencies on Spring microliths (io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml); the alternatives spring.X18 and spring.X19 are not imported, and no acc Observation depends on them.
-acc.U3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.example.microlith.spring.echo and io.eventbob.acceptance.broken.spring, test scope
+acc.U3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.example.microlith.spring.echo, io.eventbob.example.microlith.spring.upper and io.eventbob.acceptance.broken.spring, test scope
+acc.U4  brdw: io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/docs/theory.md, Export brdw.X2 [test-scope, evidence-only]
+acc.U4.gloss  acc names the capabilities JAR paths of the broken Dropwizard application only to state what its image copies there (acc.O39).
+acc.U4.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.acceptance.broken.dw, test scope
+acc.U5  brsp: io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/docs/theory.md, Export brsp.X2 [test-scope, evidence-only]
+acc.U5.gloss  acc names the capabilities JAR paths of the broken Spring application only to state what its image copies there (acc.O40).
+acc.U5.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.acceptance.broken.spring, test scope
+acc.U6  caps: io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/docs/theory.md, Export caps.X1 [test-scope, evidence-only]
+acc.U6.gloss  acc names the classifier JARs of io.eventbob.acceptance.capabilities only to state that the broken images copy them (acc.O39, acc.O40).
+acc.U6.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.acceptance.capabilities, test scope
 ```
 
 ## 2. Signature
@@ -132,7 +141,7 @@ acc.A0  none: acc states no axiom over the imported signature; its only axiom is
 acc.T0  none: acc defines no Transformation
 acc.A1  [FOL][closed-world]  ∀s,s'. StepAcc(s,s') ↔ ⊥
 acc.A1.gloss  StepAcc, the transition relation of acc, is empty; it is distinct from core Step, StepDw and StepSpring, which core.A25, dw.A19 and spring.A16 fix within each run.
-acc.A1.origin  acc.T0: acc has no use case of its own; io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <description> "Test-only module: no production (src/main) sources"
+acc.A1.origin  method: transition closure of a module without a use case of its own (acc.T0); io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <description> "Test-only module: no production (src/main) sources"
 ```
 
 ## 5. Observations
@@ -368,6 +377,18 @@ acc.O38.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java
 acc.O38.token  assertThat(inFlight).isNotDone();
 acc.O38.check  test ShutDownMicrolithAcceptanceTest#inFlightWork_completesWithinShutdownGracePeriod
 acc.O38.gloss  The Spring run is realized by SpringShutDownMicrolithAcceptanceTest; a request to the slow capability is in flight when the stop signal arrives; its reply arrives with status 200 and the slow payload, and the process stops within the stop timeout without being killed, which no symbol carries.
+acc.O39  [ground]  brdJarFailing = capsJarFailing ∧ brdJarSlow = capsJarSlow ∧ brdJarUnloadable = capsJarUnloadable ∧ brdJarEmpty = capsJarEmpty
+acc.O39.subject  io.eventbob.acceptance.support.Images#dwEchoBroken
+acc.O39.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/support/Images.java
+acc.O39.token  return jarImage(path("eventbob.acceptance.dwEchoBrokenJar"), BROKEN_MICROLITH_JARS,
+acc.O39.check  code-read
+acc.O39.gloss  No run constant: the broken Dropwizard image serves every broken Dropwizard run. dwEchoBroken copies each JAR of BROKEN_MICROLITH_JARS to /capabilities/<name>.jar. FAILING, SLOW, UNLOADABLE and EMPTY read system properties that the failsafe configuration of io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml sets to the failing, slow, unloadable and empty classifier JARs of io.eventbob.acceptance.capabilities.
+acc.O40  [ground]  brsJarFailing = capsJarFailing ∧ brsJarSlow = capsJarSlow ∧ brsJarUnloadable = capsJarUnloadable ∧ brsJarEmpty = capsJarEmpty
+acc.O40.subject  io.eventbob.acceptance.support.Images#springEchoBroken
+acc.O40.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/support/Images.java
+acc.O40.token  return jarImage(path("eventbob.acceptance.springEchoBrokenJar"), BROKEN_MICROLITH_JARS);
+acc.O40.check  code-read
+acc.O40.gloss  No run constant: the broken Spring image serves every broken Spring run. springEchoBroken copies the same JARs to the same paths as dwEchoBroken (acc.O39).
 ```
 
 ## 6. Export
@@ -380,7 +401,7 @@ acc.X2  consts M_boot_sp, M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, 
 ## 7. Mappings
 
 ```text
-acc.M0  none: acc uses the core, dw and spring symbols of acc.U1–acc.U3 under their own names; each run constant reads them in the signature of its own structure (acc.V1–acc.V30)
+acc.M0  none: acc uses the core, dw, spring, brdw, brsp and caps symbols of acc.U1–acc.U6 under their own names; each run constant reads them in the signature of its own structure (acc.V1–acc.V30)
 ```
 
 ## 8. Scenarios
