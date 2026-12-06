@@ -295,6 +295,12 @@ dw.O10.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/loader/
 dw.O10.token  "Duplicate capability: " + capability.name()
 dw.O10.check  test EventBobBundleTest#shouldThrowOnDuplicateRemoteCapabilities
 dw.O10.gloss  rc1, rc2: two remote declarations named "dup" with different URIs and no capabilities JAR; eventBob throws IllegalStateException with a message containing "Duplicate capability: dup"; s1 is the state after that call.
+dw.O11  [∀ code-read]  ∀s,t,u,e,rc. Registered(s,target(e),adapterOf(rc)) ∧ RouteEvent.begin(s,t,e) ∧ Step*(t,u) ∧ ¬InFlight(u,e) → Fails(s,e) ∨ ∃r. Routes(s,e,r)
+dw.O11.subject  io.eventbob.dropwizard.adapter.HttpEventHandlerAdapter#parseResponse
+dw.O11.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/adapter/HttpEventHandlerAdapter.java
+dw.O11.token  if (status >= 400 && status < 500) {
+dw.O11.check  test HttpEventHandlerAdapterTest#shouldThrowEventHandlingExceptionOn404
+dw.O11.gloss  A routing to a remote handler adapter that ends fails or completes with an event; it never completes with no event. parseResponse throws EventHandlingException for HTTP status 400 and above, so the routing fails (Fails). For a status below 400 it returns the event decoded from the body, an error envelope included, and throws when the body does not decode; a body "null" decodes to no DTO, and the NullPointerException that follows is wrapped by SyncForwardingEventHandler#handle into an EventHandlingException. sendToTarget throws on a network error. The HttpClient of EventBobBundle#httpClient and the HttpRequest of buildRequest set no timeout, so a silent endpoint keeps the routing in flight. The routing may be delegated (core.V50). No symbol carries the HTTP status. The cited test drives a WireMock endpoint, not a router.
 ```
 
 ## 6. Export

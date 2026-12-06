@@ -33,10 +33,10 @@ prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under
 prod.U1.origin  pom.xml <module> io.eventbob.core
 prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X25; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
 prod.U2.origin  pom.xml <module> io.eventbob.dropwizard
-prod.U3  acc: io.eventbob.acceptance.parent/io.eventbob.acceptance/docs/theory.md, Export acc.X1–acc.X2 [evidence-only], under the Mappings of §7
-prod.U3.gloss  The root <modules> lists the aggregator io.eventbob.acceptance.parent, which has no theory; its <modules> lists io.eventbob.acceptance. A <parent> link is not an import.
-prod.U3.origin  pom.xml <module> io.eventbob.acceptance.parent; io.eventbob.acceptance.parent/pom.xml <module> io.eventbob.acceptance
-prod.U4  not imported: io.eventbob.example, a member of the root <modules> without a theory
+prod.U3  accp: io.eventbob.acceptance.parent/docs/theory.md, Export accp.X1–accp.X4, the pass-through of its members' Exports; accp.X4, which is acc.X1–acc.X2, [evidence-only]; under the Mappings of §7
+prod.U3.gloss  The root <modules> lists the aggregator io.eventbob.acceptance.parent, whose theory accp passes through the Exports of io.eventbob.acceptance and of the acceptance fixtures. The product reads acc.X1–acc.X2 as evidence only, as accp does. A <parent> link is not an import.
+prod.U3.origin  pom.xml <module> io.eventbob.acceptance.parent
+prod.U4  ex: io.eventbob.example/docs/theory.md, Export ex.X1–ex.X7, the pass-through of its members' Exports, under the Mappings of §7
 prod.U4.origin  pom.xml <module> io.eventbob.example
 prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X22; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
 prod.U5.origin  pom.xml <module> io.eventbob.spring
@@ -50,9 +50,9 @@ prod.U5.origin  pom.xml <module> io.eventbob.spring
 prod.V1  sort Module
 prod.V1.gloss  a Maven module of this reactor
 prod.V1.origin  docs/architecture.md §1 "The system is composed of Maven modules"
-prod.V2  const mParent, mCore, mSpring, mDw, mExample, mAccParent, mAcc, mDwEcho, mSpringEcho, mEcho : Module
-prod.V2.gloss  in order, io.eventbob.parent, io.eventbob.core, io.eventbob.spring, io.eventbob.dropwizard, io.eventbob.example, io.eventbob.acceptance.parent, io.eventbob.acceptance, io.eventbob.example.microlith.dw.echo, io.eventbob.example.microlith.spring.echo, io.eventbob.example.echo: the pilot subset of the module graph
-prod.V2.origin  method: one constant per module of the pilot subset, named by its pom.xml <artifactId>
+prod.V2  const mParent, mCore, mSpring, mDw, mExample, mAccParent, mAcc, mDwEcho, mSpringEcho, mEcho, mLower, mUpper, mDwUpper, mSpringUpper, mAccBrokenCommon, mAccBrokenDw, mAccBrokenSpring, mAccDecoyUpper, mAccCapabilities : Module
+prod.V2.gloss  in order, io.eventbob.parent, io.eventbob.core, io.eventbob.spring, io.eventbob.dropwizard, io.eventbob.example, io.eventbob.acceptance.parent, io.eventbob.acceptance, io.eventbob.example.microlith.dw.echo, io.eventbob.example.microlith.spring.echo, io.eventbob.example.echo, io.eventbob.example.lower, io.eventbob.example.upper, io.eventbob.example.microlith.dw.upper, io.eventbob.example.microlith.spring.upper, io.eventbob.acceptance.broken.common, io.eventbob.acceptance.broken.dw, io.eventbob.acceptance.broken.spring, io.eventbob.acceptance.decoy.upper, io.eventbob.acceptance.capabilities: every module of the reactor
+prod.V2.origin  method: one constant per module of the reactor, named by its pom.xml <artifactId>
 prod.V3  sort Layer
 prod.V3.gloss  an architectural layer
 prod.V3.origin  docs/architecture.md §1 "a framework-agnostic domain core, reusable Spring Boot and Dropwizard infrastructure libraries, concrete deployable microlith applications, and capabilities JARs"
@@ -435,6 +435,18 @@ prod.O21.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/adapt
 prod.O21.token  .build();
 prod.O21.check  code-read
 prod.O21.gloss  toEvent builds through Event.builder(); build() runs Event#reqNonBlank, which throws IllegalArgumentException for a null or blank source or target; EventResource#processEvent calls toEvent before the router and catches nothing. The blank-target case has no symbol.
+prod.O22  [ground]  Dep(mAccBrokenDw,mDw)
+prod.O22.subject  io.eventbob.acceptance.broken.dw#dependencies
+prod.O22.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/pom.xml
+prod.O22.token  <artifactId>io.eventbob.dropwizard</artifactId>
+prod.O22.check  config
+prod.O22.gloss  The dependency on io.eventbob.dropwizard has compile scope.
+prod.O23  [ground]  Dep(mAccBrokenSpring,mSpring)
+prod.O23.subject  io.eventbob.acceptance.broken.spring#dependencies
+prod.O23.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/pom.xml
+prod.O23.token  <artifactId>io.eventbob.spring</artifactId>
+prod.O23.check  config
+prod.O23.gloss  The dependency on io.eventbob.spring has compile scope.
 ```
 
 ## 6. Export
@@ -452,8 +464,8 @@ prod.M3  core Declares and the product version: ∀m,c,n. Declares[m](c,n) ↔ �
 prod.M4  dw: indexed import as in prod.M1 for the symbols of dw.X2–dw.X7; shared, not indexed: the sorts of dw.X1, the consts healthcheck, EventBobBundle and Managed, and the pred Implements, which denote code constants common to every Dropwizard-hosted microlith
 prod.M5  dw sentences dw.X8–dw.X20 and dw.X23–dw.X25 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
 prod.M6  dw unmapped: none
-prod.M7  acc: each const M_k of acc.X1 ↦ the Microlith constant M_k, with DwHosted(M_k); each const M_k of acc.X2 ↦ the Microlith constant M_k, with SpringHosted(M_k); an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
-prod.M7.gloss  Each acc.X1 run is a run of a Dropwizard host application (acc.V1–acc.V15 origins); each acc.X2 run is a run of a Spring host application (acc.V16–acc.V30 origins).
+prod.M7  acc, through accp: each const M_k of acc.X1–acc.X2 ↦ the Microlith constant M_k, with HostedBy(M_k,a) for the host module a of its run: a = mDwEcho for M_boot, M_health, M_invert, M_echoUpper, M_decoy404, M_decoy500, M_decoyUnreachable, M_decoyDelayed and M_stop; a = mAccBrokenDw for M_capFail, M_unloadable, M_dup, M_noCaps, M_emptyJar and M_slow; a = mSpringEcho for M_boot_sp, M_health_sp, M_invert_sp, M_echoUpper_sp, M_decoy404_sp, M_decoy500_sp, M_decoyUnreachable_sp, M_decoyDelayed_sp and M_stop_sp; a = mAccBrokenSpring for M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, M_emptyJar_sp and M_slow_sp; an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
+prod.M7.gloss  Each run starts the application that its acceptance image names (acc.V1–acc.V30 origins). In a run beside an upper or decoy upper process, M_k is the structure of the echo application, which receives the requests. DwHosted(M_k) follows by prod.V12 from prod.O10 or prod.O22; SpringHosted(M_k) follows by prod.V50 from prod.O11 or prod.O23. The sentences of the dwecho and specho theories stay unmapped (prod.M42); the broken runs meet their brdw and brsp structures by prod.M43.
 prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote, DuplicateRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterHealthcheck, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21, dw.X25 ↔ spring.X22
 prod.M8.gloss  docs/domain_spec.md §3 names one HTTP Integration context with two interchangeable realizations. A pair is one symbol, read in the theory of m's host (prod.V13); each Step keeps its own host's fluents in its frame. Wire Transfer Object and Handling Failure name no dw or spring Export symbol. Pairs with different content are in prod.M35, symbols without a twin in prod.M36. A failed Mapping is a parity finding, not a split context.
 prod.M8.origin  docs/domain_spec.md §3 "two interchangeable technology realizations, Spring and Dropwizard"
@@ -560,6 +572,28 @@ prod.M38.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "The 
 prod.M39  bridge  ∀m. SpringHosted(m) → (SourcesAvailable(m) ↔ ∃x. Supplied[m](x))
 prod.M39.gloss  The handler sources of a Spring-hosted microlith are available when at least one is supplied.
 prod.M39.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "Scenario: all sources available then the framework runtime initialises"; io.eventbob.spring/docs/architecture.md §1 "Each may be absent or empty, but at least one must be supplied"
+```
+
+### Example theories
+
+```text
+prod.M40  ex: the Name constants nEcho, nInvert, nLower and nUpper of echo.X1, lower.X1, upper.X1, specho.X1, spupper.X1, dwecho.X1 and dwupper.X1: constants of one name are one symbol, shared and not indexed, like healthcheck (prod.M4)
+prod.M40.gloss  Each constant denotes one capability name literal, "echo", "invert", "lower" or "upper", in every theory that declares it.
+prod.M41  ex: the Jar, Class and RemoteCapability constants of echo.X1, lower.X1, upper.X1, specho.X1, spupper.X1, dwecho.X1 and dwupper.X1, and HandledByEcho (echo.X2), are indexed per structure: each has the image c[m] at microlith m (prod.V13)
+prod.M41.gloss  A capabilities JAR, a handler class or a remote capability declaration is an element of one microlith's structure; two theories that name the same path or class do not identify the elements.
+prod.M42  ex unmapped: the sentences specho.X2–specho.X5, dwecho.X2–dwecho.X5 and dwupper.X2–dwupper.X4
+```
+
+### Acceptance theories
+
+```text
+prod.M43  accp: each run const of brdw.X1 ↦ the acc run of the same BrokenMode: M_brdDup ↦ M_dup, M_brdCapFail ↦ M_capFail, M_brdUnloadable ↦ M_unloadable, M_brdSlow ↦ M_slow, M_brdNoCaps ↦ M_noCaps, M_brdEmptyJar ↦ M_emptyJar; each run const of brsp.X1 ↦ its Spring twin: M_brsDup ↦ M_dup_sp, M_brsCapFail ↦ M_capFail_sp, M_brsUnloadable ↦ M_unloadable_sp, M_brsSlow ↦ M_slow_sp, M_brsNoCaps ↦ M_noCaps_sp, M_brsEmptyJar ↦ M_emptyJar_sp; a brdw or brsp Observation M ⊨ φ ↦ φ[M_k] for the image M_k of M; a brdw or brsp Observation without a run constant ↦ φ[M_k] at each of those M_k
+prod.M43.gloss  Each acc broken run starts the broken application under one BrokenMode (origins of acc.V2–acc.V6, acc.V15, acc.V17–acc.V21 and acc.V30), and each brdw or brsp run constant names a run under that mode. Their Observations state only what the mode fixes, so they hold at the acc run.
+prod.M44  accp: the Name constants nFailing, nSlow and nUnloadable of caps.X1 are shared and not indexed, as in prod.M40; the Jar and Class constants of brdw.X2, brsp.X2 and caps.X1 are indexed per structure, as in prod.M41
+prod.M44.gloss  A path constant of brdw or brsp and a classifier JAR constant of caps are not identified: no Maven edge links the broken applications to io.eventbob.acceptance.capabilities.
+prod.M45  accp unmapped: none
+prod.M46  accp: acc.O39 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw); acc.O40 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenSpring) (prod.M7); each of caps.O1–caps.O10 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw) or HostedBy(M_k,mAccBrokenSpring)
+prod.M46.gloss  acc.O39 and acc.O40 name no run: each broken image copies the classifier JARs of io.eventbob.acceptance.capabilities to the paths that brdw and brsp name. In each broken run, a path constant and the classifier JAR constant of one name thus denote one JAR; prod.M44 keeps them apart as symbols only. The caps Observations state the content of those JARs and the behaviour of their classes, so they hold in every broken run, whichever JARs its mode supplies.
 ```
 
 ## 8. Scenarios
