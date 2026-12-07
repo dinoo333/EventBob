@@ -76,6 +76,38 @@ public final class AspectsConfiguration {
     return Optional.empty();
   }
 
+  /**
+   * Checks that every interceptor name an aspect lists is known, in declared order.
+   *
+   * @param knownNames the names of the loaded interceptors
+   * @throws IllegalStateException at the first aspect that lists an unknown interceptor name
+   */
+  void requireKnownInterceptorNames(Set<String> knownNames) {
+    int number = 0;
+    for (CompiledAspect aspect : aspects) {
+      number++;
+      for (String name : aspect.interceptorNames()) {
+        if (!knownNames.contains(name)) {
+          throw new IllegalStateException(
+              "Aspect " + number + " lists unknown interceptor name: " + name);
+        }
+      }
+    }
+  }
+
+  /**
+   * Returns every interceptor name some aspect lists.
+   *
+   * @return the listed interceptor names
+   */
+  Set<String> listedInterceptorNames() {
+    Set<String> listed = new HashSet<>();
+    for (CompiledAspect aspect : aspects) {
+      listed.addAll(aspect.interceptorNames());
+    }
+    return listed;
+  }
+
   private static CompiledAspect compile(int number, Aspect aspect) {
     if (aspect == null) {
       throw new IllegalArgumentException("Aspect " + number + " is null");

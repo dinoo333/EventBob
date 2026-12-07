@@ -65,13 +65,15 @@ classDiagram
 
     class HandlerLoader {
         <<interface>>
-        +static HandlerLoader jarLoader(Collection~Path~)
+        +static HandlerLoader jarLoader(Collection~Path~, AspectsConfiguration, Map~String,EventHandler~)
         +Map~String,EventHandler~ loadHandlers()
         +void close()
     }
 
     class JarHandlerLoader {
         -Collection~Path~ jarPaths
+        -AspectsConfiguration aspects
+        -Map~String,EventHandler~ builtInCapabilities
         -List~CapabilitiesJarClassLoader~ classLoaders
         +Map~String,EventHandler~ loadHandlers()
         +void close()

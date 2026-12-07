@@ -2,6 +2,7 @@ package io.eventbob.dropwizard;
 
 import static io.eventbob.core.TestCapabilitiesJars.capabilitiesJar;
 import static io.eventbob.core.TestCapabilitiesJars.handlerSource;
+import static io.eventbob.core.TestCapabilitiesJars.interceptorSource;
 import static io.eventbob.core.TestCapabilitiesJars.jar;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -92,7 +93,7 @@ class EventBobBundleTest {
   }
 
   @Test
-  void shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes() {
+  void shouldThrowWhenJarContributesNeitherCapabilityNorInterceptor() {
     Path emptyJar = jar(tempDir.resolve("empty.jar"), Map.of());
     List<RemoteCapability> remoteCapabilities = List.of(
         new RemoteCapability("remote-echo", URI.create("http://localhost:9000"))
@@ -101,7 +102,29 @@ class EventBobBundleTest {
 
     assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("Capabilities JAR contributes no capability: " + emptyJar);
+        .hasMessage("JAR contributes neither a capability nor an interceptor: " + emptyJar);
+  }
+
+  @Test
+  void shouldStartWithInterceptorOnlyJarBesideCapabilityJar() throws Exception {
+    Path interceptorJar = interceptorOnlyJar();
+    Path jar = capabilityJar("jar-echo", "\"jar:\" + event.getPayload()");
+    EventBobBundle bundle = new EventBobBundle(List.of(interceptorJar, jar), null);
+
+    EventBob eventBob = bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient());
+
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+    assertThat(process(eventBob, "healthcheck", null)).isEqualTo(true);
+    eventBob.close();
+  }
+
+  @Test
+  void shouldThrowWhenOnlyInterceptorJarsAndNoRemote() {
+    EventBobBundle bundle = new EventBobBundle(List.of(interceptorOnlyJar()), null);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(NO_CAPABILITIES_SUPPLIED);
   }
 
   @Test
@@ -243,6 +266,16 @@ class EventBobBundleTest {
     return capabilitiesJar(tempDir, capability + ".jar", Map.of(
         "fxdw.JarCapability", handlerSource("fxdw.JarCapability",
             "@io.eventbob.core.Capability(\"" + capability + "\")", "", payload)));
+  }
+
+  /**
+   * A JAR that contributes one interceptor and no capability.
+   */
+  private Path interceptorOnlyJar() {
+    return capabilitiesJar(tempDir, "interceptors.jar", Map.of(
+        "fxdwi.Mark", interceptorSource("fxdwi.Mark",
+            "@io.eventbob.core.InterceptorName(\"mark\")", "",
+            "\"mark:\" + next.proceed().getPayload()")));
   }
 
   /**

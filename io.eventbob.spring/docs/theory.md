@@ -44,8 +44,8 @@ spring.V5.gloss  the handler source that declaration rc belongs to
 spring.V5.origin  io.eventbob.spring/docs/domain_spec.md §1 "two handler sources — capabilities JARs and remote capability declarations"
 
 spring.V6  const jarSource : Source
-spring.V6.gloss  the capabilities JAR paths, as a handler source
-spring.V6.origin  io.eventbob.spring/docs/architecture.md §2 "the wiring configuration receives capabilities JAR paths and remote capability declarations via constructor injection"
+spring.V6.gloss  the JAR paths, as a handler source
+spring.V6.origin  io.eventbob.spring/docs/architecture.md §2 "the wiring configuration receives JAR paths and remote capability declarations via constructor"
 
 spring.V7  const healthcheck : Name
 spring.V7.gloss  the capability name of the healthcheck capability
@@ -56,12 +56,12 @@ spring.V8.gloss  the healthcheck handler instance
 spring.V8.origin  io.eventbob.spring/docs/architecture.md §3 "Healthcheck handler: implements the handler integration contract"
 
 spring.V9  pred SuppliedJar ⊆ Jar
-spring.V9.gloss  JAR j is among the capabilities JAR paths given to the wiring configuration
-spring.V9.origin  io.eventbob.spring/docs/domain_spec.md §5 "capabilities JAR locations and remote capability declarations may each be"
+spring.V9.gloss  JAR j is among the JAR paths given to the wiring configuration, whatever it contributes
+spring.V9.origin  io.eventbob.spring/docs/domain_spec.md §5 "JAR locations and remote capability declarations may each be"
 
 spring.V10  pred SuppliedRemote ⊆ RemoteCapability
 spring.V10.gloss  declaration rc is among the remote capability declarations given to the wiring configuration
-spring.V10.origin  io.eventbob.spring/docs/domain_spec.md §5 "capabilities JAR locations and remote capability declarations may each be"
+spring.V10.origin  io.eventbob.spring/docs/domain_spec.md §5 "JAR locations and remote capability declarations may each be"
 
 spring.V11  pred Merged ⊆ State × Name × Handler
 spring.V11.gloss  in state s, the wiring configuration's single capability registry maps name n to handler h
@@ -73,7 +73,7 @@ spring.V12.origin  io.eventbob.spring/docs/domain_spec.md §5 "must cause a hard
 
 spring.V13  pred AssemblyAborted ⊆ State
 spring.V13.gloss  by state s, startup has aborted
-spring.V13.origin  io.eventbob.spring/docs/architecture.md §1 "at least one must be supplied or startup aborts"
+spring.V13.origin  io.eventbob.spring/docs/architecture.md §1 "or a remote capability must be supplied, or startup aborts"
 
 spring.V14  pred HttpReplied ⊆ State × Event × Event
 spring.V14.gloss  by state s, the inbound endpoint has replied to event e with the wire form of event r
@@ -83,16 +83,16 @@ spring.V15  def ∀x,n. Offers(x,n) ↔ (x = jarSource ∧ ∃c,j. SuppliedJar(j
 spring.V15.gloss  handler source x contributes a capability named n
 spring.V15.origin  io.eventbob.spring/docs/domain_spec.md §2 "collects all handler sources, loads them, rejects capability names repeated across handler sources"
 
-spring.V16  def ∀x. Supplied(x) ↔ (x = jarSource ∧ ∃j. SuppliedJar(j)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x)
-spring.V16.gloss  handler source x is supplied: its bean is present and not empty
-spring.V16.origin  io.eventbob.spring/docs/architecture.md §1 "Each may be absent or empty, but at least one must be supplied"
+spring.V16  def ∀x. Supplied(x) ↔ (x = jarSource ∧ ∃c,j,n. SuppliedJar(j) ∧ InJar(c,j) ∧ Declares(c,n)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x)
+spring.V16.gloss  handler source x supplies a capability: for the JAR paths, some supplied JAR contributes a capability, so a JAR that contributes only interceptors does not count; for remote declarations, the bean is present and not empty
+spring.V16.origin  io.eventbob.spring/docs/architecture.md §1 "but the JARs must contribute a capability or a remote capability must be supplied"; io.eventbob.spring/docs/domain_spec.md §5 "a JAR that contributes only interceptors does not count"
 
 spring.V17  def DuplicateAcrossSources ↔ ∃x,y,n. x ≠ y ∧ Offers(x,n) ∧ Offers(y,n)
 spring.V17.gloss  two distinct handler sources contribute the same capability name
 spring.V17.origin  io.eventbob.spring/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"
 
 spring.V18  def JarsLoaded(s) ↔ DiscoveryComplete(s) ∧ ∀c. Discovered(s,c) → ∃h. Instantiated(s,h) ∧ classOf(h) = c
-spring.V18.gloss  in state s, the capabilities JAR loader has returned its capability map
+spring.V18.gloss  in state s, the JAR loader has returned its capability map: every discovered capability class and interceptor class is instantiated, and the map holds the bound capabilities with the built-in ones (core.V88)
 spring.V18.origin  io.eventbob.spring/docs/architecture.md §4 "wiring configuration invokes the capabilities JAR loader, receives a capability map"
 
 spring.V19  pred StepSpring ⊆ State × State
@@ -103,9 +103,9 @@ spring.V20  def F_spring = {Merged, RouterBuilt, AssemblyAborted, HttpReplied}; 
 spring.V20.gloss  frame abbreviations for spring posts and for core Steps run inside spring
 spring.V20.origin  method: frame abbreviation for §4 posts
 
-spring.V21  def [TC]  ∀s,s'. AssembleMicrolith(s,s') ↔ ∃t1,t2,t3,t4. RegisterHealthcheck(s,t1) ∧ StartMicrolith(t1,t2) ∧ KeepsSpring(t1,t2) ∧ RegisterJarCapabilities(t2,t3) ∧ RegisterRemoteCapabilities(t3,t4) ∧ BuildRouter(t4,s')
-spring.V21.gloss  the successful startup: healthcheck, then JAR loading and registration, then remote registration, then the router
-spring.V21.origin  io.eventbob.spring/docs/domain_spec.md §2 "register the built-in healthcheck, load the capabilities JARs and remote capability maps, detect duplicates, and build the router"
+spring.V21  def [TC]  ∀s,s'. AssembleMicrolith(s,s') ↔ ∃t1,t2,t3. StartMicrolith(s,t1) ∧ KeepsSpring(s,t1) ∧ RegisterJarCapabilities(t1,t2) ∧ RegisterRemoteCapabilities(t2,t3) ∧ BuildRouter(t3,s')
+spring.V21.gloss  the successful startup: JAR loading, which returns the healthcheck with the JAR capabilities, then their registration, remote registration, then the router
+spring.V21.origin  io.eventbob.spring/docs/domain_spec.md §2 "load the JARs with the built-in healthcheck, which the JAR loader returns with the JAR"; "load the remote capability map; detect duplicates; and build the router"
 
 spring.V22  def [TC]  ∀s,s',e,r. ProcessInboundHttpEvent(s,s',e,r) ↔ RouterBuilt(s) ∧ ∃t. RouteInbound(s,t,e,r) ∧ KeepsSpring(s,t) ∧ ReplyOverHttp(t,s',e,r)
 spring.V22.gloss  an inbound event is routed and its result is returned as the reply
@@ -124,19 +124,19 @@ spring.A1.gloss  If two handler sources contribute the same name, the router is 
 spring.A1.origin  io.eventbob.spring/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"; "a duplicate must cause a hard failure before the router is built"
 
 spring.A2  [FOL]  ∀s,x. Offers(x,healthcheck) → ¬RouterBuilt(s)
-spring.A2.gloss  If a handler source contributes the healthcheck name, the router is never built.
+spring.A2.gloss  If a handler source contributes the healthcheck name, the router is never built: the JAR loader rejects such a JAR capability (core.A45, spring.A19), and the wiring configuration such a remote capability.
 spring.A2.origin  io.eventbob.spring/docs/domain_spec.md §5 "no handler source may suppress or override it"
 
-spring.A3  [FOL]  ∀s,n,h. ¬(∃x. Supplied(x)) → ¬RouterBuilt(s) ∧ ¬Merged(s,n,h)
-spring.A3.gloss  If no handler source is supplied, nothing is registered and the router is never built.
-spring.A3.origin  io.eventbob.spring/docs/domain_spec.md §5 "if neither is supplied, startup aborts before anything is loaded"
+spring.A3  [FOL]  ∀s. ¬(∃x. Supplied(x)) → ¬RouterBuilt(s)
+spring.A3.gloss  If the JARs contribute no capability and no remote capability is supplied, the router is never built; the check runs after the JARs are loaded.
+spring.A3.origin  io.eventbob.spring/docs/domain_spec.md §5 "if the JARs contribute no capability and no remote capability is supplied, startup aborts"; "after the JARs are loaded and before the router is built"
 
 spring.A4  [FOL]  ∀x. x = jarSource ∨ ∃rc. x = sourceOf(rc)
-spring.A4.gloss  A handler source is the capabilities JAR paths or a source of remote capability declarations; the healthcheck is none.
+spring.A4.gloss  A handler source is the JAR paths or a source of remote capability declarations; the healthcheck is none.
 spring.A4.origin  io.eventbob.spring/docs/domain_spec.md §5 "the built-in healthcheck does not count as a supplied handler source"
 
 spring.A5  [FOL]  ∀rc. sourceOf(rc) ≠ jarSource
-spring.A5.gloss  No remote capability declaration belongs to the capabilities JAR source.
+spring.A5.gloss  No remote capability declaration belongs to the JAR source.
 spring.A5.origin  io.eventbob.spring/docs/domain_spec.md §1 "two handler sources — capabilities JARs and remote capability declarations"
 
 spring.A6  [FOL]  ∀s. RouterBuilt(s) → Registered(s,healthcheck,hc)
@@ -149,22 +149,22 @@ spring.A7.origin  io.eventbob.spring/docs/domain_spec.md §5 "its registration m
 
 spring.A8  [FOL]  ∀s,n,h. RouterBuilt(s) → (Registered(s,n,h) ↔ Merged(s,n,h))
 spring.A8.gloss  The built router holds exactly the merged registry.
-spring.A8.origin  io.eventbob.spring/docs/domain_spec.md §2 "merges capabilities JAR and remote handler sources, with the healthcheck capability, into a single capability registry and builds the router"
+spring.A8.origin  io.eventbob.spring/docs/domain_spec.md §2 "merges JAR and remote handler sources, with the healthcheck capability, into a single capability registry and builds the router"
 
 spring.A9  [FOL]  ∀s,rc. RouterBuilt(s) ∧ SuppliedRemote(rc) → Registered(s,remoteName(rc),adapterOf(rc))
 spring.A9.gloss  Each supplied remote declaration's adapter is registered under its declared name.
 spring.A9.origin  io.eventbob.spring/docs/architecture.md §2 "each adapter is registered under the declared capability name"
 
 spring.A10  [FOL]  ∀s,n,h. RouterBuilt(s) ∧ Bound(s,n,h) → Registered(s,n,h)
-spring.A10.gloss  Every entry of the capabilities JAR loader's map is registered.
+spring.A10.gloss  Every capability the JAR loader binds is registered; the built-in healthcheck of that map is spring.A6.
 spring.A10.origin  io.eventbob.spring/docs/architecture.md §4 "receives a capability map, registers all entries"
 
 spring.A11  [FOL]  ∀s,l,j. CreatedFor(s,l,j) → SuppliedJar(j)
-spring.A11.gloss  Every isolated class loader belongs to a supplied capabilities JAR.
+spring.A11.gloss  Every isolated class loader belongs to a supplied JAR.
 spring.A11.origin  io.eventbob.spring/docs/architecture.md §5 "this module creates no class loader of its own"
 
 spring.A12  [FOL]  ∀s,l,j. RouterBuilt(s) ∧ CreatedFor(s,l,j) ∧ Closed(s,l) → RouterClosed(s)
-spring.A12.gloss  Once the router is built, a capabilities JAR class loader is closed only after the router is closed.
+spring.A12.gloss  Once the router is built, a JAR's class loader is closed only after the router is closed.
 spring.A12.origin  io.eventbob.spring/docs/domain_spec.md §5 "on teardown it closes the router first"
 
 spring.A13  [FOL]  ∀s,e,r. HttpReplied(s,e,r) → ∃t. Routes(t,e,r)
@@ -191,17 +191,13 @@ spring.A15.origin  docs/business_use_cases.md "Given two handler sources declare
 ## 4. Transformations
 
 ```text
-spring.T1  RegisterHealthcheck(s,s') ↔ pre ∧ post
-spring.T1.pre  (∃x. Supplied(x)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ¬(∃n,h. Merged(s,n,h))
-spring.T1.post  (∀n,h. Merged(s',n,h) ↔ n = healthcheck ∧ h = hc) ∧ Keeps∖{Merged}(s,s')
-spring.T1.gloss  The registry is seeded with the healthcheck.
-spring.T1.origin  io.eventbob.spring/docs/architecture.md §2 "the handler map is seeded with the built-in healthcheck"
+spring.T1  none: retired; the wiring configuration no longer seeds its registry with the healthcheck, which reaches the registry through the JAR loader's map (spring.A19, spring.T2)
 
 spring.T2  RegisterJarCapabilities(s,s') ↔ pre ∧ post
-spring.T2.pre  Merged(s,healthcheck,hc) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ¬Aborted(s) ∧ JarsLoaded(s) ∧ (∀n,h,x. Bound(s,n,h) → ¬Merged(s,n,x))
-spring.T2.post  (∀n,h. Merged(s',n,h) ↔ Merged(s,n,h) ∨ Bound(s,n,h)) ∧ Keeps∖{Merged}(s,s')
-spring.T2.gloss  The capabilities from the JARs join the registry.
-spring.T2.origin  io.eventbob.spring/docs/architecture.md §2 "then the capabilities from the JARs are merged"
+spring.T2.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ¬Aborted(s) ∧ JarsLoaded(s) ∧ (∃x. Supplied(x)) ∧ ¬(∃n,h. Merged(s,n,h))
+spring.T2.post  (∀n,h. Merged(s',n,h) ↔ Bound(s,n,h) ∨ BuiltIn(n,h)) ∧ Keeps∖{Merged}(s,s')
+spring.T2.gloss  After the capability check passes, the JAR loader's map, the capabilities from the JARs with the built-in healthcheck, becomes the registry.
+spring.T2.origin  io.eventbob.spring/docs/architecture.md §2 "building the router loads the capabilities from the JARs, the healthcheck among them"; "then the capabilities from the JARs are merged"
 
 spring.T3  RegisterRemoteCapabilities(s,s') ↔ pre ∧ post
 spring.T3.pre  Merged(s,healthcheck,hc) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ JarsLoaded(s) ∧ (∀n,h. Bound(s,n,h) → Merged(s,n,h)) ∧ (∀rc,x. SuppliedRemote(rc) → ¬Merged(s,remoteName(rc),x))
@@ -216,10 +212,10 @@ spring.T4.gloss  The router is built from the merged registry and exposed.
 spring.T4.origin  io.eventbob.spring/docs/architecture.md §2 "the router is built and exposed"
 
 spring.T5  AbortAssembly(s,s') ↔ pre ∧ post
-spring.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ (¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ DuplicateRemote ∨ ∃x. Offers(x,healthcheck))
+spring.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ((JarsLoaded(s) ∧ ¬(∃x. Supplied(x))) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ DuplicateRemote ∨ ∃x. Offers(x,healthcheck))
 spring.T5.post  AssemblyAborted(s') ∧ LoaderClosed(s') ∧ (∀l. Closed(s',l) ↔ Closed(s,l) ∨ ∃j. CreatedFor(s,l,j)) ∧ Keeps∖{AssemblyAborted, LoaderClosed, Closed}(s,s')
-spring.T5.gloss  Startup aborts and the framework closes the capabilities JAR loader bean, also when no source is supplied, since the router bean depends on it.
-spring.T5.origin  io.eventbob.spring/docs/architecture.md §2 "building the router first aborts startup if neither source is supplied"; io.eventbob.spring/docs/architecture.md §2 "on a failed startup the framework closes the loader bean"
+spring.T5.gloss  Startup aborts, the no-capability case only after the JARs are loaded, and the framework closes the JAR loader bean, which the router bean depends on.
+spring.T5.origin  io.eventbob.spring/docs/architecture.md §2 "aborts startup if they hold no capability other than the healthcheck and no remote capability is supplied"; io.eventbob.spring/docs/architecture.md §2 "on a failed startup the framework closes the loader bean"
 
 spring.T6  ReplyOverHttp(s,s',e,r) ↔ pre ∧ post
 spring.T6.pre  RouterBuilt(s) ∧ ¬RouterClosed(s) ∧ Routes(s,e,r)
@@ -233,17 +229,21 @@ spring.T7.post  ShutdownMicrolith(s,s') ∧ KeepsSpring(s,s')
 spring.T7.gloss  The context close destroys the router bean, then the capabilities JAR loader bean it depends on.
 spring.T7.origin  io.eventbob.spring/docs/architecture.md §4 "the framework destroys the router bean first, because it depends on the loader bean"
 
-spring.A16  [FOL][closed-world]  ∀s,s'. StepSpring(s,s') ↔ (((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ Merged(s,healthcheck,hc) ∧ ¬RouterBuilt(s) ∧ KeepsSpring(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsSpring(s,s')) ∨ RegisterHealthcheck(s,s') ∨ RegisterJarCapabilities(s,s') ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortAssembly(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
-spring.A16.gloss  A spring transition is a guarded core loading or routing Step, or one of the seven spring Transformations, and nothing else.
-spring.A16.origin  io.eventbob.spring/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, spring.T1–spring.T5; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, spring.T6; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → spring.T7
+spring.A16  [FOL][closed-world]  ∀s,s'. StepSpring(s,s') ↔ (((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ ¬(∃n,h. Merged(s,n,h)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ KeepsSpring(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsSpring(s,s')) ∨ RegisterJarCapabilities(s,s') ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortAssembly(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
+spring.A16.gloss  A spring transition is a guarded core loading or routing Step, or one of the six spring Transformations, and nothing else. Core loading runs before the registry holds any entry.
+spring.A16.origin  io.eventbob.spring/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, spring.T2–spring.T5; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, spring.T6; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → spring.T7
 
 spring.A17  [FOL]  ∀s. InvalidJars → ¬RouterBuilt(s)
-spring.A17.gloss  If loading fails on an invalid supplied capabilities JAR, including one whose classes are all skipped, the router is never built; InvalidJars is read under spring.M2.
+spring.A17.gloss  If loading fails on an invalid set of supplied JARs (core.V43), including a JAR that contributes neither a capability nor an interceptor and a JAR capability named healthcheck (spring.A19), the router is never built; InvalidJars is read under spring.M2.
 spring.A17.origin  io.eventbob.spring/docs/architecture.md §4 "loading fails → the capabilities JAR loader aborts"; io.eventbob.spring/docs/domain_spec.md §2 "collects all handler sources, loads them, rejects capability names repeated across handler sources"
 
 spring.A18  [FOL]  ∀s. DuplicateRemote → ¬RouterBuilt(s)
 spring.A18.gloss  If two remote capability declarations share a name, the router is never built.
 spring.A18.origin  io.eventbob.spring/docs/domain_spec.md §5 "No two capability declarations may carry the same capability name, whether they come from one handler source"; "The remote loader rejects a name repeated within its remote capability declarations"
+
+spring.A19  [FOL]  ∀n,h. BuiltIn(n,h) ↔ n = healthcheck ∧ h = hc
+spring.A19.gloss  The wiring configuration creates the JAR loader bean with one built-in capability, the healthcheck, so the loader returns it with the JAR capabilities.
+spring.A19.origin  io.eventbob.spring/docs/architecture.md §2 "obtained from the core loader factory with an empty aspects configuration and the built-in healthcheck"; io.eventbob.spring/docs/domain_spec.md §2 "The wiring configuration passes it to the JAR loader, which returns it with the JAR capabilities"
 ```
 
 ## 5. Observations
@@ -263,14 +263,14 @@ spring.O2.subject  io.eventbob.spring.EventBobConfig#eventBob
 spring.O2.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
 spring.O2.token  allHandlers.putIfAbsent(entry.getKey(), entry.getValue()) != null
 spring.O2.check  code-read
-spring.O2.gloss  Context-driven: the container calls eventBob once per context; it has no single-use guard. eventBob throws when no source is supplied, when JAR loading fails, when the remote loader rejects a repeated remote name, or when register rejects a name already in the merged map. The JAR loader and the remote loader each reject a repeated name, so only a clash with the healthcheck or between the two maps reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
+spring.O2.gloss  Context-driven: the container calls eventBob once per context; it has no single-use guard. eventBob throws when JAR loading fails, when the JARs contribute no capability and no remote capability is supplied (spring.O14), when the remote loader rejects a repeated remote name, or when register rejects a remote name already in the JAR loader's map. The JAR loader rejects a repeated JAR name and a JAR capability named healthcheck, and the remote loader a repeated remote name, so only a remote name equal to a JAR capability or to healthcheck reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
 
-spring.O3  [∀ code-read]  ∀s,s'. (∃j. ScanJarForHandlers(s,s',j)) ∨ RegisterRemoteCapabilities(s,s') → Merged(s,healthcheck,hc)
-spring.O3.subject  io.eventbob.spring.EventBobConfig#loadAllHandlers
+spring.O3  [∀ code-read]  ∀n,h. BuiltIn(n,h) ↔ n = healthcheck ∧ h = hc
+spring.O3.subject  io.eventbob.spring.EventBobConfig#capabilitiesJarLoader
 spring.O3.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
-spring.O3.token  allHandlers.put(HEALTHCHECK, healthcheckHandler);
+spring.O3.token  Map.of(HEALTHCHECK, healthcheckHandler));
 spring.O3.check  code-read
-spring.O3.gloss  loadAllHandlers puts the healthcheck before it calls jarLoader.loadHandlers() and before it creates the RemoteHandlerLoader.
+spring.O3.gloss  The capabilitiesJarLoader bean is HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(), Map.of("healthcheck", healthcheckHandler)), with the healthcheckHandler bean as its parameter; loadAllHandlers registers the loader's map as it is (new HashMap<>(jarHandlers)) and never puts the healthcheck itself. The empty aspects configuration has no aspect, so no capability is intercepted; no spring symbol carries it.
 
 spring.O4  [∀ code-read]  ∀s,e,r. HttpReplied(s,e,r) → ∃t. Routes(t,e,r) ∧ ¬∃x. CallbackReturns(t,e,x)
 spring.O4.subject  io.eventbob.spring.EventController#processEvent
@@ -308,18 +308,18 @@ spring.O8.check  test EventBobConfigTest#contextClose_closesEventBobBeforeTheCap
 spring.O8.gloss  Context-driven: s1, s2 are successive states of one context close; the container destroys the EventBob bean, which takes the loader bean as a parameter, before the loader bean.
 
 spring.O9  [∀ code-read]  ∀s,s'. AbortAssembly(s,s') → ¬RouterBuilt(s')
-spring.O9.subject  io.eventbob.spring.EventBobConfig#eventBob
+spring.O9.subject  io.eventbob.spring.EventBobConfig#wrapLoadFailure
 spring.O9.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
 spring.O9.token  throw new IllegalStateException("Handler loading failed:" + e.getMessage(), e);
 spring.O9.check  code-read
-spring.O9.gloss  eventBob wraps every load failure, including a duplicate, in IllegalStateException("Handler loading failed:...") and returns no router; the "No capabilities supplied" failure is thrown unwrapped. The exception type and message carry no symbol.
+spring.O9.gloss  loadAllHandlers runs JAR loading and the remote loading and registration through wrapLoadFailure, which wraps every such failure, including a duplicate, in IllegalStateException("Handler loading failed:..."), so eventBob returns no router; the "No capabilities supplied" failure, checked between the two, is thrown unwrapped. The exception type and message carry no symbol.
 
 spring.O10  [∀ code-read]  ∀s,s'. AbortAssembly(s,s') → LoaderClosed(s')
 spring.O10.subject  io.eventbob.spring.EventBobConfig#capabilitiesJarLoader
 spring.O10.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
-spring.O10.token  public HandlerLoader capabilitiesJarLoader() {
+spring.O10.token  public HandlerLoader capabilitiesJarLoader(HealthcheckHandler healthcheckHandler) {
 spring.O10.check  absence jarLoader\.close\(|capabilitiesJarLoader\.close\(
-spring.O10.gloss  Context-driven: EventBobConfig closes no loader itself; the container destroys the already-created loader bean after the failed refresh, also when no source is supplied. A direct call of eventBob, as in EventBobConfigTest, leaves the loader open.
+spring.O10.gloss  Context-driven: EventBobConfig closes no loader itself; the container destroys the already-created loader bean after the failed refresh, also when the JARs contribute no capability and no remote capability is supplied. A direct call of eventBob, as in EventBobConfigTest, leaves the loader open.
 
 spring.O11  [∀ code-read]  ∀s,s'. StopLibrary(s,s') → RouterClosed(s') ∧ LoaderClosed(s')
 spring.O11.subject  io.eventbob.spring.EventBobConfig#httpClient
@@ -341,6 +341,13 @@ spring.O13.file  io.eventbob.spring/src/main/java/io/eventbob/spring/adapter/Htt
 spring.O13.token  if (status >= 400 && status < 500) {
 spring.O13.check  test HttpEventHandlerAdapterTest#shouldThrowEventHandlingExceptionOn404
 spring.O13.gloss  A routing to a remote handler adapter that ends fails or completes with an event; it never completes with no event. parseResponse throws EventHandlingException for HTTP status 400 and above, so the routing fails (Fails). For a status below 400 it returns the event decoded from the body, an error envelope included, and throws when the body does not decode; a body "null" decodes to no DTO, and the NullPointerException that follows is wrapped by SyncForwardingEventHandler#handle into an EventHandlingException. sendToTarget throws on a network error. The httpClient bean of EventBobConfig and the HttpRequest of buildRequest set no timeout, so a silent endpoint keeps the routing in flight. The routing may be delegated (core.V50). No symbol carries the HTTP status. The cited test drives a WireMock endpoint, not a router.
+
+spring.O14  [∀ code-read]  ∀s. ¬(∃x. Supplied(x)) → ¬RouterBuilt(s)
+spring.O14.subject  io.eventbob.spring.EventBobConfig#loadAllHandlers
+spring.O14.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
+spring.O14.token  if (jarCapabilities == 0 && remoteCapabilities.isEmpty()) {
+spring.O14.check  test EventBobConfigTest#shouldThrowWhenOnlyInterceptorJarsAndNoRemote
+spring.O14.gloss  After the JAR loader's loadHandlers returns, loadAllHandlers counts the names of its map other than healthcheck, which are the JAR capabilities, since the loader rejects a JAR capability named healthcheck (core.O24); with none and an empty remote list it throws IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability"), outside the wrapLoadFailure wrapping, before registering anything. A JAR that contributes only interceptors adds no name. EventBobConfigTest#shouldAbortWhenBothSourcesAreEmpty covers the case without a JAR.
 ```
 
 ## 6. Export
@@ -356,7 +363,7 @@ spring.X4  preds SuppliedJar, SuppliedRemote, Merged, RouterBuilt, AssemblyAbort
 
 spring.X5  defs Offers (spring.V15), Supplied (spring.V16), DuplicateAcrossSources (spring.V17), DuplicateRemote (spring.V23), JarsLoaded (spring.V18), F_spring and KeepsSpring (spring.V20)
 
-spring.X6  Steps RegisterHealthcheck (spring.T1), RegisterJarCapabilities (spring.T2), RegisterRemoteCapabilities (spring.T3), BuildRouter (spring.T4), AbortAssembly (spring.T5), ReplyOverHttp (spring.T6), StopLibrary (spring.T7)
+spring.X6  Steps RegisterJarCapabilities (spring.T2), RegisterRemoteCapabilities (spring.T3), BuildRouter (spring.T4), AbortAssembly (spring.T5), ReplyOverHttp (spring.T6), StopLibrary (spring.T7)
 
 spring.X7  composites AssembleMicrolith (spring.V21), ProcessInboundHttpEvent (spring.V22)
 
@@ -389,12 +396,14 @@ spring.X20  sentence spring.A16
 spring.X21  sentence spring.A17
 
 spring.X22  sentence spring.A18
+
+spring.X23  sentence spring.A19
 ```
 
 ## 7. Mappings
 
 ```text
-spring.M1  core sorts State, Class, Name, Handler, ClassLoader, Event ↦ the same-named sorts
+spring.M1  core sorts State, Class, Name, Handler, ClassLoader, Event, IName ↦ the same-named sorts
 
 spring.M2  core sort Jar ↦ {j : Jar | SuppliedJar(j)}; every core quantifier over Jar is relativized to SuppliedJar
 
@@ -410,9 +419,9 @@ spring.M6  unmapped: none
 ## 8. Scenarios
 
 ```text
-spring.S1  RegisterHealthcheck(s0,s1) ; ScanJarForHandlers(s1,s2,j1) ; InstantiateHandler(s2,s3,c1,h1) ; RegisterJarCapabilities(s3,s4) ; RegisterRemoteCapabilities(s4,s5) ; BuildRouter(s5,s6) ; RouteEvent.begin(s6,s7,e1) ; RouteEvent.end(s7,s8,e1,r1) ; ReplyOverHttp(s8,s9,e1,r1) ; StopLibrary(s9,s10)
-spring.S1.gloss  JAR j1 whose class c1 declares n1, and remote declaration rc1 named n2; e1 targets n1 over HTTP.
+spring.S1  ScanJarForHandlers(s0,s1,j1) ; InstantiateHandler(s1,s2,c1,h1) ; RegisterJarCapabilities(s2,s3) ; RegisterRemoteCapabilities(s3,s4) ; BuildRouter(s4,s5) ; RouteEvent.begin(s5,s6,e1) ; RouteEvent.end(s6,s7,e1,r1) ; ReplyOverHttp(s7,s8,e1,r1) ; StopLibrary(s8,s9)
+spring.S1.gloss  JAR j1 whose class c1 declares n1, and remote declaration rc1 named n2; RegisterJarCapabilities puts h1 under n1 and hc under healthcheck; e1 targets n1 over HTTP.
 
-spring.S2  RegisterHealthcheck(s0,s1) ; ScanJarForHandlers(s1,s2,j1) ; InstantiateHandler(s2,s3,c1,h1) ; RegisterJarCapabilities(s3,s4) ; AbortAssembly(s4,s5)
+spring.S2  ScanJarForHandlers(s0,s1,j1) ; InstantiateHandler(s1,s2,c1,h1) ; RegisterJarCapabilities(s2,s3) ; AbortAssembly(s3,s4)
 spring.S2.gloss  JAR j1 whose class c1 declares n1, and remote declaration rc1 also named n1.
 ```

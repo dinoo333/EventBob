@@ -46,8 +46,8 @@
              framework realizations: the same image build copies it in place of the real
              upper.jar, with MODE/PORT selected per test via container env vars. -->
         <decoy.upper.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.decoy.upper/target/io.eventbob.acceptance.decoy.upper-${project.version}.jar</decoy.upper.jar>
-        <!-- Capabilities JARs the images COPY into /capabilities/: the example handler modules'
-             plain JARs, and this reactor's acceptance capabilities JARs, one per classifier. -->
+        <!-- JARs the images COPY into /capabilities/: the example handler modules' plain JARs, and
+             this reactor's acceptance capabilities and interceptor JARs, one per classifier. -->
         <echo.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.example/io.eventbob.example.echo/target/io.eventbob.example.echo-${project.version}.jar</echo.capabilities.jar>
         <lower.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.example/io.eventbob.example.lower/target/io.eventbob.example.lower-${project.version}.jar</lower.capabilities.jar>
         <upper.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.example/io.eventbob.example.upper/target/io.eventbob.example.upper-${project.version}.jar</upper.capabilities.jar>
@@ -55,6 +55,9 @@
         <slow.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-slow.jar</slow.capabilities.jar>
         <unloadable.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-unloadable.jar</unloadable.capabilities.jar>
         <empty.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-empty.jar</empty.capabilities.jar>
+        <interceptors.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-interceptors.jar</interceptors.jar>
+        <failing.interceptor.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-failing-interceptor.jar</failing.interceptor.jar>
+        <unloadable.interceptor.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-unloadable-interceptor.jar</unloadable.interceptor.jar>
         <jackson.version>2.22.3</jackson.version>
         <jackson.annotations.version>2.21</jackson.annotations.version>
     </properties>
@@ -248,6 +251,9 @@
                         <eventbob.acceptance.slowCapabilitiesJar>${slow.capabilities.jar}</eventbob.acceptance.slowCapabilitiesJar>
                         <eventbob.acceptance.unloadableCapabilitiesJar>${unloadable.capabilities.jar}</eventbob.acceptance.unloadableCapabilitiesJar>
                         <eventbob.acceptance.emptyCapabilitiesJar>${empty.capabilities.jar}</eventbob.acceptance.emptyCapabilitiesJar>
+                        <eventbob.acceptance.interceptorsJar>${interceptors.jar}</eventbob.acceptance.interceptorsJar>
+                        <eventbob.acceptance.failingInterceptorJar>${failing.interceptor.jar}</eventbob.acceptance.failingInterceptorJar>
+                        <eventbob.acceptance.unloadableInterceptorJar>${unloadable.interceptor.jar}</eventbob.acceptance.unloadableInterceptorJar>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

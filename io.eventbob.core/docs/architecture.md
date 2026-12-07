@@ -3,8 +3,9 @@
 ## 1. High Level Architectural Purpose
 
 This module is the innermost domain layer of EventBob. It defines the event routing abstractions and handler loading
-contracts that every other module depends on, and loads capabilities JARs. It also defines the interceptor contract and
-the aspects configuration, and implements the intercepted capability. It carries no framework dependencies and
+contracts that every other module depends on, and loads JARs that contribute capabilities, interceptors, or both. It
+also defines the interceptor contract and the aspects configuration, and implements the intercepted capability. It
+carries no framework dependencies and
 establishes no outbound module references; all dependency arrows point inward toward this module.
 
 ---
@@ -21,26 +22,31 @@ graph TD
     end
 
     Infrastructure["Infrastructure\n(io.eventbob.spring, adapters)"] -->|depends on| core
-    CapabilitiesJar["Capabilities JAR\n(capabilities and their libraries)"] -->|fulfils contracts of| core
+    SuppliedJar["JAR\n(capabilities, interceptors and their libraries)"] -->|fulfils contracts of| core
 ```
 
 ### Border: Domain Kernel
 
 The core module is isolated from all infrastructure. It exposes contracts — handler integration interfaces, capability
 declaration markers, the interceptor contract and its interceptor-name marker, and the aspects configuration — and
-hides all implementations. Infrastructure modules and capabilities JARs both depend on this boundary; the boundary
-never depends on them.
+hides all implementations. Infrastructure modules and JARs both depend on this boundary; the boundary never depends on
+them.
 
 **Interactors:**
 
 - Interactor: Load Handlers
-    - Summary: Discovers and creates the capabilities declared in a set of capabilities JARs, each JAR in its own class
-      loader.
-    - Flow: loader receives JAR paths at construction; each JAR's class files are read to find capability classes, and
-      a JAR holding none aborts loading; each JAR gets its own class loader; capability classes are loaded and checked,
-      and duplicate capability names across JARs are detected, before any capability is created; each capability is
-      created and registered under each name it declares; any failure aborts loading and closes the class loaders
-      opened so far; the class loaders stay open until the loader is closed.
+    - Summary: Discovers and creates the capabilities and interceptors declared in a set of JARs, each JAR in its own
+      class loader, and returns the capabilities with the host's built-in capabilities, each wrapped by the
+      interceptors its aspect selects, if any.
+    - Flow: loader receives JAR paths at construction, with an aspects configuration and the built-in capabilities;
+      each JAR's class files are read to find capability and interceptor classes, and a JAR holding neither aborts
+      loading; each JAR gets its own class loader; capability and interceptor classes are loaded and checked, duplicate
+      capability names (built-in names included) and duplicate interceptor names across JARs are detected, and every
+      interceptor name an aspect lists is checked, before anything is created; each interceptor that no aspect lists is
+      logged as a warning; each interceptor is created once; each capability is created and registered under each name
+      it declares; each name, built-in or from a JAR, gets the interceptors of the aspect it selects; any failure
+      aborts loading and closes the class loaders opened so far; the class loaders stay open until the loader is
+      closed.
 
 - Interactor: Route Event to Handler
     - Summary: Matches an inbound event's target field against the registered capability map and delivers the event to
@@ -72,6 +78,7 @@ graph TD
     Router -->|depends on| PublicContracts
     LoadingImplementations -->|depends on| PublicContracts
     Interception -->|depends on| PublicContracts
+    LoadingImplementations -->|wraps capabilities with| Interception
 ```
 
 ### Layer: Public Contracts
@@ -87,8 +94,9 @@ graph TD
   delegates request-building, response-parsing, and forwarding to caller-supplied collaborators, and wraps any
   unanticipated failure as a handler error.
 - Dispatcher: the outbound-event facility provided to handlers at call time; supports async and sync send semantics.
-- Handler loader contract: the loading abstraction whose factory hides the capabilities JAR loader; manages its own
-  resources via a close contract.
+- Handler loader contract: the loading abstraction whose factory hides the capabilities JAR loader; the factory takes
+  the JAR paths, an aspects configuration and the host's built-in capabilities; manages its own resources via a close
+  contract.
 - Routing envelope: an immutable message carrying source, target, metadata, parameters, and payload.
 - Capability marker: a repeatable declaration that binds a handler implementation to one or more capability identifiers.
 - Standard metadata vocabulary: a vocabulary of well-known metadata key names for routing and observability.
@@ -111,14 +119,16 @@ directly; accessed via factory methods on the public contracts.
 
 **Components:**
 
-- Capabilities JAR loader: finds capability classes by reading class files, rejects invalid JARs, capability classes and
-  duplicate names, and creates capabilities only after every JAR passes these checks.
+- Capabilities JAR loader: finds capability and interceptor classes by reading class files; rejects invalid JARs,
+  classes and duplicate names, and an aspect that lists an unknown interceptor name; creates interceptors and
+  capabilities only after every JAR passes these checks; returns the built-in and JAR capabilities, each wrapped by the
+  interceptors its name selects, if any.
 - Capabilities JAR class loader: one per JAR; resolves EventBob's contracts from the host and JDK classes from the
   platform; resolves every other class and resource from the JAR first, then from the host classpath.
 - Context class loader decorator: runs each capability with its JAR's class loader as the thread context class loader;
   restores the caller's while the capability dispatches.
 
-**Inbound dependencies:** Public Contracts layer.
+**Inbound dependencies:** Public Contracts layer, Interception layer.
 **Outbound dependencies:** JDK only.
 
 ### Layer: Interception
@@ -128,7 +138,8 @@ directly; accessed via factory methods on the public contracts.
 **Components:**
 
 - Intercepted capability: a handler that wraps one handler with the interceptors that apply to it, in listed order, and
-  runs each interceptor with its own class loader as the thread context class loader.
+  runs each interceptor with its own class loader as the thread context class loader. The capabilities JAR loader
+  creates one per capability name it wraps, outside a JAR capability's context class loader decorator.
 
 **Inbound dependencies:** Public Contracts layer.
 **Outbound dependencies:** JDK only.
@@ -172,11 +183,22 @@ before accepting events.
 
 **Scenarios:**
 
-- Scenario: capabilities JAR loading → infrastructure uses the JAR loader factory with JAR paths, obtains a capability
-  map, registers each entry with the router builder, and completes startup.
-- Alternate: invalid capabilities JAR → a JAR cannot be read or holds no capability; a capability class cannot be
-  loaded, is not a handler, or declares no or a blank capability name; a capability cannot be created; or two
-  capabilities share a name; loading aborts, naming the JAR, and closes the class loaders it opened.
+- Scenario: JAR loading → infrastructure uses the JAR loader factory with JAR paths, an aspects configuration and its
+  built-in capabilities, obtains a capability map holding the built-in and the JAR capabilities, registers each entry
+  with the router builder, and completes startup.
+- Alternate: interceptors → each interceptor is created once, with its JAR's class loader as the thread context class
+  loader, whether an aspect lists it or not; one that no aspect lists is logged as a warning naming its interceptor
+  name; each capability name, built-in or from a JAR, is registered as an intercepted capability with the interceptors
+  of the aspect it selects; a name that selects no aspect, or an aspect listing no interceptor name, keeps its handler
+  unchanged.
+- Alternate: invalid JAR → a JAR cannot be read or holds neither a capability class nor an interceptor class; a
+  capability class cannot be loaded, is not a handler, or declares no or a blank capability name; an interceptor class
+  cannot be loaded, that is, it fails to load, is not an interceptor, declares no or a blank interceptor name, or also
+  declares a capability; a capability cannot be created, or an interceptor cannot; two capabilities share a name, or a
+  JAR capability takes a built-in capability's name; or two interceptors share an interceptor name; loading aborts,
+  naming the JAR, and closes the class loaders it opened.
+- Alternate: unknown interceptor name → an aspect lists an interceptor name that no JAR contributes; loading aborts
+  with `Aspect <n> lists unknown interceptor name: <name>` and closes the class loaders it opened.
 
 ### Use Case: Route Inbound Event
 
@@ -279,8 +301,10 @@ loaders are released.
 - Blocking close contract: the router's close operation awaits in-flight handlers that finish within the shutdown grace
   period before returning, so callers can release class loaders without use-after-free on handler classes.
 - Capability uniqueness enforced at load time: duplicate capability names across capabilities JARs must cause a hard
-  failure before any capability is created.
+  failure before any capability is created. So must a JAR capability that takes a built-in capability's name, and two
+  interceptors that share an interceptor name; interceptor names are a namespace separate from capability names.
 - Shutdown ordering: the router is closed before the capabilities JAR loader, so in-flight handlers can still load
   classes from their JARs.
-- Shared contracts, isolated libraries: io.eventbob.core classes always resolve from the host, even when a capabilities
-  JAR carries its own copy; every other class resolves from the JAR first, and no JAR sees another JAR's classes.
+- Shared contracts, isolated libraries: io.eventbob.core classes always resolve from the host, even when a JAR carries
+  its own copy; every other class resolves from the JAR first, and no JAR sees another JAR's classes, whether it
+  contributes capabilities, interceptors, or both.

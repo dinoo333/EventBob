@@ -86,6 +86,39 @@ public final class TestCapabilitiesJars {
   }
 
   /**
+   * Returns the source of a public {@link Interceptor} that responds with a payload.
+   *
+   * <p>The payload expression is evaluated inside {@code intercept}, so it can use the parameters
+   * {@code event}, {@code eventBuilder} and {@code next}, for example
+   * {@code "\"mark:\" + next.proceed().getPayload()"}.
+   * </p>
+   *
+   * @param className   fully qualified class name, outside {@code io.eventbob.core}
+   * @param annotations annotations placed on the class, for example
+   *                    {@code "@io.eventbob.core.InterceptorName(\"mark\")"}
+   * @param members     extra members of the class (fields, constructors, methods)
+   * @param payload     Java expression for the response payload
+   * @return the source text
+   */
+  public static String interceptorSource(String className, String annotations, String members,
+                                         String payload) {
+    int dot = className.lastIndexOf('.');
+    return String.join("\n",
+        "package " + className.substring(0, dot) + ";",
+        annotations,
+        "public class " + className.substring(dot + 1)
+            + " implements io.eventbob.core.Interceptor {",
+        members,
+        "  @Override",
+        "  public io.eventbob.core.Event intercept(io.eventbob.core.Event event,",
+        "      io.eventbob.core.EventBuilder eventBuilder,",
+        "      io.eventbob.core.Interceptor.Next next) {",
+        "    return eventBuilder.response(event).payload(" + payload + ").build();",
+        "  }",
+        "}");
+  }
+
+  /**
    * Compiles sources against the test classpath.
    *
    * @param workDir directory under which a fresh source and class directory is created

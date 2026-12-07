@@ -2,8 +2,9 @@
 
 ### 1 Frameworks used
 
-No external frameworks. Zero runtime dependencies. JUL (`java.util.logging`) logs loader diagnostics, such as each
-loaded capability class and its capabilities JAR. JUL is part of the JDK, so core needs no logging library.
+No external frameworks. Zero runtime dependencies. JUL (`java.util.logging`) logs loader diagnostics: each loaded
+capability or interceptor class and its JAR at `INFO`, and each interceptor that no aspect lists at `WARNING`. JUL is
+part of the JDK, so core needs no logging library.
 
 ### 2 Coding patterns
 
@@ -21,7 +22,7 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
 - **Blocking close with interrupt preservation**: `EventBob.close()` calls `shutdown()` then
   `awaitTermination(30, TimeUnit.SECONDS)`. `InterruptedException` restores the interrupt flag via
   `Thread.currentThread().interrupt()` before returning. This ensures caller interrupt semantics are not swallowed and
-  that hosts close the capabilities JARs' class loaders only after all in-flight threads have exited.
+  that hosts close the JARs' class loaders only after all in-flight threads have exited.
 
 - **Default method as synchronous wrapper**: `Dispatcher.send(Event, BiFunction, long)` is a default interface method
   that wraps the async `send(Event, BiFunction)`. Each of the three checked exception types (`InterruptedException`,
@@ -53,41 +54,48 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
   once.
 
 - **Two-phase, all-or-nothing JAR loading**: `JarHandlerLoader.loadHandlers()` first scans every JAR, loads and checks
-  every capability class, and rejects duplicate capability names across all JARs. Only then does it create the
-  capabilities, so no constructor runs before every check has passed. A class that declares several capabilities is
-  created once, and every name it declares maps to that instance. On any failure the loader closes the class loaders it
-  opened and rethrows. "TODO: aspects select interceptors per registered capability name, not per instance, because
-  different aspects may match different names of one class; each name gets its own interceptors around the shared
-  instance."
+  every capability and interceptor class, rejects duplicate capability names (a built-in name included) and duplicate
+  interceptor names, and checks every interceptor name an aspect lists. Only then does it create the interceptors and
+  the capabilities, so no constructor runs before every check has passed. Every interceptor is created, listed or not.
+  A class that declares several capabilities is created once. On any failure the loader closes the class loaders it
+  opened, interceptor-only JARs' included, and rethrows. Capability names and interceptor names are separate
+  namespaces, held in two maps.
+
+- **Interception per registered capability name**: aspects select interceptors per name, not per instance, because
+  different aspects may match different names of one class. `create` registers each name, built-in or from a JAR,
+  through `intercept`: a name that selects interceptors gets its own `InterceptedCapability` around the shared
+  instance; a name that selects no aspect, or an aspect with an empty list, keeps its handler unchanged.
+  `InterceptedCapability` wraps outside `ContextClassLoaderEventHandler`; a built-in capability is not loader-wrapped.
+  Only the JAR loader applies interceptors, and hosts never pass it remote adapters, so remote capabilities are never
+  intercepted. `EventBob.processEvent` cannot tell remote adapters from hosted capabilities, so interceptors cannot be
+  applied there without breaking location transparency.
 
 - **Per-JAR child-first class loader**: `CapabilitiesJarClassLoader` (package-private, parallel-capable) extends
   `URLClassLoader` with `EventHandler.class.getClassLoader()` as parent. `loadClass` resolves `io.eventbob.core.*` from
   the parent, JDK classes from the platform class loader, and every other class from the JAR first, then from the
   parent. `getResource` and `getResources` also search the JAR first, overriding the JDK's parent-first default. The
-  loaders stay open until `JarHandlerLoader.close()`, so a capability can load classes and read resources from its JAR
-  while it handles events. "TODO: a JAR's interceptor classes load in the same `CapabilitiesJarClassLoader` as its
-  capability classes, and the interceptor contract they implement must resolve from the host, as `EventHandler` does."
+  loaders stay open until `JarHandlerLoader.close()`, so a capability or interceptor can load classes and read
+  resources from its JAR while it runs. A JAR's interceptor classes load in the same `CapabilitiesJarClassLoader` as its
+  capability classes; `Interceptor` and `InterceptorName` resolve from the host, as `EventHandler` does.
 
 - **Class-file scan instead of class loading**: `JarHandlerLoader` opens each JAR as a multi-release-aware `JarFile`
   (`Runtime.version()`) and iterates `versionedStream()`, so it reads the class files the class loader defines. Each
   `.class` entry is parsed with `java.lang.classfile.ClassFile`. A class is a capability class iff its
-  `RuntimeVisibleAnnotations` contain `Capability` or `Capabilities`. Entries under `META-INF/`, `module-info.class` and
-  `package-info.class` are skipped. Only capability classes are loaded, so an unloadable non-capability class, such as
-  an optional feature of a bundled library, cannot abort loading.
+  `RuntimeVisibleAnnotations` contain `Capability` or `Capabilities`, and an interceptor class iff they contain
+  `InterceptorName`; a class that carries both aborts loading. Entries under `META-INF/`, `module-info.class` and
+  `package-info.class` are skipped. Only capability and interceptor classes are loaded, so an unloadable other class,
+  such as an optional feature of a bundled library, cannot abort loading.
 
 - **Thread context class loader decorators**: each capability from a JAR is created with that JAR's class loader as the
   thread context class loader and is wrapped in `ContextClassLoaderEventHandler`, which sets the same context class
   loader around `handle()`. Dynamic lookups such as `ServiceLoader` thus follow the JAR-first rule. The dispatcher passed
   to the capability is wrapped in `ContextClassLoaderDispatcher`, which restores the caller's context class loader while
   it submits an event, so a handler reached by dispatch does not inherit the JAR's class loader. `EventBob` routes by
-  capability name and never inspects these package-private wrappers. "TODO: each interceptor runs with its own JAR's
-  class loader as the thread context class loader, and the capability it wraps keeps its own JAR's, so dynamic lookups
-  follow the JAR whose code runs. Calling the next interceptor or the capability restores the context class loader the
-  invocation started with. `ContextClassLoaderEventHandler` captures the caller's context class loader when `handle()`
-  starts, and `ContextClassLoaderDispatcher` restores it while the capability dispatches; without that restore, a
-  handler dispatched from the capability inherits the interceptor's JAR class loader. `EventBob.processEvent` also
-  runs remote adapters and cannot tell them from hosted capabilities, so interceptors cannot be applied there without
-  breaking location transparency."
+  capability name and never inspects these package-private wrappers. Each interceptor is created under its JAR's class
+  loader, the same way, and `InterceptedCapability.AppliedInterceptor` carries that loader for the chain. Because the
+  chain restores the invocation's context class loader before the capability's `ContextClassLoaderEventHandler` runs,
+  that handler captures the invocation's loader, not an interceptor's, and its dispatcher restores that loader: a
+  handler dispatched from the capability never inherits an interceptor's JAR class loader.
 
 - **Route-keyed extension point with a dedicated key record**: `EventBuilder` keys its per-route
   callback lists with a private `RouteKey(String source, String target)` record rather than a
@@ -121,6 +129,13 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
 
 ### 4 Release notes
 
+- 2026-12-06 / dino: `JarHandlerLoader` loads interceptor classes (`@InterceptorName`) beside capability classes and
+  creates every interceptor under its JAR's class loader. `HandlerLoader.jarLoader(Collection<Path>,
+  AspectsConfiguration, Map<String, EventHandler>)` replaces the one-argument factory: the returned map holds the
+  built-in capabilities plus the JAR capabilities, each with the interceptors its name selects. A JAR may contribute
+  only interceptors; one that contributes neither aborts. New aborts cover a class declaring both, interceptor classes
+  that cannot be loaded or created, missing, blank or duplicate interceptor names, unknown listed names and a JAR
+  claiming a built-in name. An unlisted interceptor is logged as a warning.
 - 2026-12-06 / dino: Added the `Interceptor` contract with `Interceptor.Next`, `@InterceptorName`,
   `AspectsConfiguration` with its `Aspect` record, and the package-private `InterceptedCapability` chain. Nothing
   loads or applies interceptors yet. Corrected the `@throws` javadoc of `Dispatcher.send(Event, BiFunction, long)`.
@@ -145,20 +160,28 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
   submits to a shutdown executor and the returned `CompletableFuture` may never complete normally.
 - `JarHandlerLoader.loadHandlers()` aborts on a missing or unreadable JAR with `IOException` and on every other failure
   with `IllegalStateException`. Each message names the JAR and, where applicable, the entry or class; the original
-  cause is chained. Failures cover a malformed JAR, an unparseable class entry, a capability class that cannot be
-  loaded, does not implement `EventHandler`, declares no or a blank capability name, or cannot be created, a
-  capability name declared twice across the JARs, and a JAR that contributes no capability.
-- The "contributes no capability" check runs per JAR in `scanAndLoad`, right after the class-file scan and before that
-  JAR's class loader is created. It counts capability-declaring class files, not loaded handlers, so it never depends
-  on another JAR. An empty path list still returns an empty map: requiring at least one capability source is a host
-  rule, checked by each host before it loads anything. "TODO: the per-JAR check counts interceptor-declaring class
-  files with capability-declaring ones, so a JAR that contributes only interceptors passes it and only a JAR that
-  contributes neither aborts. A non-empty path list may then yield no capability, so the host rule needs the
-  capabilities the JARs contributed, not only the supplied paths."
+  cause is chained. Failures cover a malformed JAR, an unparseable class entry, a class that declares both a capability
+  and an interceptor name, a capability class that cannot be loaded, does not implement `EventHandler`, declares no or
+  a blank capability name, or cannot be created, an interceptor class that cannot be loaded, does not implement
+  `Interceptor`, declares no or a blank interceptor name, or cannot be created, a capability name declared twice across
+  the JARs or claimed from a built-in (`Duplicate capability: <name> (built-in, <jar>)`), an interceptor name declared
+  twice within or across the JARs, an aspect that lists an unknown interceptor name, and a JAR that contributes neither
+  a capability nor an interceptor.
+- The "contributes neither" check runs per JAR in `scanAndLoad`, right after the class-file scan and before that JAR's
+  class loader is created. It counts capability-declaring and interceptor-declaring class files, not loaded handlers,
+  so it never depends on another JAR, and a JAR that contributes only interceptors passes it. An empty path list returns
+  only the built-in capabilities: requiring at least one capability source is a host rule. Each host checks it after
+  loading, counting the names the JAR loader returned other than the built-ins, because a non-empty path list may
+  yield no capability.
+- `intercept` looks up every listed interceptor name without a null check. This relies on `scanAndLoad` calling
+  `AspectsConfiguration.requireKnownInterceptorNames` and on `create` creating every interceptor before it registers
+  any capability.
+- The unlisted-interceptor warning is logged in phase 1, after every check passed; it never aborts.
+  `JarHandlerLoaderTest#loadHandlers_withUnlistedInterceptor_logsWarningNamingIt` captures it through a JUL handler.
 - A class whose class file carries `Capability` or `Capabilities` but whose reflection finds no `Capability` aborts
   loading. This guards annotation identity and rejects `@Capabilities({})`.
-- Only `io.eventbob.core.*` must resolve from the host. A capabilities JAR that carries its own copy of core still
-  shares the host's `EventHandler` and annotations, so the type check and the capability scan stay valid.
+- Only `io.eventbob.core.*` must resolve from the host. A JAR that carries its own copy of core still shares the host's
+  `EventHandler`, `Interceptor` and annotations, so the type checks and the class-file scan stay valid.
 - Hosts close `EventBob` before the loader returned by `HandlerLoader.jarLoader(...)`. Reversing this order would make
   lazy class loads and resource reads of in-flight capabilities fail once their JAR's class loader is closed.
 - `EventBob.dispatcher` is a method reference (`this::processEvent`) created at construction; it is safe to share across

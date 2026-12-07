@@ -4,11 +4,11 @@
 
 EventBob is a container framework for bundling capabilities into a single deployable process (a microlith) to
 eliminate the chatty-application anti-pattern caused by excessive network calls between capabilities. It loads
-capabilities JARs in-process, discovers their declared capabilities, and routes events to them without network overhead.
-It also supports location transparency: capabilities hosted in remote microliths are registered and routed identically
-to local ones, so the routing layer is agnostic to handler location.
-"TODO: It also discovers interceptors in those JARs and applies them to hosted capabilities as selected by an aspects
-configuration kept outside every JAR."
+supplied JARs in-process, discovers the capabilities and interceptors they declare, and routes events to the
+capabilities without network overhead. It also supports location transparency: capabilities hosted in remote microliths
+are registered and routed identically to local ones, so the routing layer is agnostic to handler location.
+"TODO: It applies the interceptors to hosted capabilities as selected by an aspects configuration kept outside every
+JAR."
 
 The system is composed of Maven modules with a strict inward dependency direction: a framework-agnostic domain core,
 reusable Spring Boot and Dropwizard infrastructure libraries, concrete deployable microlith applications, and
@@ -64,20 +64,20 @@ Interactors:
     - Summary: Starts and stops the microlith process.
     - Flow:
         - operator starts the process; the application entry point bootstraps the framework runtime
-        - the wiring configuration collects the capabilities JAR locations and remote capability declarations
-        - "TODO: the wiring configuration also collects the aspects configuration location, if any, and loads
-          interceptors from the same JARs."
-        - each capabilities JAR is loaded in its own class loader and its capabilities are registered with the router;
-          each remote capability is registered as an HTTP adapter
+        - the wiring configuration collects the JAR locations and remote capability declarations
+        - "TODO: the wiring configuration also collects the aspects configuration location, if any."
+        - each supplied JAR is loaded in its own class loader and its interceptors are created; its capabilities are
+          registered with the router, with the built-in healthcheck; each remote capability is registered as an HTTP
+          adapter
         - the inbound HTTP endpoint is bound and the embedded server starts
         - operator stops the process; in-flight work completes within the shutdown grace period
-        - the host closes the router, then the capabilities JARs' class loaders
-        - on error: if no capability source is supplied, or a capabilities JAR or capability cannot be loaded or created,
-          startup aborts and the process exits
-        - "TODO: on error: if no JAR contributes a capability and no remote capability is supplied, a JAR contributes
-          neither a capability nor an interceptor, the aspects configuration cannot be read, is malformed or has an
-          invalid capability-name pattern, an interceptor name is duplicated, unknown or listed twice by one aspect, or
-          an interceptor cannot be loaded or created, startup aborts with a message and the process exits."
+        - the host closes the router, then the class loader of every supplied JAR
+        - on error: if no JAR contributes a capability and no remote capability is supplied, a JAR contributes neither
+          a capability nor an interceptor, a JAR cannot be loaded, a capability or an interceptor cannot be loaded or
+          created, or an interceptor name is duplicated, startup aborts with a message and the process exits
+        - "TODO: on error: if the aspects configuration cannot be read, is malformed or has an invalid capability-name
+          pattern, or an interceptor name is unknown or listed twice by one aspect, startup aborts with a message and
+          the process exits."
 
 ---
 
@@ -102,10 +102,10 @@ graph TD
 
 Description: The innermost layer. Defines the domain model, routing abstractions, handler integration contracts, and the
 capabilities JAR loader. Carries no framework dependencies. All other modules depend inward on this layer; this layer
-depends on nothing outside the JDK.
-"TODO: Core also defines the interceptor contract and its name marker, loads interceptors with the capabilities of the
-same JAR, selects each hosted capability's interceptors, the healthcheck's included, from the aspects configuration it
-is given, and wraps the capability with them; it never reads the aspects configuration file."
+depends on nothing outside the JDK. Core also defines the interceptor contract and its name marker, and loads
+interceptors from the supplied JARs.
+"TODO: Core selects each hosted capability's interceptors, the healthcheck's included, from the aspects configuration
+it is given, and wraps the capability with them; it never reads the aspects configuration file."
 
 Components:
 
@@ -117,8 +117,9 @@ Components:
 - Handler loader contract: the loading abstraction whose factory hides the capabilities JAR loader; manages resources
   via a close contract.
 - Capability marker: a repeatable annotation that binds a handler to one or more capability identifiers.
-- Capabilities JAR loader: loads each capabilities JAR in its own class loader and creates its capabilities; aborts
-  startup on any invalid JAR or capability.
+- Capabilities JAR loader: loads each supplied JAR in its own class loader and creates its capabilities and
+  interceptors; returns the JAR capabilities with the host's built-in capabilities; aborts startup on any invalid JAR,
+  capability or interceptor.
 
 Inbound Layer Dependencies: io.eventbob.spring, io.eventbob.dropwizard, capabilities JARs
 Outbound Layer Dependencies: JDK only
@@ -134,9 +135,9 @@ core; it registers no interceptor of its own."
 
 Components:
 
-- Wiring configuration: collects capabilities JAR locations and remote capability declarations via constructor
+- Wiring configuration: collects JAR locations and remote capability declarations via constructor
   injection; loads them; detects duplicates; produces the router bean; on context close, closes the router before the
-  capabilities JARs' class loaders.
+  JARs' class loaders.
 - Inbound HTTP endpoint: exposes the events HTTP endpoint; translates wire-format bodies to domain events, delegates to
   the router, translates results back to wire format.
 - Wire transfer object: the anti-corruption DTO for the HTTP boundary; carries serialisation metadata; translates to and
@@ -146,7 +147,8 @@ Components:
 - Remote loader: implements the handler loader contract; creates one remote handler adapter per remote capability
   declaration.
 - Remote capability declaration: a configuration value object mapping a capability name to a remote endpoint URI.
-- Healthcheck handler: a built-in capability registered unconditionally by the wiring configuration.
+- Healthcheck handler: a built-in capability that the wiring configuration hands to core's capabilities JAR loader,
+  which returns it with the JAR capabilities; registered unconditionally.
 
 Inbound Layer Dependencies: io.eventbob.example.microlith.*
 Outbound Layer Dependencies: io.eventbob.core
@@ -162,9 +164,9 @@ core; it registers no interceptor of its own."
 
 Components:
 
-- EventBobBundle: a ConfiguredBundle<Configuration> plus Managed implementation that collects capabilities JAR locations
+- EventBobBundle: a ConfiguredBundle<Configuration> plus Managed implementation that collects JAR locations
   and remote capability declarations via constructor arguments; loads them; detects duplicates; produces the router; on
-  Managed.stop, closes the router before the capabilities JARs' class loaders.
+  Managed.stop, closes the router before the JARs' class loaders.
 - EventResource: exposes the JAX-RS events HTTP endpoint; translates wire-format bodies to domain events, delegates to
   the router, translates results back to wire format.
 - EventDto: the anti-corruption DTO for the HTTP boundary; carries serialisation metadata; translates to and from the
@@ -174,7 +176,8 @@ Components:
 - RemoteHandlerLoader: implements the handler loader contract; creates one HttpEventHandlerAdapter per remote capability
   declaration.
 - RemoteCapability: a configuration value object mapping a capability name to a remote endpoint URI.
-- HealthcheckHandler: a built-in capability registered unconditionally by EventBobBundle.
+- HealthcheckHandler: a built-in capability that EventBobBundle hands to core's capabilities JAR loader, which returns
+  it with the JAR capabilities; registered unconditionally.
 
 Inbound Layer Dependencies: io.eventbob.example.microlith.dw.*
 Outbound Layer Dependencies: io.eventbob.core
@@ -198,8 +201,8 @@ any capabilities JAR.
 ### Layer: Capabilities JARs — io.eventbob.example.echo, io.eventbob.example.lower, io.eventbob.example.upper
 
 Description: Closed leaves loaded at runtime from their location; each integrates only against EventBob's contracts and
-carries its own libraries.
-"TODO: A JAR in this layer may contribute capabilities, interceptors, or both; no layer depends on it."
+carries its own libraries. A JAR in this layer may contribute capabilities, interceptors, or both; no layer depends on
+it.
 
 ---
 
@@ -224,41 +227,39 @@ Description: The process starts; all capability sources are loaded and the HTTP 
 
 Scenarios:
 
-- Scenario: all sources available then the framework runtime initialises; capabilities JARs are loaded and their
-  capabilities created; remote capability HTTP adapters are created; the healthcheck is registered; the router is built;
-  the inbound endpoint is bound; the server starts accepting requests.
+- Scenario: all sources available then the framework runtime initialises; the supplied JARs are loaded and their
+  interceptors and capabilities created; the healthcheck is registered with those capabilities; remote capability HTTP
+  adapters are created; the router is built; the inbound endpoint is bound; the server starts accepting requests.
 - Alternate scenario: a self-contained capabilities JAR is hosted then the JAR is loaded in its own class loader that
   delegates child-first, except for EventBob's contracts and the JDK, which always resolve from the host; its
   capabilities are registered using only EventBob's contracts; its own libraries take precedence over the host's copies
   and are invisible to other capabilities JARs.
-- "TODO: alternate scenario — supplied JARs contribute interceptors then each interceptor is created in its JAR's class
-  loader and is available under its interceptor name; the aspects configuration is read once; each hosted capability,
-  the healthcheck included, is wrapped by the interceptors of the first aspect whose capability-name pattern matches its
+- Alternate scenario: supplied JARs contribute interceptors then each interceptor is created in its JAR's class loader
+  and is available under its interceptor name.
+- "TODO: alternate scenario — an aspects configuration is supplied then it is read once; each hosted capability, the
+  healthcheck included, is wrapped by the interceptors of the first aspect whose capability-name pattern matches its
   whole name, in listed order, before the router is built; remote capability HTTP adapters are not wrapped."
-- "TODO: alternate scenario — a supplied JAR contributes interceptors and no capability then it is loaded like any JAR;
-  startup does not abort for its lack of a capability."
+- Alternate scenario: a supplied JAR contributes interceptors and no capability then it is loaded like any JAR;
+  startup does not abort for its lack of a capability.
 - "TODO: alternate scenario — no aspects configuration is supplied then the microlith behaves as with an aspects
   configuration that has no aspect, and core treats the two identically; each contributed interceptor is reported as
   listed by no aspect."
-- Alternate scenario: duplicate capability names across sources, including the healthcheck, then the wiring
-  configuration detects the conflict before building the router; startup aborts.
-- Alternate scenario: the microlith is supplied no capabilities JAR and no remote capability then startup aborts; the
+- Alternate scenario: duplicate capability names across sources, including the healthcheck, then the capabilities JAR
+  loader or the wiring configuration detects the conflict before the router is built; startup aborts.
+- Alternate scenario: no supplied JAR contributes a capability and no remote capability is supplied, checked after the
+  JARs are loaded, then startup aborts; the process exits without accepting requests.
+- Alternate scenario: a supplied JAR contributes neither a capability nor an interceptor then startup aborts; the
   process exits without accepting requests.
-- "TODO: replaces the preceding scenario — no supplied JAR contributes a capability and no remote capability is
-  supplied, checked after the JARs are loaded, then startup aborts; the process exits without accepting requests."
-- Alternate scenario: a supplied capabilities JAR contributes no capability then startup aborts; the process exits
-  without accepting requests.
-- "TODO: replaces the preceding scenario — a supplied JAR contributes neither a capability nor an interceptor then
-  startup aborts; the process exits without accepting requests."
-- Alternate scenario: a supplied capabilities JAR cannot be read, or a hosted capability cannot be loaded or created,
-  then startup aborts; the process exits without accepting requests.
+- Alternate scenario: a supplied JAR cannot be read, or a hosted capability cannot be loaded or created, then startup
+  aborts; the process exits without accepting requests.
 - "TODO: alternate scenario — the aspects configuration cannot be read, is malformed, or has an invalid capability-name
   pattern then startup aborts with a message stating the reason; the process exits without accepting requests."
-- "TODO: alternate scenario — two contributed interceptors share an interceptor name, or an aspect lists an interceptor
-  name that no supplied JAR contributes or lists one name twice, then startup aborts with a message naming it; the
-  process exits without accepting requests."
-- "TODO: alternate scenario — a contributed interceptor cannot be loaded or created then startup aborts with a message
-  stating the reason; the process exits without accepting requests."
+- Alternate scenario: two contributed interceptors share an interceptor name then startup aborts with a message naming
+  it; the process exits without accepting requests.
+- "TODO: alternate scenario — an aspect lists an interceptor name that no supplied JAR contributes, or lists one name
+  twice, then startup aborts with a message naming it; the process exits without accepting requests."
+- Alternate scenario: a contributed interceptor cannot be loaded or created then startup aborts with a message stating
+  the reason; the process exits without accepting requests.
 - "TODO: alternate scenario — a contributed interceptor is listed by no aspect then a warning naming its interceptor
   name is logged; the warning is no reason to abort startup."
 - "TODO: alternate scenario — the aspects configuration was edited since the previous start, and nothing else changed,
@@ -332,16 +333,16 @@ Scenarios:
 
 ### Use Case: Shut Down Microlith
 
-Description: The process is stopped; in-flight work completes before the capabilities JARs' class loaders are closed.
+Description: The process is stopped; in-flight work completes before the JARs' class loaders are closed.
 
 Scenarios:
 
 - Scenario: clean shutdown then the server stops accepting requests; the host closes the router, which awaits in-flight
-  handler executions within the shutdown grace period; the host then closes the capabilities JARs' class loaders.
+  handler executions within the shutdown grace period; the host then closes the JARs' class loaders.
 - Alternate scenario: in-flight work exceeds the shutdown grace period then the router stops waiting; the class loaders
   are closed; that work is not guaranteed to complete.
-- "TODO: alternate scenario — some JARs contribute only interceptors then their class loaders close with the others,
-  after the router."
+- Alternate scenario: some JARs contribute only interceptors then their class loaders close with the others, after the
+  router.
 
 ---
 
@@ -359,8 +360,8 @@ Scenarios:
   class or hard-coded handler configuration. All handler sources are provided by the importing application via
   constructor injection.
 - Application layer contains no domain logic and no infrastructure code: microlith application modules declare
-  capabilities JAR locations, remote capabilities, and framework configuration only. They never compile against a
-  capabilities JAR.
+  JAR locations, remote capabilities, and framework configuration only. They never compile against a
+  JAR.
 - "TODO: Microlith application modules may also declare an aspects configuration location; they never compile against
   a JAR that contributes interceptors."
 - Mutual exclusivity of infrastructure libraries: an application module imports and configures exactly one of
@@ -371,17 +372,17 @@ Scenarios:
   including the built-in healthcheck, must cause a hard failure before the router is built, not at routing time.
 - Blocking close contract: the router's close operation awaits in-flight handlers that finish within the shutdown grace
   period before returning, so callers can release class loaders without use-after-free on handler classes.
-- Shutdown ordering: a host closes the router before the capabilities JARs' class loaders.
+- Shutdown ordering: a host closes the router before the class loader of every supplied JAR.
 - Self-contained capabilities JARs: a hosted capabilities JAR depends on nothing outside itself except EventBob's
   contracts and the JDK; its own libraries take precedence over the host's copies and are invisible to other
   capabilities JARs, while EventBob's contracts and the JDK always resolve from the host.
-- Capabilities JAR loading belongs to core: hosts load capabilities JARs only through the handler loader contract's
-  factory; no host creates its own class loader for a capabilities JAR.
-- "TODO: Every supplied JAR is self-contained under the rule above, whether it contributes capabilities, interceptors,
-  or both."
+- Every supplied JAR is self-contained under the rule above, whether it contributes capabilities, interceptors, or
+  both.
+- JAR loading belongs to core: hosts load supplied JARs only through the handler loader contract's factory, which also
+  receives the host's built-in capabilities; no host creates its own class loader for a JAR.
 - "TODO: Interceptors attach only to hosted capabilities, the healthcheck included, by wrapping their handlers before
   the router is built; the router never sees interceptors or aspects, and remote handler adapters are never wrapped."
 - "TODO: For a hosted capability, the handler the router holds and delivers events to is its intercepted capability, so
   in §2 and §4 the local handler, its result and its failure mean those of the intercepted capability."
-- "TODO: Interceptor loading and aspect selection belong to core; hosts only read the aspects configuration and pass it
-  to core, and no host or application registers an interceptor in code."
+- Interceptor loading belongs to core; no host or application registers an interceptor in code.
+- "TODO: Aspect selection belongs to core too; hosts only read the aspects configuration and pass it to core."

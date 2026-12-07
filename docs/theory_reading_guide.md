@@ -68,7 +68,7 @@ A statement ID has the form `<ctx>.<kind><n>`, for example `core.A1`:
 |---|---|---|
 | `I` | Identity fact | `prod.I1  artifactId = io.eventbob.parent` |
 | `U` | Import of another theory | `prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, …` |
-| `V` | Signature symbol: `sort`, `const`, `pred`, `func` or `def` | `prod.V56  pred JarContributesInterceptor ⊆ Microlith × CapabilitiesJar × Interceptor` |
+| `V` | Signature symbol: `sort`, `const`, `pred`, `func` or `def` | `prod.V56  pred JarContributesInterceptor ⊆ Microlith × JAR × Interceptor` |
 | `A` | Axiom | `core.A1  [FOL]  ∀s,n,h. Bound(s,n,h) → ¬Skipped(classOf(h))` |
 | `T` | Transformation (a step) | `core.T1  ScanJarForHandlers(s,s',j) ↔ pre ∧ post` |
 | `O` | Observation of code or tests | `core.O1  [∀ code-read]  …` |
@@ -191,7 +191,7 @@ and `m` starts, then `m` aborts, exits and never accepts requests. The `.gloss` 
 `.origin` quotes the criterion word for word. `.omits none` says the formula drops no wording.
 
 **2. The symbols.** Each predicate is a business-signature symbol in §2, with its own `.gloss` and `.origin`, for
-example `prod.V35  pred JarSupplied ⊆ Microlith × CapabilitiesJar`. Bridges in §7 (`prod.M…  bridge`) link these business symbols to
+example `prod.V35  pred JarSupplied ⊆ Microlith × JAR`. Bridges in §7 (`prod.M…  bridge`) link these business symbols to
 the structure symbols of the core and host theories, where the axioms about loading live.
 
 **3. The Conclusion.** `docs/theory_conclusions.md` § `D10.G4` gives the result:
