@@ -1,10 +1,11 @@
 package io.eventbob.acceptance;
 
+import static io.eventbob.acceptance.support.MicrolithContainers.logsEventuallyContain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.eventbob.acceptance.broken.common.BrokenMode;
 import io.eventbob.acceptance.support.EventClient;
-import java.time.Duration;
+import io.eventbob.acceptance.support.MicrolithContainers;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
@@ -23,9 +24,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * capability's class cannot be loaded, when two capabilities JAR paths declare the same
  * capability, when the JARs contribute no capability and no remote capability is supplied (no JAR,
  * or only interceptor JARs), when a JAR contributes neither a capability nor an interceptor, when
- * two JAR paths declare the same interceptor name, or when an interceptor cannot be created or
- * loaded. These scenarios run the same "Broken" application image with different
- * {@code BROKEN_MODE} values (see {@code io.eventbob.acceptance.broken.common.BrokenMode}).
+ * two JAR paths declare the same interceptor name, when an interceptor cannot be created or
+ * loaded, or when the aspects configuration cannot be read, is malformed, has an invalid
+ * capability-name pattern, or has an aspect that lists an unknown interceptor name or one name
+ * twice. These scenarios run the same "Broken" application image with different
+ * {@code BROKEN_MODE} values (see {@code io.eventbob.acceptance.broken.common.BrokenMode}); the
+ * aspects configuration scenarios copy their aspects configuration into the container.
  *
  * <p>"Without accepting requests" is asserted, not inferred: an aborted startup's logs never
  * contain the host's server-started marker. {@link #normalStartup_acceptsRequests()} asserts
@@ -144,8 +148,13 @@ public abstract class BootstrapMicrolithAcceptanceTest {
 
   @Test
   void duplicateInterceptorName_abortsStartup() {
-    assertAbortsStartup(BrokenMode.DUPLICATE_INTERCEPTOR, "Duplicate interceptor name: ",
-        "(/capabilities/interceptors.jar, /capabilities/interceptors-copy.jar)");
+    String logs =
+        assertAbortsStartup(BrokenMode.DUPLICATE_INTERCEPTOR, "Duplicate interceptor name: ",
+            "(/capabilities/interceptors.jar, /capabilities/interceptors-copy.jar)");
+
+    // Either duplicated name may be found first; the message names the one it found.
+    assertThat(logs).containsPattern("Duplicate interceptor name: pass-(one|two) "
+        + "\\(/capabilities/interceptors\\.jar, /capabilities/interceptors-copy\\.jar\\)");
   }
 
   @Test
@@ -166,92 +175,86 @@ public abstract class BootstrapMicrolithAcceptanceTest {
         "NoClassDefFoundError");
   }
 
-  /**
-   * Starts the broken image in {@code brokenMode}, waits until the process has exited, and
-   * asserts a non-zero exit code, every expected log fragment, and the absence of the
-   * server-started marker. The logs are read only after the exit, so they are complete,
-   * including the chained causes.
-   */
-  private void assertAbortsStartup(String brokenMode, String... expectedLogFragments) {
-    try (GenericContainer<?> container = new GenericContainer<>(brokenImage())
-        .withEnv("BROKEN_MODE", brokenMode)
-        .waitingFor(Wait
-            .forLogMessage(".*(Exception|error|Error).*", 1)
-            .withStartupTimeout(Duration.ofSeconds(60)))) {
-      container.start();
+  @Test
+  void unreadableAspectsConfiguration_abortsStartup() {
+    assertAbortsStartup(new GenericContainer<>(brokenImage())
+            .withEnv("BROKEN_MODE", BrokenMode.INTERCEPTED)
+            .withEnv(BrokenMode.ASPECTS_LOCATION_ENV, "/config/missing.yml"),
+        "Cannot read aspects configuration: /config/missing.yml");
+  }
 
-      assertThat(waitForExitCode(container)).isNotZero();
-      String logs = container.getLogs();
-      assertThat(logs).contains(expectedLogFragments);
-      assertThat(logs).doesNotContain(serverStartedMarker());
-    }
+  @Test
+  void malformedAspectsConfiguration_abortsStartup() {
+    assertAbortsStartupWithAspects(
+        """
+        aspects:
+          - capabilityNamePattern: reply
+            interceptorNames: [mark-a]
+            pattern: reply
+        """,
+        "Malformed aspects configuration: " + MicrolithContainers.ASPECTS_LOCATION + ": ",
+        "Unrecognized field \"pattern\"");
+  }
+
+  @Test
+  void invalidCapabilityNamePattern_abortsStartup() {
+    assertAbortsStartupWithAspects(
+        """
+        aspects:
+          - capabilityNamePattern: reply
+            interceptorNames: [mark-a]
+          - capabilityNamePattern: "("
+            interceptorNames: [mark-b]
+        """,
+        "Invalid capability-name pattern in aspect 2: (");
+  }
+
+  @Test
+  void unknownInterceptorName_abortsStartup() {
+    assertAbortsStartupWithAspects(
+        """
+        aspects:
+          - capabilityNamePattern: reply
+            interceptorNames: [mark-a, nope]
+        """,
+        "Aspect 1 lists unknown interceptor name: nope");
+  }
+
+  @Test
+  void interceptorNameListedTwice_abortsStartup() {
+    assertAbortsStartupWithAspects(
+        """
+        aspects:
+          - capabilityNamePattern: reply
+            interceptorNames: [mark-a, mark-b, mark-a]
+        """,
+        "Aspect 1 lists interceptor name twice: mark-a");
   }
 
   /**
-   * Polls {@link GenericContainer#getLogs()} for up to 15 seconds: the server-started marker
-   * may be written slightly after the port starts listening.
+   * Starts the broken image in {@code brokenMode} and asserts that startup aborts (see
+   * {@link MicrolithContainers#assertAbortsStartup}).
    */
-  private boolean logsEventuallyContain(GenericContainer<?> container, String fragment) {
-    long deadline = System.nanoTime() + Duration
-        .ofSeconds(15)
-        .toNanos();
-    while (System.nanoTime() < deadline) {
-      if (container
-          .getLogs()
-          .contains(fragment)) {
-        return true;
-      }
-      try {
-        Thread.sleep(100);
-      } catch (InterruptedException e) {
-        Thread
-            .currentThread()
-            .interrupt();
-        break;
-      }
-    }
-    return container
-        .getLogs()
-        .contains(fragment);
+  private String assertAbortsStartup(String brokenMode, String... expectedLogFragments) {
+    return assertAbortsStartup(new GenericContainer<>(brokenImage())
+        .withEnv("BROKEN_MODE", brokenMode), expectedLogFragments);
+  }
+
+  private String assertAbortsStartup(GenericContainer<?> container,
+                                     String... expectedLogFragments) {
+    return MicrolithContainers.assertAbortsStartup(
+        container, serverStartedMarker(), expectedLogFragments);
   }
 
   /**
-   * Polls docker inspect until the container has actually exited, guarding against the race
-   * between the log line matched by {@link Wait#forLogMessage} appearing and the JVM inside the
-   * container finishing its shutdown.
-   *
-   * <p>Deliberately reads the exit code via {@link GenericContainer#getCurrentContainerInfo()},
-   * never the plain {@code getContainerInfo()}: the latter returns a snapshot cached from
-   * container start (confirmed via the real Testcontainers 2.0.5 bytecode - {@code isRunning()}
-   * itself already correctly uses {@code getCurrentContainerInfo()}, but a naive exit-code read
-   * via the stale cached snapshot would always see exit code 0, the value captured while the
-   * container was still starting up - verified empirically: a real container run against this
-   * exact scenario reported exit code 0 through this stale accessor despite the process having
-   * genuinely exited 1, confirmed via a direct, non-Testcontainers {@code docker run}).
+   * Starts the broken image hosting the probe JARs with the given aspects configuration and
+   * asserts that startup aborts.
    */
-  private long waitForExitCode(GenericContainer<?> container) {
-    long deadline = System.nanoTime() + Duration
-        .ofSeconds(15)
-        .toNanos();
-    while (System.nanoTime() < deadline) {
-      if (!container.isRunning()) {
-        return container
-            .getCurrentContainerInfo()
-            .getState()
-            .getExitCodeLong();
-      }
-      try {
-        Thread.sleep(200);
-      } catch (InterruptedException e) {
-        Thread
-            .currentThread()
-            .interrupt();
-        break;
-      }
-    }
-    return container
-        .getCurrentContainerInfo()
-        .getState()
-        .getExitCodeLong();
+  private void assertAbortsStartupWithAspects(String aspectsYaml,
+                                              String... expectedLogFragments) {
+    GenericContainer<?> container = new GenericContainer<>(brokenImage())
+        .withEnv("BROKEN_MODE", BrokenMode.INTERCEPTED);
+    MicrolithContainers.withAspectsConfiguration(container, aspectsYaml);
+    assertAbortsStartup(container, expectedLogFragments);
   }
 }

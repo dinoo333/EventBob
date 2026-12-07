@@ -3,24 +3,39 @@ sequenceDiagram
     actor C as HTTP Client
     participant E as Inbound HTTP Endpoint
     participant R as Router
+    participant I as Interceptors (selected aspect, listed order)
     participant H as Local Handler
     C ->> E: POST /events
     Note over E,R: Process Inbound Event
     E ->> R: handle(Event)
     Note over R: Route Inbound Event
-    alt known local capability
+    alt known local capability, no aspect selects interceptors
         R ->> H: Delegate to Capability
         H -->> R: Event (response)
+        R -->> E: Event
+        E -->> C: HTTP response
+    else known local capability, an aspect selects interceptors
+        R ->> I: Event, acted on in listed order
+        I ->> H: Delegate to Capability
+        H -->> I: Event (response), or failure
+        I -->> R: result, acted on in reverse order, each on the result as it reaches it
+        R -->> E: Event
+        E -->> C: HTTP response
+    else an interceptor ends the invocation without passing the event on
+        R ->> I: Event
+        I -->> R: result returned by the ending interceptor (later interceptors and capability do not act)
         R -->> E: Event
         E -->> C: HTTP response
     else unknown capability
         R -->> E: error event (HandlerNotFoundException)
         E -->> C: HTTP 200, error payload
-    else handler raises a failure
-        R ->> H: Delegate to Capability
-        H -->> R: EventHandlingException
+    else the capability or an interceptor fails
+        R ->> I: Event
+        I ->> H: Delegate to Capability
+        H -->> I: EventHandlingException
+        I -->> R: failure, unless an interceptor replaces it
         R -->> E: error event
         E -->> C: HTTP 200, error payload
     end
-    Note over R,H: Code: io.eventbob.core.EventBob#processEvent, EventResource / inbound controller, EventDto
-    Note over R,H: Tests: EventBobTest
+    Note over R,H: Code: io.eventbob.core.EventBob#processEvent, io.eventbob.core.InterceptedCapability, io.eventbob.core.AspectsConfiguration, EventResource / inbound controller, EventDto
+    Note over R,H: Tests: EventBobTest, InterceptedCapabilityTest, InterceptCapabilityAcceptanceTest

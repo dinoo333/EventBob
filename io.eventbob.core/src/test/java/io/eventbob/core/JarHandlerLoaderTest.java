@@ -907,6 +907,68 @@ class JarHandlerLoaderTest {
         .hasMessageContaining("fxli/Lazy");
   }
 
+  @Test
+  void loadHandlers_withAspectListingNoInterceptor_registersHandlerUnchanged() throws IOException {
+    Path interceptorJar = capabilitiesJar(tempDir, "mark.jar", Map.of(
+        "fxmark.Mark", markInterceptor("fxmark.Mark", "mark")));
+    Path capabilityJar = capabilitiesJar(tempDir, "multi.jar", Map.of(
+        "fxmulti.Multi", handlerSource("fxmulti.Multi",
+            "@io.eventbob.core.Capability(\"plain\") @io.eventbob.core.Capability(\"marked\")",
+            "", "\"multi\"")));
+    EventHandler builtIn = (event, eventBuilder, dispatcher) ->
+        eventBuilder.response(event).payload("built-in").build();
+    AspectsConfiguration aspects = new AspectsConfiguration(List.of(
+        new AspectsConfiguration.Aspect("plain|built-in", List.of()),
+        new AspectsConfiguration.Aspect(".*", List.of("mark"))));
+
+    Map<String, EventHandler> handlers =
+        load(aspects, Map.of("built-in", builtIn), interceptorJar, capabilityJar);
+
+    assertThat(handlers.get("plain")).isInstanceOf(ContextClassLoaderEventHandler.class);
+    assertThat(call(handlers.get("plain"))).isEqualTo("multi");
+    assertThat(handlers.get("built-in")).isSameAs(builtIn);
+    assertThat(call(handlers.get("marked"))).isEqualTo("mark:multi");
+  }
+
+  @Test
+  void loadHandlers_whenLoadFails_closesClassLoaders() throws Exception {
+    String interceptorKey = "eventbob.test.loader." + System.nanoTime() + ".interceptor";
+    String capabilityKey = "eventbob.test.loader." + System.nanoTime() + ".capability";
+    Map<String, byte[]> interceptorEntries = new HashMap<>(compile(tempDir, Map.of(
+        "fxpubi.Unused", "package fxpubi; public class Unused {}",
+        "fxpubi.Publish", interceptorSource("fxpubi.Publish",
+            "@io.eventbob.core.InterceptorName(\"publish\")",
+            "  public Publish() { System.getProperties().put(\"" + interceptorKey
+                + "\", Publish.class.getClassLoader()); }",
+            "next.proceed().getPayload()"))));
+    interceptorEntries.put("fxpubi/data.txt", "data".getBytes(StandardCharsets.UTF_8));
+    Path interceptorJar = jar(tempDir.resolve("publish.jar"), interceptorEntries);
+    Map<String, byte[]> capabilityEntries = new HashMap<>(compile(tempDir, Map.of(
+        "fxpubc.Unused", "package fxpubc; public class Unused {}",
+        "fxpubc.Refuses", handlerSource("fxpubc.Refuses",
+            "@io.eventbob.core.Capability(\"refuses\")",
+            String.join("\n",
+                "  public Refuses() {",
+                "    System.getProperties().put(\"" + capabilityKey
+                    + "\", Refuses.class.getClassLoader());",
+                "    throw new RuntimeException(\"constructor ran\");",
+                "  }"),
+            "\"refuses\""))));
+    capabilityEntries.put("fxpubc/data.txt", "data".getBytes(StandardCharsets.UTF_8));
+    Path capabilityJar = jar(tempDir.resolve("refuses.jar"), capabilityEntries);
+    try {
+      assertThatThrownBy(() -> load(interceptorJar, capabilityJar))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Cannot create capability class fxpubc.Refuses");
+
+      assertClosed(System.getProperties().get(interceptorKey), interceptorJar, "fxpubi");
+      assertClosed(System.getProperties().get(capabilityKey), capabilityJar, "fxpubc");
+    } finally {
+      System.getProperties().remove(interceptorKey);
+      System.getProperties().remove(capabilityKey);
+    }
+  }
+
   // --- helpers ---
 
   private Map<String, EventHandler> load(Path... jarPaths) throws IOException {
@@ -928,6 +990,20 @@ class JarHandlerLoaderTest {
                                              String... interceptorNames) {
     return new AspectsConfiguration(List.of(
         new AspectsConfiguration.Aspect(capabilityNamePattern, List.of(interceptorNames))));
+  }
+
+  /**
+   * Asserts that a published class loader is the given JAR's and is closed: a class of the JAR
+   * that was never loaded cannot be loaded, and a resource of the JAR cannot be found.
+   */
+  private static void assertClosed(Object published, Path jarPath, String packageName)
+      throws Exception {
+    assertThat(published).isInstanceOf(URLClassLoader.class);
+    URLClassLoader classLoader = (URLClassLoader) published;
+    assertThat(classLoader.getURLs()).containsExactly(jarPath.toUri().toURL());
+    assertThatThrownBy(() -> Class.forName(packageName + ".Unused", false, classLoader))
+        .isInstanceOf(ClassNotFoundException.class);
+    assertThat(classLoader.getResource(packageName + "/data.txt")).isNull();
   }
 
   /**

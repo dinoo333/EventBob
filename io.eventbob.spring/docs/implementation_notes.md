@@ -3,8 +3,11 @@
 ### 1 Frameworks used
 
 - **Jackson (`com.fasterxml.jackson.databind`)**: Used only in `EventDto` (Jackson annotations `@JsonCreator`,
-  `@JsonProperty`) and `HttpEventHandlerAdapter` (bare `ObjectMapper` for serialisation/deserialisation). Not present in
-  any core or domain class — contained entirely within the infrastructure adapter layer.
+  `@JsonProperty`), `HttpEventHandlerAdapter` (bare `ObjectMapper` for serialisation/deserialisation) and
+  `AspectsConfigurationReader`. Not present in any core or domain class.
+- **Jackson YAML (`jackson-dataformat-yaml`)**: declared explicitly, version from the Spring Boot BOM. Used only by
+  `AspectsConfigurationReader`. Its presence makes Spring MVC register a YAML message converter, so `EventController`
+  declares `consumes` and `produces` JSON on `POST /events`.
 - **WireMock**: Used in integration tests for `HttpEventHandlerAdapter` to stub remote HTTP endpoints. Not present in
   production code.
 - **SLF4J**: Used for structured logging in `EventBobConfig` (`LoggerFactory.getLogger`). Concrete binding is provided
@@ -13,10 +16,14 @@
 ### 2 Coding patterns
 
 - **Library configuration with optional autowiring**: `EventBobConfig` is a `@Configuration` class with no
-  `@SpringBootApplication`. Both constructor parameters (`List<Path> handlerJarPaths`,
+  `@SpringBootApplication` and a single constructor. Its source parameters (`List<Path> handlerJarPaths`,
   `List<RemoteCapability> remoteCapabilities`) are annotated `@Autowired(required = false)` and default to `List.of()`
-  when absent. A concrete application supplies only the beans its deployment needs, but a capability must be supplied:
-  after loading the JARs, `loadAllHandlers` counts the names the JAR loader returned other than `healthcheck` and throws
+  when absent. The third parameter, `@Value("${eventbob.aspects.location:}") String aspectsLocation`, is a property,
+  so an operator can set it with `EVENTBOB_ASPECTS_LOCATION`. It is never a `Path` bean: Spring would collect such a
+  bean into `List<Path> handlerJarPaths` and load the file as a JAR. A second, unannotated constructor would break
+  autowiring, so there is no 2-argument constructor. A concrete application supplies only the beans its deployment
+  needs, but a capability must be supplied: after loading the JARs, `loadAllHandlers` counts the names the JAR loader
+  returned other than `healthcheck` and throws
   `IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability")` when that count is
   zero and no remote capability is supplied. It counts contributed capabilities, not supplied paths, because a JAR may
   contribute only interceptors. The check sits outside the `Handler loading failed:` wrapping, so its message matches
@@ -24,8 +31,11 @@
   `#shouldAbortWhenBothSourcesAreEmpty` and `#shouldThrowWhenOnlyInterceptorJarsAndNoRemote`.
 
 - **Loader bean destroyed after EventBob**: `capabilitiesJarLoader(HealthcheckHandler)` is its own
-  `@Bean(destroyMethod = "close")`. It passes the healthcheck to core as a built-in capability:
-  `HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(), Map.of("healthcheck", healthcheckHandler))`.
+  `@Bean(destroyMethod = "close")`. It reads the aspects configuration and passes the healthcheck to core as a built-in
+  capability: `HandlerLoader.jarLoader(handlerJarPaths, readAspects(), Map.of("healthcheck", healthcheckHandler))`.
+  A null or blank location yields `AspectsConfiguration.empty()`; a location that is not a valid path fails as
+  "Cannot read aspects configuration". A read or check failure fails this bean unwrapped, outside the
+  `Handler loading failed:` wrapping, so its message matches the Dropwizard host's.
   The `@Bean(destroyMethod = "close") eventBob(HttpClient, HandlerLoader)` factory method takes the loader as a
   parameter, so Spring records the dependency and destroys EventBob first: in-flight events complete before the JARs'
   class loaders close. On a failed refresh Spring destroys the already-created loader bean.
@@ -46,9 +56,21 @@
   the remote capabilities; a remote name already present, `healthcheck` included, throws
   `IllegalStateException("Duplicate capability: <name> (remote capabilities)")`. `wrapLoadFailure` wraps every load
   failure in `IllegalStateException("Handler loading failed:...")` with the original cause, which fails the context
-  refresh and prevents application startup. "TODO: `healthcheck` is a hosted capability that no JAR contributes, so an
-  aspect that matches `healthcheck` must apply its interceptors to the built-in healthcheck passed to the JAR loader as
-  well."
+  refresh and prevents application startup. `healthcheck` is a hosted capability that no JAR contributes; core applies
+  the interceptors an aspect selects for it to the built-in passed to the JAR loader
+  (`EventBobConfigTest#shouldInterceptHealthcheck`).
+
+- **Strict two-step aspects reader**: the package-private `AspectsConfigurationReader` reads the file's bytes, then
+  parses them, so an `IOException` is "Cannot read aspects configuration: <path>" and a `JsonProcessingException` is
+  "Malformed aspects configuration: <path>: <reason>", with `getOriginalMessage()` as the reason. It uses a plain
+  `ObjectMapper(YAMLFactory)` with strict duplicate detection, `FAIL_ON_UNKNOWN_PROPERTIES`,
+  `FAIL_ON_NULL_CREATOR_PROPERTIES`, `FAIL_ON_MISSING_CREATOR_PROPERTIES`, `FAIL_ON_TRAILING_TOKENS`, content nulls
+  set to `Nulls.FAIL`, and integer, float and boolean coercion to strings set to fail. A `~` document parses to `null`,
+  so an explicit check rejects it. The document maps to private DTO records, which the reader turns into core
+  `AspectsConfiguration.Aspect`s. `AspectsConfiguration`'s own `IllegalArgumentException` (invalid pattern, name listed
+  twice) therefore passes through unwrapped, never as a Jackson exception or "Malformed". The Dropwizard host carries
+  an identical copy, deliberately, so each host stays independent and the two keep parity: a change to the file
+  format must change both readers and both `AspectsConfigurationReaderTest`s.
 
 ### 3 Coding problems
 
@@ -69,6 +91,10 @@
 
 ### 4 Release notes
 
+- 2026-12-07 / dino: `EventBobConfig(List<Path>, List<RemoteCapability>, String aspectsLocation)` replaces the
+  2-argument constructor; the location comes from the `eventbob.aspects.location` property. `capabilitiesJarLoader`
+  reads the aspects configuration with the new `AspectsConfigurationReader` (`jackson-dataformat-yaml`) and passes it to
+  `HandlerLoader.jarLoader`. `POST /events` consumes and produces JSON only.
 - 2026-12-06 / dino: `capabilitiesJarLoader(HealthcheckHandler)` passes the healthcheck to
   `HandlerLoader.jarLoader(paths, AspectsConfiguration.empty(), builtIns)`; `eventBob(HttpClient, HandlerLoader)` no
   longer seeds it. The no-capability check moved after loading and counts the capabilities the JARs contribute. A JAR
@@ -95,6 +121,15 @@
   returned if any duplicate is found.
 - `healthcheck` is a reserved capability name; a JAR capability or remote capability named `healthcheck` is a
   duplicate.
+- The aspects location is a `String` property, never a `Path` bean
+  (`EventBobConfigTest#shouldNotTreatAspectsLocationAsHandlerJarPath`).
+- The aspects configuration is read in `capabilitiesJarLoader`, once per context, and only there. A failure to read
+  or check it is thrown unwrapped (`#shouldThrowWhenAspectsConfigurationCannotBeRead`, `…IsMalformed`,
+  `…HasInvalidPattern`, `#shouldThrowWhenAspectListsInterceptorNameTwice`); an unknown interceptor name is a loading
+  failure and is wrapped (`#shouldThrowWhenAspectListsUnknownInterceptorName`).
+- The reader must not catch the `IllegalArgumentException` of `new AspectsConfiguration(...)`:
+  `AspectsConfigurationReaderTest#invalidPatternReportsAspect` asserts its exact type and message.
+- `POST /events` consumes and produces only `application/json` (`EventControllerTest#shouldRejectYamlRequest`).
 - The loader reaches `eventBob(...)` as a factory-method parameter. Calling `HandlerLoader.jarLoader(...)` inside
   `eventBob(...)` instead would leave the loader unmanaged and break the close order.
 - `EventDto` normalises null maps to `Collections.emptyMap()` at record construction time; downstream `toEvent()` passes

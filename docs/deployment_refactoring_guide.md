@@ -64,7 +64,7 @@ public List<RemoteCapability> remoteCapabilities() {
 
 ### Dropwizard (`EventBobBundle` constructor arguments)
 
-A Dropwizard microlith passes both lists to the bundle. Either list may be `null` or empty, but not both.
+A Dropwizard microlith passes both lists to the bundle, and may pass the aspects configuration location as a third argument. Either list may be `null` or empty, but not both.
 
 ```java
 private final EventBobBundle bundle = new EventBobBundle(
@@ -80,6 +80,37 @@ public void initialize(Bootstrap<Configuration> bootstrap) {
 
 In the scenarios, "the `handlerJarPaths` bean" is the first argument and "the `remoteCapabilities` bean" is the second.
 Removing the `remoteCapabilities` bean corresponds to passing `null` or an empty list.
+
+### Interceptors and the aspects configuration
+
+A JAR may contribute interceptors instead of, or beside, capabilities. Which interceptors act on which capability is
+decided by the aspects configuration, a YAML file outside every JAR and outside the application. A Spring microlith
+sets its location with the property `eventbob.aspects.location` (or the environment variable
+`EVENTBOB_ASPECTS_LOCATION`). A Dropwizard microlith passes it as the third `EventBobBundle` constructor argument. A
+missing location means no aspect: no capability is intercepted, and every interceptor is reported with a warning.
+
+```yaml
+aspects:
+  - capabilityNamePattern: "echo|lower"
+    interceptorNames: [audit, timing]
+```
+
+When a refactoring touches interceptors, keep these rules in mind:
+
+- **Moving an interceptor JAR moves its interceptors.** The destination's aspects configuration must list them, or
+  they do not act there. The source's configuration still lists them: remove them there, or startup aborts.
+- **The configuration is read once, at startup.** Editing the file takes effect at the next start only, so restart
+  every microlith whose file changed. The file lives outside every JAR and the application, so editing it needs no
+  rebuild.
+- **Forwarded events are not intercepted by the forwarding microlith.** When a capability moves from local to remote,
+  the interceptors that acted on it leave that microlith: list them in the destination's configuration, so the
+  destination intercepts the capability where it is now hosted.
+- **An unknown interceptor name aborts startup.** Deploy the interceptor JAR and the configuration that lists it
+  together.
+- **An unlisted interceptor only warns.** A JAR whose interceptors no aspect lists starts, with a warning naming each.
+
+Startup also aborts, with a message stating the reason, when the configuration cannot be read, is malformed, has an
+invalid capability-name pattern, or an aspect lists one interceptor name twice.
 
 ## Refactoring Scenarios
 

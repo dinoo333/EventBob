@@ -58,13 +58,15 @@ part of the JDK, so core needs no logging library.
   interceptor names, and checks every interceptor name an aspect lists. Only then does it create the interceptors and
   the capabilities, so no constructor runs before every check has passed. Every interceptor is created, listed or not.
   A class that declares several capabilities is created once. On any failure the loader closes the class loaders it
-  opened, interceptor-only JARs' included, and rethrows. Capability names and interceptor names are separate
-  namespaces, held in two maps.
+  opened, interceptor-only JARs' included, and rethrows
+  (`JarHandlerLoaderTest#loadHandlers_whenLoadFails_closesClassLoaders`). Capability names and interceptor names are
+  separate namespaces, held in two maps.
 
 - **Interception per registered capability name**: aspects select interceptors per name, not per instance, because
   different aspects may match different names of one class. `create` registers each name, built-in or from a JAR,
   through `intercept`: a name that selects interceptors gets its own `InterceptedCapability` around the shared
-  instance; a name that selects no aspect, or an aspect with an empty list, keeps its handler unchanged.
+  instance; a name that selects no aspect, or an aspect with an empty list, keeps its handler unchanged
+  (`JarHandlerLoaderTest#loadHandlers_withAspectListingNoInterceptor_registersHandlerUnchanged`).
   `InterceptedCapability` wraps outside `ContextClassLoaderEventHandler`; a built-in capability is not loader-wrapped.
   Only the JAR loader applies interceptors, and hosts never pass it remote adapters, so remote capabilities are never
   intercepted. `EventBob.processEvent` cannot tell remote adapters from hosted capabilities, so interceptors cannot be

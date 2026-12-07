@@ -11,6 +11,11 @@ import java.util.List;
  * broken image per host covers every scenario. The image provides the JARs under
  * {@code /capabilities/}.
  * </p>
+ *
+ * <p>The {@value #ASPECTS_LOCATION_ENV} environment variable, if set, supplies the location of
+ * the aspects configuration to both applications: the Dropwizard one reads it through
+ * {@link #aspectsLocation()}, the Spring one as its {@code eventbob.aspects.location} property.
+ * </p>
  */
 public final class BrokenMode {
 
@@ -29,7 +34,7 @@ public final class BrokenMode {
   /** Hosts no capabilities JAR; the application supplies no remote capability either. */
   public static final String NO_CAPABILITIES = "no-capabilities";
 
-  /** Hosts a capabilities JAR that contributes no capability. */
+  /** Hosts a JAR that contributes neither a capability nor an interceptor. */
   public static final String EMPTY_JAR = "empty-jar";
 
   /** Hosts only a JAR that contributes interceptors and no capability. */
@@ -46,6 +51,12 @@ public final class BrokenMode {
 
   /** Hosts the echo capabilities JAR and the interceptors JAR, with no aspects configuration. */
   public static final String INTERCEPTED_WITHOUT_ASPECTS = "intercepted-without-aspects";
+
+  /** Hosts the probe capabilities JAR and the probe interceptors JAR. */
+  public static final String INTERCEPTED = "intercepted";
+
+  /** Environment variable that holds the location of the aspects configuration, if any. */
+  public static final String ASPECTS_LOCATION_ENV = "EVENTBOB_ASPECTS_LOCATION";
 
   private static final String ENV_VAR = "BROKEN_MODE";
 
@@ -81,7 +92,22 @@ public final class BrokenMode {
           Path.of("/capabilities/unloadable-interceptor.jar"));
       case INTERCEPTED_WITHOUT_ASPECTS -> List.of(Path.of("/capabilities/echo.jar"),
           Path.of("/capabilities/interceptors.jar"));
+      case INTERCEPTED -> List.of(Path.of("/capabilities/probe.jar"),
+          Path.of("/capabilities/probe-interceptors.jar"));
       default -> throw new IllegalStateException("Unknown " + ENV_VAR + " value: " + mode);
     };
+  }
+
+  /**
+   * The aspects configuration location for this process' {@value #ASPECTS_LOCATION_ENV}.
+   *
+   * @return the location, or {@code null} if the variable is unset or blank
+   */
+  public static Path aspectsLocation() {
+    String location = System.getenv(ASPECTS_LOCATION_ENV);
+    if (location == null || location.isBlank()) {
+      return null;
+    }
+    return Path.of(location);
   }
 }

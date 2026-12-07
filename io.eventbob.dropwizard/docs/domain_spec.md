@@ -40,9 +40,10 @@ microlith's internal routing hub.
 
 ### Commands
 
-- AssembleMicrolith: load the JARs with the built-in healthcheck, which the JAR loader returns with the JAR
-  capabilities; check that the JARs contribute a capability or a remote capability is supplied; load the remote
-  capability map; detect duplicates; and build the router
+- AssembleMicrolith: read the aspects configuration, when its location is supplied, before the JARs are loaded; load
+  the JARs with the built-in healthcheck, which the JAR loader returns with the JAR capabilities; check that the JARs
+  contribute a capability or a remote capability is supplied; load the remote capability map; detect duplicates; and
+  build the router
 - AcceptInboundEvent: receive an HTTP POST carrying a wire-format routing envelope, translate it to a domain routing
   envelope, route it through the local router, and return the result as wire format
 - ForwardToRemoteCapability: translate a domain routing envelope to wire format, POST it to a remote inbound endpoint,

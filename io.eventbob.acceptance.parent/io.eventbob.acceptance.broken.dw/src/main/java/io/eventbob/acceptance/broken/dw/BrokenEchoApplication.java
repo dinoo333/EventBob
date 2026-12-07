@@ -9,7 +9,9 @@ import io.eventbob.dropwizard.EventBobBundle;
 
 /**
  * Dropwizard application that hosts the capabilities JARs selected by the {@code BROKEN_MODE}
- * environment variable (see {@link BrokenMode}).
+ * environment variable, with the aspects configuration at the location the
+ * {@code EVENTBOB_ASPECTS_LOCATION} environment variable supplies, if any (see
+ * {@link BrokenMode}).
  *
  * <p>Used by {@code BootstrapMicrolithAcceptanceTest} to prove that startup aborts, and by
  * {@code ShutDownMicrolithAcceptanceTest} to prove that in-flight work completes on shutdown.
@@ -19,7 +21,8 @@ import io.eventbob.dropwizard.EventBobBundle;
  */
 public class BrokenEchoApplication extends Application<Configuration> {
 
-  private final EventBobBundle bundle = new EventBobBundle(BrokenMode.capabilitiesJars(), null);
+  private final EventBobBundle bundle = new EventBobBundle(
+      BrokenMode.capabilitiesJars(), null, BrokenMode.aspectsLocation());
 
   /**
    * Main method.

@@ -83,6 +83,10 @@ public final class Images {
       new CapabilitiesJar("failing-interceptor", "eventbob.acceptance.failingInterceptorJar");
   private static final CapabilitiesJar UNLOADABLE_INTERCEPTOR = new CapabilitiesJar(
       "unloadable-interceptor", "eventbob.acceptance.unloadableInterceptorJar");
+  private static final CapabilitiesJar PROBE =
+      new CapabilitiesJar("probe", "eventbob.acceptance.probeCapabilitiesJar");
+  private static final CapabilitiesJar PROBE_INTERCEPTORS =
+      new CapabilitiesJar("probe-interceptors", "eventbob.acceptance.probeInterceptorsJar");
 
   /** Capabilities JARs of the echo microlith ({@code EchoApplication}). */
   private static final List<CapabilitiesJar> ECHO_MICROLITH_JARS = List.of(ECHO, LOWER);
@@ -94,7 +98,7 @@ public final class Images {
   /** JARs selectable by {@code BROKEN_MODE} in {@code BrokenEchoApplication}. */
   private static final List<CapabilitiesJar> BROKEN_MICROLITH_JARS =
       List.of(ECHO, ECHO_COPY, FAILING, UNLOADABLE, SLOW, EMPTY, INTERCEPTORS, INTERCEPTORS_COPY,
-          FAILING_INTERCEPTOR, UNLOADABLE_INTERCEPTOR);
+          FAILING_INTERCEPTOR, UNLOADABLE_INTERCEPTOR, PROBE, PROBE_INTERCEPTORS);
 
   private Images() {
   }
@@ -228,10 +232,10 @@ public final class Images {
   }
 
   /**
-   * Broken Dropwizard image: carries the echo, echo-copy, failing, unloadable, slow and empty
-   * capabilities JARs and the interceptors, interceptors-copy, failing-interceptor and
-   * unloadable-interceptor JARs; the {@code BROKEN_MODE} environment variable selects at
-   * container start which of them the real {@code EventBobBundle} hosts.
+   * Broken Dropwizard image: carries the echo, echo-copy, failing, unloadable, slow, empty and
+   * probe capabilities JARs and the interceptors, interceptors-copy, failing-interceptor,
+   * unloadable-interceptor and probe-interceptors JARs; the {@code BROKEN_MODE} environment
+   * variable selects at container start which of them the real {@code EventBobBundle} hosts.
    *
    * @return a lazily-built image
    */
@@ -241,10 +245,10 @@ public final class Images {
   }
 
   /**
-   * Broken Spring image: carries the echo, echo-copy, failing, unloadable, slow and empty
-   * capabilities JARs and the interceptors, interceptors-copy, failing-interceptor and
-   * unloadable-interceptor JARs; the {@code BROKEN_MODE} environment variable selects at
-   * container start which of them the real {@code EventBobConfig} hosts.
+   * Broken Spring image: carries the echo, echo-copy, failing, unloadable, slow, empty and probe
+   * capabilities JARs and the interceptors, interceptors-copy, failing-interceptor,
+   * unloadable-interceptor and probe-interceptors JARs; the {@code BROKEN_MODE} environment
+   * variable selects at container start which of them the real {@code EventBobConfig} hosts.
    *
    * @return a lazily-built image
    */

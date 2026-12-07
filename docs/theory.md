@@ -74,10 +74,10 @@ prod.I3.origin  pom.xml <modules>
 ## 1. Imports
 
 ```text
-prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
+prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X37, under the Mappings of §7
 prod.U1.origin  pom.xml <module> io.eventbob.core
 
-prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X26; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
+prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X28; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
 prod.U2.origin  pom.xml <module> io.eventbob.dropwizard
 
 prod.U3  accp: io.eventbob.acceptance.parent/docs/theory.md, Export accp.X1–accp.X4, the pass-through of its members' Exports; accp.X4, which is acc.X1–acc.X2, [evidence-only]; under the Mappings of §7
@@ -87,7 +87,7 @@ prod.U3.origin  pom.xml <module> io.eventbob.acceptance.parent
 prod.U4  ex: io.eventbob.example/docs/theory.md, Export ex.X1–ex.X7, the pass-through of its members' Exports, under the Mappings of §7
 prod.U4.origin  pom.xml <module> io.eventbob.example
 
-prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X23; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
+prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X25; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
 prod.U5.origin  pom.xml <module> io.eventbob.spring
 ```
 
@@ -161,12 +161,12 @@ prod.V16.gloss  microlith m answered HTTP request q with a response whose body i
 prod.V16.origin  docs/architecture.md §2 "caller sends HTTP POST to the events endpoint with a wire-format event body"
 
 prod.V17  def ∀m,e,b. ErrorEvent(m,e,b) ↔ ∃s,r. b = wire(r) ∧ (ErrorEnvelope[m](e,r) ∨ CallbackReturns[m](s,e,r))
-prod.V17.gloss  b is an error event for e: the wire form of an error envelope built from e, or of the error callback's output for e
+prod.V17.gloss  b is an error event for e: the wire form of an error envelope built from e, or of the error callback's output for e; for a hosted capability the failure it answers is its intercepted capability's, an interceptor's failure included (core.A50)
 prod.V17.origin  docs/architecture.md §2 "if no handler is registered for the target then an error event is returned"; "the error callback is applied and the error event is returned"
 
 prod.V18  def ∀m,e,b. HandlerResult(m,e,b) ↔ ∃s,r. b = wire(r) ∧ Routes[m](s,e,r) ∧ ¬Fails[m](s,e)
-prod.V18.gloss  b is the wire form of the handler result for e
-prod.V18.origin  docs/architecture.md §2 "the handler result is serialised to wire format and returned in the HTTP response"
+prod.V18.gloss  b is the wire form of the handler result for e; for a hosted capability, the result its intercepted capability returns
+prod.V18.origin  docs/architecture.md §2 "the handler result is serialised to wire format and returned in the HTTP response"; §5 "the local handler, its result and its failure mean those of the intercepted capability"
 
 prod.V19  def [TC]  ∀m,s,s'. LoadHandlers(m,s,s') ↔ StartMicrolith[m](s,s') ∨ (Hosted(m) ∧ RegisterRemoteCapabilities[m](s,s'))
 prod.V19.gloss  capability handlers are discovered and instantiated from the capabilities JARs, or created from the remote capability declarations
@@ -327,7 +327,7 @@ prod.V52.origin  method: a startup begins in a fresh run of the host process; do
 
 ### Business signature (Goals: interceptors)
 
-Each symbol below is uninterpreted in Goals. prod.M47–prod.M51 bridge Interceptor, InterceptorName, iname, JarContributesInterceptor and AbortsForNoCapability; no bridge names the others.
+Each symbol below is uninterpreted in Goals. prod.M47–prod.M51 and prod.M52–prod.M64 bridge them at a hosted microlith; prod.M65 lists the symbols no bridge names.
 
 ```text
 prod.V53  sort Interceptor
@@ -666,7 +666,7 @@ prod.T0  none: the product defines no Step of its own; RouteEvent (core.T4, core
 
 prod.A21  [FOL][closed-world]  (∀m,s,s'. DwHosted(m) → (StepProd(m,s,s') ↔ StepDw[m](s,s'))) ∧ (∀m,s,s'. SpringHosted(m) → (StepProd(m,s,s') ↔ StepSpring[m](s,s')))
 prod.A21.gloss  A transition of a Dropwizard-hosted microlith is a transition of its dw structure, and of a Spring-hosted microlith a transition of its spring structure, and nothing else; no transition of a microlith hosted otherwise is fixed.
-prod.A21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith" → LoadHandlers (prod.V19) and core.T7 within dw.T2–dw.T6; "Use Case: Process Inbound Event" → core.T4, core.T5, core.T3, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for a target registered to an adapterOf image; "Use Case: Dispatch Between Local Capabilities" → DispatchEvent (prod.V20); "Use Case: Shut Down Microlith" → ShutdownMicrolith (core.T6) within dw.T8; at a Spring-hosted m the same use cases → spring.T2–spring.T5, spring.T6 and spring.T7 in place of dw.T2–dw.T6, dw.T7 and dw.T8
+prod.A21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith" → LoadHandlers (prod.V19) and core.T7 within dw.T2–dw.T6 and dw.T9; "Use Case: Process Inbound Event" → core.T4, core.T5, core.T3, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for a target registered to an adapterOf image; "Use Case: Dispatch Between Local Capabilities" → DispatchEvent (prod.V20); "Use Case: Shut Down Microlith" → ShutdownMicrolith (core.T6) within dw.T8; at a Spring-hosted m the same use cases → spring.T2–spring.T5 and spring.T8, spring.T6 and spring.T7 in place of dw.T2–dw.T6 and dw.T9, dw.T7 and dw.T8
 ```
 
 ## 5. Observations
@@ -845,22 +845,22 @@ prod.X0  none: no theory imports the product theory
 ## 7. Mappings
 
 ```text
-prod.M1  core: indexed import; for each microlith m, each func, pred, def, Step and composite of core.X2–core.X6 has the image P[m] (prod.V13); the sorts of core.X1 are shared; at a Dropwizard-hosted m, quantifiers over Jar are relativized to SuppliedJar[m] as in dw.M2, and at a Spring-hosted m as in spring.M2
+prod.M1  core: indexed import; for each microlith m, each func, the const ga, each pred, def, Step and composite of core.X2–core.X6 has the image P[m], and ga the image ga[m] (prod.V13); the sorts of core.X1 are shared; at a Dropwizard-hosted m, quantifiers over Jar are relativized to SuppliedJar[m] as in dw.M2, and at a Spring-hosted m as in spring.M2
 
-prod.M2  core sentences core.X7–core.X18 ↦ ∀m. φ[m]
+prod.M2  core sentences core.X7–core.X37 ↦ ∀m. φ[m]
 
 prod.M3  core Declares and the product version: ∀m,c,n. Declares[m](c,n) ↔ ∃v. DeclaresVersion(m,c,n,v) (prod.V48, prod.V49); core exports no version symbol (core.X1–core.X6), so a core declaration is a versioned declaration without its version; core unmapped: none
 
 prod.M4  dw: indexed import as in prod.M1 for the symbols of dw.X2–dw.X7; shared, not indexed: the sorts of dw.X1, the consts healthcheck, EventBobBundle and Managed, and the pred Implements, which denote code constants common to every Dropwizard-hosted microlith
 
-prod.M5  dw sentences dw.X8–dw.X20 and dw.X23–dw.X26 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
+prod.M5  dw sentences dw.X8–dw.X20 and dw.X23–dw.X28 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
 
 prod.M6  dw unmapped: none
 
-prod.M7  acc, through accp: each const M_k of acc.X1–acc.X2 ↦ the Microlith constant M_k, with HostedBy(M_k,a) for the host module a of its run: a = mDwEcho for M_boot, M_health, M_invert, M_echoUpper, M_decoy404, M_decoy500, M_decoyUnreachable, M_decoyDelayed and M_stop; a = mAccBrokenDw for M_capFail, M_unloadable, M_dup, M_noCaps, M_emptyJar, M_slow, M_intOnly, M_intBeside, M_dupInt, M_intFail and M_intUnloadable; a = mSpringEcho for M_boot_sp, M_health_sp, M_invert_sp, M_echoUpper_sp, M_decoy404_sp, M_decoy500_sp, M_decoyUnreachable_sp, M_decoyDelayed_sp and M_stop_sp; a = mAccBrokenSpring for M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, M_emptyJar_sp, M_slow_sp, M_intOnly_sp, M_intBeside_sp, M_dupInt_sp, M_intFail_sp and M_intUnloadable_sp; an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
-prod.M7.gloss  Each run starts the application that its acceptance image names (acc.V1–acc.V40 origins). In a run beside an upper or decoy upper process, M_k is the structure of the echo application, which receives the requests. DwHosted(M_k) follows by prod.V12 from prod.O10 or prod.O22; SpringHosted(M_k) follows by prod.V50 from prod.O11 or prod.O23. The sentences of the dwecho and specho theories stay unmapped (prod.M42); the broken runs meet their brdw and brsp structures by prod.M43.
+prod.M7  acc, through accp: each const M_k of acc.X1–acc.X2 ↦ the Microlith constant M_k, with HostedBy(M_k,a) for the host module a of its run: a = mDwEcho for M_boot, M_health, M_invert, M_echoUpper, M_decoy404, M_decoy500, M_decoyUnreachable, M_decoyDelayed and M_stop; a = mAccBrokenDw for M_capFail, M_unloadable, M_dup, M_noCaps, M_emptyJar, M_slow, M_intOnly, M_intBeside, M_dupInt, M_intFail, M_intUnloadable, M_icOrder, M_icDispatch, M_icFirst, M_icOther, M_icEnd, M_icFailEvent, M_icCapFail, M_icFailResult, M_icSyncFail, M_icHealth, M_icEditBefore, M_icEditAfter, M_icNoConfig, M_cfgUnreadable, M_cfgMalformed, M_cfgPattern, M_cfgUnknown and M_cfgTwice; a = mSpringEcho for M_boot_sp, M_health_sp, M_invert_sp, M_echoUpper_sp, M_decoy404_sp, M_decoy500_sp, M_decoyUnreachable_sp, M_decoyDelayed_sp and M_stop_sp; a = mAccBrokenSpring for M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, M_emptyJar_sp, M_slow_sp, M_intOnly_sp, M_intBeside_sp, M_dupInt_sp, M_intFail_sp, M_intUnloadable_sp, M_icOrder_sp, M_icDispatch_sp, M_icFirst_sp, M_icOther_sp, M_icEnd_sp, M_icFailEvent_sp, M_icCapFail_sp, M_icFailResult_sp, M_icSyncFail_sp, M_icHealth_sp, M_icEditBefore_sp, M_icEditAfter_sp, M_icNoConfig_sp, M_cfgUnreadable_sp, M_cfgMalformed_sp, M_cfgPattern_sp, M_cfgUnknown_sp and M_cfgTwice_sp; an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
+prod.M7.gloss  Each run starts the application that its acceptance image names (acc.V1–acc.V76 origins); M_icEditBefore and M_icEditAfter, and their Spring twins, are two starts of one container. In a run beside an upper or decoy upper process, M_k is the structure of the echo application, which receives the requests. DwHosted(M_k) follows by prod.V12 from prod.O10 or prod.O22; SpringHosted(M_k) follows by prod.V50 from prod.O11 or prod.O23. The sentences of the dwecho and specho theories stay unmapped (prod.M42); the broken runs meet their brdw and brsp structures by prod.M43.
 
-prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote, DuplicateRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter, AbortAssembly; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21, dw.X25 ↔ spring.X22, dw.X26 ↔ spring.X23
+prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote, DuplicateRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter, AbortAssembly; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; Aspects configuration location and reader: LocationGiven, AspectsUnreadable, AspectsMalformed, gd, ReadFails, AbortReadingAspects; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21, dw.X25 ↔ spring.X22, dw.X26 ↔ spring.X23, dw.X27 ↔ spring.X24, dw.X28 ↔ spring.X25
 prod.M8.gloss  docs/domain_spec.md §3 names one HTTP Integration context with two interchangeable realizations. A pair is one symbol, read in the theory of m's host (prod.V13); each Step keeps its own host's fluents in its frame. Wire Transfer Object and Handling Failure name no dw or spring Export symbol. Pairs with different content are in prod.M35, symbols without a twin in prod.M36. A failed Mapping is a parity finding, not a split context.
 prod.M8.origin  docs/domain_spec.md §3 "two interchangeable technology realizations, Spring and Dropwizard"
 ```
@@ -881,7 +881,7 @@ prod.M11.gloss  A handler execution is identified by the event it executes.
 prod.M11.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "the host closes the router, which awaits in-flight handler executions"
 
 prod.M12  bridge  Healthcheck = healthcheck
-prod.M12.gloss  The business healthcheck is the healthcheck capability name of dw and of spring, one symbol under prod.M8.
+prod.M12.gloss  The business healthcheck is the healthcheck capability name of dw and of spring, one symbol under prod.M8. The router holds it as the intercepted capability of hc (core.A47), which Registered reads through (core.V19), so an aspect that selects it changes no bridge.
 prod.M12.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the healthcheck is registered"
 
 prod.M13  bridge  ∀m. DwHosted(m) → (Starts(m) ↔ ∃s,s'. StepDw[m](s,s') ∧ FreshStart(m,s))
@@ -897,7 +897,7 @@ prod.M15.gloss  A handler source declares a capability when it contributes that 
 prod.M15.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 
 prod.M16  bridge  ∀m,c. DwHosted(m) → (Serves(m,c) ↔ ∃s,h. ServerStarted[m](s) ∧ Registered[m](s,c,h))
-prod.M16.gloss  A capability is available when the server has started and the router holds a handler under its name.
+prod.M16.gloss  A capability is available when the server has started and the router holds a handler under its name; for a hosted capability that handler is its intercepted capability, read through to the capability's handler (core.V19).
 prod.M16.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the router is built"; "the server starts accepting requests"
 
 prod.M17  bridge  ∀m. DwHosted(m) → (AcceptsRequests(m) ↔ ∃s. ServerStarted[m](s))
@@ -974,7 +974,7 @@ prod.M31.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "dupl
 ```text
 prod.M32  spring: indexed import as in prod.M1 for the symbols of spring.X2–spring.X7; shared, not indexed: the sorts of spring.X1 and the const healthcheck, which denote code constants common to every Spring-hosted microlith and are one symbol with their dw pairs under prod.M8
 
-prod.M33  spring sentences spring.X8–spring.X17 and spring.X20–spring.X23 ↦ ∀m. SpringHosted(m) → φ[m]; spring.X18 likewise under [HS1] only; spring.X19 likewise under [HS2] only
+prod.M33  spring sentences spring.X8–spring.X17 and spring.X20–spring.X25 ↦ ∀m. SpringHosted(m) → φ[m]; spring.X18 likewise under [HS1] only; spring.X19 likewise under [HS2] only
 
 prod.M34  spring unmapped: none
 
@@ -1010,15 +1010,15 @@ prod.M42  ex unmapped: the sentences specho.X2–specho.X5, dwecho.X2–dwecho.X
 ### Acceptance theories
 
 ```text
-prod.M43  accp: each run const of brdw.X1 ↦ the acc run of the same BrokenMode: M_brdDup ↦ M_dup, M_brdCapFail ↦ M_capFail, M_brdUnloadable ↦ M_unloadable, M_brdSlow ↦ M_slow, M_brdNoCaps ↦ M_noCaps, M_brdEmptyJar ↦ M_emptyJar, M_brdIntOnly ↦ M_intOnly, M_brdIntBeside ↦ M_intBeside, M_brdDupInt ↦ M_dupInt, M_brdIntFail ↦ M_intFail, M_brdIntUnloadable ↦ M_intUnloadable; each run const of brsp.X1 ↦ its Spring twin: M_brsDup ↦ M_dup_sp, M_brsCapFail ↦ M_capFail_sp, M_brsUnloadable ↦ M_unloadable_sp, M_brsSlow ↦ M_slow_sp, M_brsNoCaps ↦ M_noCaps_sp, M_brsEmptyJar ↦ M_emptyJar_sp, M_brsIntOnly ↦ M_intOnly_sp, M_brsIntBeside ↦ M_intBeside_sp, M_brsDupInt ↦ M_dupInt_sp, M_brsIntFail ↦ M_intFail_sp, M_brsIntUnloadable ↦ M_intUnloadable_sp; a brdw or brsp Observation M ⊨ φ ↦ φ[M_k] for the image M_k of M; a brdw or brsp Observation without a run constant ↦ φ[M_k] at each of those M_k
-prod.M43.gloss  Each acc broken run starts the broken application under one BrokenMode (origins of acc.V2–acc.V6, acc.V15, acc.V17–acc.V21 and acc.V30–acc.V40), and each brdw or brsp run constant names a run under that mode. Their Observations state only what the mode fixes, so they hold at the acc run.
+prod.M43  accp: each run const of brdw.X1 ↦ the acc run of the same BrokenMode: M_brdDup ↦ M_dup, M_brdCapFail ↦ M_capFail, M_brdUnloadable ↦ M_unloadable, M_brdSlow ↦ M_slow, M_brdNoCaps ↦ M_noCaps, M_brdEmptyJar ↦ M_emptyJar, M_brdIntOnly ↦ M_intOnly, M_brdIntBeside ↦ M_intBeside, M_brdDupInt ↦ M_dupInt, M_brdIntFail ↦ M_intFail, M_brdIntUnloadable ↦ M_intUnloadable, M_brdIntercepted ↦ each of M_icOrder, M_icDispatch, M_icFirst, M_icOther, M_icEnd, M_icFailEvent, M_icCapFail, M_icFailResult, M_icSyncFail, M_icHealth, M_icEditBefore, M_icEditAfter, M_icNoConfig, M_cfgUnreadable, M_cfgMalformed, M_cfgPattern, M_cfgUnknown and M_cfgTwice; each run const of brsp.X1 ↦ its Spring twin: M_brsDup ↦ M_dup_sp, M_brsCapFail ↦ M_capFail_sp, M_brsUnloadable ↦ M_unloadable_sp, M_brsSlow ↦ M_slow_sp, M_brsNoCaps ↦ M_noCaps_sp, M_brsEmptyJar ↦ M_emptyJar_sp, M_brsIntOnly ↦ M_intOnly_sp, M_brsIntBeside ↦ M_intBeside_sp, M_brsDupInt ↦ M_dupInt_sp, M_brsIntFail ↦ M_intFail_sp, M_brsIntUnloadable ↦ M_intUnloadable_sp, M_brsIntercepted ↦ each of M_icOrder_sp, M_icDispatch_sp, M_icFirst_sp, M_icOther_sp, M_icEnd_sp, M_icFailEvent_sp, M_icCapFail_sp, M_icFailResult_sp, M_icSyncFail_sp, M_icHealth_sp, M_icEditBefore_sp, M_icEditAfter_sp, M_icNoConfig_sp, M_cfgUnreadable_sp, M_cfgMalformed_sp, M_cfgPattern_sp, M_cfgUnknown_sp and M_cfgTwice_sp; a brdw or brsp Observation M ⊨ φ ↦ φ[M_k] at each image M_k of M; a brdw or brsp Observation without a run constant ↦ φ[M_k] at each of those M_k
+prod.M43.gloss  Each acc broken run starts the broken application under one BrokenMode (origins of acc.V2–acc.V6, acc.V15, acc.V17–acc.V21 and acc.V30–acc.V76), and each brdw or brsp run constant names a run under that mode. Their Observations state only what the mode fixes, so they hold at the acc run.
 
-prod.M44  accp: the Name constants nFailing, nSlow and nUnloadable and the IName constants xPassOne, xPassTwo, xFailing and xUnloadable of caps.X1 are shared and not indexed, as in prod.M40; the Jar and Class constants of brdw.X2, brsp.X2 and caps.X1 are indexed per structure, as in prod.M41
+prod.M44  accp: the Name constants nFailing, nSlow, nUnloadable, nReply, nRaise and nRelay and the IName constants xPassOne, xPassTwo, xFailing, xUnloadable, xMarkA, xMarkB, xEnd, xFailOnEvent, xFailOnResult and xRecover of caps.X1 are shared and not indexed, as in prod.M40; the Jar and Class constants of brdw.X2, brsp.X2 and caps.X1 are indexed per structure, as in prod.M41
 prod.M44.gloss  A path constant of brdw or brsp and a classifier JAR constant of caps are not identified: no Maven edge links the broken applications to io.eventbob.acceptance.capabilities.
 
 prod.M45  accp unmapped: none
 
-prod.M46  accp: acc.O39 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw); acc.O40 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenSpring) (prod.M7); each of caps.O1–caps.O18 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw) or HostedBy(M_k,mAccBrokenSpring)
+prod.M46  accp: acc.O39 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw); acc.O40 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenSpring) (prod.M7); each of caps.O1–caps.O27 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw) or HostedBy(M_k,mAccBrokenSpring)
 prod.M46.gloss  acc.O39 and acc.O40 name no run: each broken image copies the classifier JARs of io.eventbob.acceptance.capabilities to the paths that brdw and brsp name. In each broken run, a path constant and the classifier JAR constant of one name thus denote one JAR; prod.M44 keeps them apart as symbols only. The caps Observations state the content of those JARs and the behaviour of their classes, so they hold in every broken run, whichever JARs its mode supplies.
 ```
 
@@ -1044,6 +1044,61 @@ prod.M50.origin  docs/domain_spec.md §2 "it contributes each capability and eac
 prod.M51  bridge  ∀m,j. Hosted(m) → (AbortsForNoCapability(m,j) ↔ SuppliedJar[m](j) ∧ (∀c. InJar[m](c,j) → Skipped[m](c)) ∧ ∃s. AssemblyAborted[m](s))
 prod.M51.gloss  Startup aborts for one JAR's lack of a capability only by the per-JAR check, which aborts for a supplied JAR whose classes are all skipped, so that it contributes neither a capability nor an interceptor. The other no-capability check (prod.M14, prod.M39) is about the microlith: no supplied JAR contributes a capability and no remote capability is supplied; it names no JAR. Loading reports the first fault it meets, and the bridge does not tell whether another fault was reported first.
 prod.M51.origin  docs/architecture.md §4 "a supplied JAR contributes neither a capability nor an interceptor then startup aborts"; "no supplied JAR contributes a capability and no remote capability is supplied, checked after the JARs are loaded, then startup aborts"
+prod.M52  bridge  ∀m,p,c,n,n2. Hosted(m) → (AspectAt(m,p) ↔ AspectAt[m](ga[m],p)) ∧ (Matches(m,p,c) ↔ Matches[m](ga[m],p,c)) ∧ (Lists(m,p,n) ↔ Lists[m](ga[m],p,n)) ∧ (ListedBefore(m,p,n,n2) ↔ ListedBefore[m](ga[m],p,n,n2))
+prod.M52.gloss  The aspects configuration of a hosted microlith is the one its JAR loader is given, ga: created from the file read once at startup, or with no aspect when no location is given (dw.A23, spring.A20). An aspect is its position, and a pattern matches a capability through its name (prod.M9). Each structure m is one startup with its configuration (prod.V13), so the configuration a Goal speaks of is the one that startup read.
+prod.M52.origin  docs/architecture.md §4 "an aspects configuration is supplied then it is read once"; §3 "Core selects each hosted capability's interceptors, the healthcheck's included, from the aspects configuration"
+
+prod.M53  bridge  ∀m,p,n. Hosted(m) → (ConfigSupplied(m) ↔ LocationGiven[m]) ∧ (ConfigUnreadable(m) ↔ LocationGiven[m] ∧ AspectsUnreadable[m]) ∧ (ConfigMalformed(m) ↔ LocationGiven[m] ∧ AspectsMalformed[m]) ∧ (HasInvalidPattern(m) ↔ LocationGiven[m] ∧ ∃q. BadPattern[m](gd[m],q)) ∧ (ListsTwice(m,p,n) ↔ LocationGiven[m] ∧ ListsTwice[m](gd[m],p,n))
+prod.M53.gloss  An aspects configuration is supplied when the wiring configuration is given its location. Unreadable and malformed are the reader's faults; an invalid pattern and a name listed twice are faults of the aspects the reader builds (gd), which core rejects (core.V64); a blank pattern counts as invalid, as core reports it.
+prod.M53.origin  docs/architecture.md §2 "the wiring configuration also collects the aspects configuration location, if any"; §4 "the aspects configuration cannot be read, is malformed, or has an invalid capability-name"; "or lists one name twice, then startup aborts with a message naming it"
+
+prod.M54  bridge  ∀m. Hosted(m) → (AbortsForNoConfig(m) ↔ ¬LocationGiven[m] ∧ ((∃s,s'. AbortReadingAspects[m](s,s')) ∨ ((∃p,x. Lists[m](ga[m],p,x) ∧ ¬∃c,j. InJar[m](c,j) ∧ DeclaresIName[m](c,x)) ∧ ∃s. AssemblyAborted[m](s))))
+prod.M54.gloss  Startup aborts because of the aspects configuration only in two ways: by AbortReadingAspects (dw.T9, spring.T8), or by the loader's check that an aspect of ga lists an interceptor name no JAR declares (the last disjunct of core.V43, through core.T7 and dw.T5 or spring.T5). It aborts because none is supplied only if one of them occurs without a location. Without a location, AbortReadingAspects needs ReadFails, which needs a location (dw.V33, spring.V28), and ga has no aspect (dw.A23, spring.A20), so it lists no name (core.A29); the right-hand side never holds. As prod.M51 reads one JAR's lack of a capability, the bridge names one reason, not whether startup aborts or whether another fault was reported first.
+prod.M54.origin  docs/architecture.md §4 "no aspects configuration is supplied then the microlith behaves as with an aspects"; "an aspect lists an interceptor name that no supplied JAR contributes, or lists one name"; docs/domain_spec.md §5 "A microlith supplied no aspects configuration behaves as if supplied one with no aspect"
+
+prod.M55  bridge  sort Invocation ↦ Invocation; sort Result ↦ Result; sort Forwarding ↦ Event
+prod.M55.gloss  A business invocation is a core invocation: one delivery of an event to the intercepted capability of a hosted capability, which is the capability itself when no interceptor applies (core.V70, core.A47). A result is a core result, an event returned or a failure thrown, as one instance (core.V55). A forwarding is identified by the event forwarded, as an execution is (prod.M11).
+prod.M55.origin  docs/domain_spec.md §2 "One delivery of an event to a hosted capability, received over HTTP or dispatched to it by another hosted capability, together with its result"; "when none apply, the capability itself"
+
+prod.M56  bridge  ∀m,k,c. Hosted(m) → (Invokes(m,k,c) ↔ target[m](ev[m](k)) = c ∧ InterceptedAs[m](c,cap[m](k)) ∧ ∃s,h. RouterBuilt[m](s) ∧ ¬RouterClosed[m](s) ∧ Registered[m](s,c,h) ∧ Intercepts[m](cap[m](k),h))
+prod.M56.gloss  k invokes c when its event targets c and is delivered to the intercepted capability the loader returns under c, which a built and open router holds; Registered reads that intercepted capability through to h (core.V19).
+prod.M56.origin  docs/architecture.md §5 "For a hosted capability, the handler the router holds and delivers events to is its intercepted capability"
+
+prod.M57  bridge  ∀m,c. Hosted(m) → (Hosts(m,c) ↔ (∃j,k. SuppliedJar[m](j) ∧ InJar[m](k,j) ∧ Declares[m](k,c)) ∨ ∃h. BuiltIn[m](c,h))
+prod.M57.gloss  A hosted capability is one a class of a supplied JAR declares, or a built-in one, the healthcheck (dw.A22, spring.A19).
+prod.M57.origin  docs/domain_spec.md §2 "a capability contributed by a supplied JAR, or a built-in capability"
+
+prod.M58  bridge  ∀m,i,k. Hosted(m) → (Applies(m,i,k) ↔ HasInterceptor(m,i) ∧ ∃c. Invokes(m,k,c) ∧ AppliesTo[m](ga[m],c,iname(i))) ∧ (ActsOn(m,i,k) ↔ ∃t. StepIs[m](cap[m](k),t,i) ∧ Acts[m](k,t,ev[m](k)))
+prod.M58.gloss  An interceptor applies to an invocation when the aspect selected for the invoked capability's name lists its interceptor name (core.V63). It acts on the invocation when it is a step of the intercepted capability and that step acts on the event; it acts on a result only after it acted on the event (core.A36, core.A38).
+prod.M58.origin  docs/domain_spec.md §2 "It applies to an invocation when the aspect selected for that invocation lists its interceptor name"; "It acts on the invocation when it runs on its event or result"
+
+prod.M59  bridge  ∀m,k,i,i2. Hosted(m) → (EventBefore(m,k,i,i2) ↔ ∃t,t2. StepIs[m](cap[m](k),t,i) ∧ StepIs[m](cap[m](k),t2,i2) ∧ t < t2) ∧ (ResultBefore(m,k,i,i2) ↔ ∃t,t2. StepIs[m](cap[m](k),t,i) ∧ StepIs[m](cap[m](k),t2,i2) ∧ t2 < t) ∧ (Ends(m,i,k) ↔ ∃t. StepIs[m](cap[m](k),t,i) ∧ Ends[m](k,t)) ∧ (FailsOnEvent(m,i,k) ↔ ∃t. StepIs[m](cap[m](k),t,i) ∧ FailsOnEvent[m](k,t)) ∧ (CapabilityActs(m,k) ↔ Acts[m](k,size[m](cap[m](k))+1,ev[m](k))) ∧ (InterceptorFails(m,i,k) ↔ ∃t,r. StepIs[m](cap[m](k),t,i) ∧ Leaves[m](k,t,r) ∧ IsFailure[m](r) ∧ ¬NextGives[m](k,t,r))
+prod.M59.gloss  Step order is the order of acting: a step acts on the event only after every earlier step passed it on (core.A35), and on the result only after the step after it left that result (core.A37), so EventBefore and ResultBefore read the step index. An interceptor fails when it leaves a failure other than the one its next step gave it; a misuse of its next step is its own failure (core.A40). A step that fails on the event never used its next step, so FailsOnEvent implies InterceptorFails (core.A37), as no axiom has to state.
+prod.M59.origin  docs/domain_spec.md §5 "the first listed acts first on the event and last on the result"; §2 "An interceptor ends the invocation when it stops without passing the event on"; "When it fails while acting on the event"
+
+prod.M60  bridge  ∀m,k,i,t,r. Hosted(m) → (IsFailure(r) ↔ IsFailure[m](r)) ∧ (StepIs[m](cap[m](k),t,i) ∧ NextGives[m](k,t,r) → reaching(m,k,i) = r) ∧ (StepIs[m](cap[m](k),t,i) ∧ Leaves[m](k,t,r) → returns(m,k,i) = r) ∧ (Leaves[m](k,size[m](cap[m](k))+1,r) → capabilityResult(m,k) = r) ∧ (StepIs[m](cap[m](k),t,i) ∧ Leaves[m](k,t,r) ∧ IsFailure[m](r) ∧ ¬NextGives[m](k,t,r) → failureOf(m,k,i) = r)
+prod.M60.gloss  The result that reaches interceptor i is what its next step gives it (core.V79); the result it returns is what it leaves (core.V78); the capability's result is what the wrapped handler leaves; an interceptor's failure is a failure it leaves of its own. Where i never passes the event on, or a step never completes, the bridge leaves reaching or returns free.
+prod.M60.origin  docs/domain_spec.md §5 "each acts on the result as it reaches it"; io.eventbob.core/docs/domain_spec.md §2 "It passes the same event on and returns the step's result, or throws the step's failure unchanged"
+
+prod.M61  bridge  ∀m,k. Hosted(m) → (TreatedAsCapabilityFailure(m,k) ↔ ∀x. CallerGets[m](k,x) ∧ IsFailure[m](x) → ∃s,h. Registered[m](s,target[m](ev[m](k)),h) ∧ ¬RouterClosed[m](s) ∧ Intercepts[m](cap[m](k),h) ∧ Fails[m](s,ev[m](k))) ∧ (CallerGetsInterceptedResult(m,k) ↔ ∀x. CallerGets[m](k,x) → ∃s,h. Registered[m](s,target[m](ev[m](k)),h) ∧ ¬RouterClosed[m](s) ∧ Intercepts[m](cap[m](k),h) ∧ ((∃r. x = ret[m](r) ∧ Routes[m](s,ev[m](k),r) ∧ ¬Fails[m](s,ev[m](k))) ∨ (IsFailure[m](x) ∧ Fails[m](s,ev[m](k)))))
+prod.M61.gloss  The caller of an intercepted capability is the router: it completes the routing with the event the intercepted capability returns, and takes the failure it throws as a handler failure of that routing, whatever its source, an interceptor included (core.A50). The bridge reads the router's future, not the return of a synchronous dispatch, which the error callback may replace (core.A27).
+prod.M61.origin  docs/architecture.md §5 "so in §2 and §4 the local handler, its result and its failure mean those of the intercepted capability"; docs/domain_spec.md §2 "What it returns, success or failure, is the result of the invocation as the interceptors leave it, and the caller receives that result"
+
+prod.M62  bridge  ∀m,f,c,i. Hosted(m) → (Forwards(m,f,c) ↔ ∃rc,s,t. RouterBuilt[m](s) ∧ SuppliedRemote[m](rc) ∧ remoteName[m](rc) = c ∧ target[m](f) = c ∧ Registered[m](s,c,adapterOf[m](rc)) ∧ RouteEvent.begin[m](s,t,f)) ∧ (ActsOnForwarded(m,i,f) ↔ ∃v,t. ev[m](v) = f ∧ InterceptedAs[m](target[m](f),cap[m](v)) ∧ StepIs[m](cap[m](v),t,i) ∧ Acts[m](v,t,f))
+prod.M62.gloss  A forwarding is the routing of an event whose target a built router holds as a remote handler adapter. An interceptor acts on it only through routing: as a step of the intercepted capability the loader returns under the forwarded event's target; no equality of results is used.
+prod.M62.origin  docs/architecture.md §4 "an aspect's capability-name pattern matches the remote capability's name then no"; "because remote handler adapters are never wrapped"
+
+prod.M63  bridge  ∀m,i,x. Hosted(m) → (AvailableUnder(m,i,x) ↔ DeclaresIName[m](i,x) ∧ ∃s,h. Instantiated[m](s,h) ∧ classOf[m](h) = i) ∧ (WarnsNaming(m,x) ↔ Warned[m](x))
+prod.M63.gloss  An interceptor is available under its name once the loader has created it from its class (core.V14), which it does only after every check made before creation passes (core.A6–core.A10, core.A44–core.A46). A warning naming an interceptor name is the loader's (core.V95).
+prod.M63.origin  docs/architecture.md §4 "Alternate scenario: supplied JARs contribute interceptors then each interceptor is created in its JAR's class loader"; "a contributed interceptor is listed by no aspect then a warning naming its interceptor"
+
+prod.M64  bridge  ∀m. (DropwizardBased(m) ↔ DwHosted(m)) ∧ (SpringBased(m) ↔ SpringHosted(m))
+prod.M64.gloss  A Dropwizard-based microlith is a Dropwizard-hosted one (prod.V12), a Spring-based one Spring-hosted (prod.V50).
+prod.M64.origin  docs/architecture.md §3 "io.eventbob.spring or io.eventbob.dropwizard (per application)"
+
+prod.M65  bridge  unbridged: Dependency, Carries, OtherVersion, ResolvesTo, VisibleToCapability and VisibleToInterceptor (prod.V60–prod.V65); OverHttp and ByHostedCapability (prod.V75, prod.V76); ConfigEditedOnly (prod.V81); AbortNames and AbortStatesReason (prod.V82, prod.V103); InterceptorCannotLoadOrCreate (prod.V83); AbortsForUnlisted (prod.V85); SameJarsAndConfig (prod.V88)
+prod.M65.gloss  No formula over exported structure symbols defines them. The core Export names no library copy, version or class visibility (core.V17 Sees is not exported), no transport of an invocation's event, no abort message and no Loadable or Creatable (as prod.M29). ConfigEditedOnly and SameJarsAndConfig relate two startups, which are two structures. AbortsForUnlisted names a reason for an abort: no check of the loader or of a host has a condition on an interceptor that no aspect lists, but no symbol carries the reason an abort has.
+prod.M65.origin  method: the business symbols that no formula over exported structure symbols defines
 ```
 
 ## 8. Scenarios

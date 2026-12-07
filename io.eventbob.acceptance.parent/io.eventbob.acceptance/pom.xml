@@ -58,6 +58,8 @@
         <interceptors.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-interceptors.jar</interceptors.jar>
         <failing.interceptor.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-failing-interceptor.jar</failing.interceptor.jar>
         <unloadable.interceptor.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-unloadable-interceptor.jar</unloadable.interceptor.jar>
+        <probe.capabilities.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-probe.jar</probe.capabilities.jar>
+        <probe.interceptors.jar>${maven.multiModuleProjectDirectory}/io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/target/io.eventbob.acceptance.capabilities-${project.version}-probe-interceptors.jar</probe.interceptors.jar>
         <jackson.version>2.22.3</jackson.version>
         <jackson.annotations.version>2.21</jackson.annotations.version>
     </properties>
@@ -254,6 +256,8 @@
                         <eventbob.acceptance.interceptorsJar>${interceptors.jar}</eventbob.acceptance.interceptorsJar>
                         <eventbob.acceptance.failingInterceptorJar>${failing.interceptor.jar}</eventbob.acceptance.failingInterceptorJar>
                         <eventbob.acceptance.unloadableInterceptorJar>${unloadable.interceptor.jar}</eventbob.acceptance.unloadableInterceptorJar>
+                        <eventbob.acceptance.probeCapabilitiesJar>${probe.capabilities.jar}</eventbob.acceptance.probeCapabilitiesJar>
+                        <eventbob.acceptance.probeInterceptorsJar>${probe.interceptors.jar}</eventbob.acceptance.probeInterceptorsJar>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

@@ -61,7 +61,9 @@ public class MyMicrolith {
 }
 ```
 
-The component scan must include `io.eventbob.spring`, where the `POST /events` controller lives.
+The component scan must include `io.eventbob.spring`, where the `POST /events` controller lives. To apply interceptors,
+set the `eventbob.aspects.location` property (or the `EVENTBOB_ASPECTS_LOCATION` environment variable) to the file path
+of the [aspects configuration](#aspects-configuration).
 
 `io.eventbob.spring` brings Spring JDBC and Flyway onto the classpath. Exclude their auto-configuration in
 `application.properties`, as the example microliths do:
@@ -147,6 +149,9 @@ public class MyMicrolith extends Application<Configuration> {
   }
 }
 ```
+
+To apply interceptors, pass the file path of the [aspects configuration](#aspects-configuration) as a third argument:
+`new EventBobBundle(handlerJarPaths, null, Path.of("/etc/microlith/aspects.yml"))`.
 
 A minimal `config.yml`:
 
@@ -407,6 +412,27 @@ interceptors share a name, or two capabilities share a name across the JARs, the
 `healthcheck`. Each message names the JAR, the class, the capability or the interceptor. Startup also aborts when the
 JARs contribute no capability and no remote capability is supplied. On shutdown, in-flight events complete before the
 JARs' class loaders close.
+
+### Aspects Configuration
+
+A JAR may also contribute interceptors: classes annotated with `@InterceptorName("<name>")` that implement
+`Interceptor` and have a no-arg constructor. The aspects configuration chooses which hosted capabilities they apply to,
+and in which order. It is a YAML file outside every JAR and the application, read once at startup:
+
+```yaml
+aspects:
+  - capabilityNamePattern: "echo|invert"   # a java.util.regex pattern; must match the whole capability name
+    interceptorNames: [ audit, timing ]    # applied in this order: audit acts first on the event, last on the result
+  - capabilityNamePattern: ".*"
+    interceptorNames: [ ]                  # an empty list: matched capabilities are not intercepted
+```
+
+For each hosted capability, the healthcheck included, the first aspect whose pattern matches its whole name selects the
+interceptors. Remote capabilities are never intercepted. Without an aspects configuration no capability is intercepted.
+Startup aborts if the file cannot be read or is malformed, a pattern is invalid, or an aspect lists an unknown
+interceptor name or one name twice. An interceptor that no aspect lists is logged as a warning.
+Quote a pattern or interceptor name that YAML reads as a non-string, such as `on`, `off`, `yes`, `no` or a number;
+unquoted, it is rejected as malformed.
 
 ### HandlerLoader
 

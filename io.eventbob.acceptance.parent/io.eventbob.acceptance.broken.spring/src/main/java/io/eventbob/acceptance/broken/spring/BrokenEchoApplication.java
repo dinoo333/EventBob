@@ -12,7 +12,9 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Spring Boot application that hosts the capabilities JARs selected by the {@code BROKEN_MODE}
- * environment variable (see {@link BrokenMode}).
+ * environment variable (see {@link BrokenMode}). {@link EventBobConfig} reads the aspects
+ * configuration location from the {@code eventbob.aspects.location} property, which Spring binds
+ * from the {@code EVENTBOB_ASPECTS_LOCATION} environment variable, if set.
  *
  * <p>Used by {@code BootstrapMicrolithAcceptanceTest} to prove that startup aborts, and by
  * {@code ShutDownMicrolithAcceptanceTest} to prove that in-flight work completes on shutdown.

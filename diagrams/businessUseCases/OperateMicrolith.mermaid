@@ -4,14 +4,28 @@ sequenceDiagram
     participant P as Microlith Process
     participant L as HandlerLoader
     participant R as Router
-    Op ->> P: start (JAR locations, remote capabilities)
+    Op ->> P: start (JAR locations, remote capabilities, aspects configuration location if any)
     Note over P,L: Bootstrap Microlith
     alt handler sources available
-        P ->> L: load JARs (with the built-in healthcheck)
-        L -->> P: capabilities, the healthcheck included
+        opt an aspects configuration location is supplied
+            P ->> P: read the aspects configuration once
+        end
+        P ->> L: load JARs (with the aspects configuration and the built-in healthcheck)
+        L -->> P: capabilities, the healthcheck included, each with the interceptors its name selects
         P ->> R: register local and remote capabilities
         R -->> P: ready
         P -->> Op: accepting requests
+    else an interceptor-only JAR is supplied beside a JAR that contributes a capability
+        P ->> L: load JARs
+        L -->> P: capabilities and interceptors, the interceptors listed by no aspect reported with a warning
+        P -->> Op: accepting requests, startup does not abort for the JAR's lack of a capability
+    else the aspects configuration cannot be read, is malformed or has an invalid capability-name pattern or an aspect that lists an interceptor name twice
+        P ->> P: read the aspects configuration
+        P -->> Op: startup aborted with a message stating the reason, process exits without accepting requests
+    else an aspect lists an unknown interceptor name
+        P ->> L: load JARs (with the aspects configuration)
+        L -->> P: startup error naming the interceptor name
+        P -->> Op: startup aborted, process exits without accepting requests
     else a hosted capability cannot be loaded or created
         P ->> L: load JARs
         L -->> P: startup error (capability cannot be loaded or created)
@@ -38,5 +52,5 @@ sequenceDiagram
     P ->> L: close()
     L -->> P: every supplied JAR's class loader released
     P -->> Op: process exits
-    Note over L,R: Code: io.eventbob.core.EventBob, HandlerLoader, JarHandlerLoader, EventBobBundle / EventBobConfig
+    Note over L,R: Code: io.eventbob.core.EventBob, HandlerLoader, JarHandlerLoader, AspectsConfiguration, AspectsConfigurationReader, EventBobBundle / EventBobConfig
     Note over L,R: Tests: BootstrapMicrolithAcceptanceTest, ShutDownMicrolithAcceptanceTest, InvertCapabilityAcceptanceTest, EchoCapabilityAcceptanceTest, JarHandlerLoaderTest, EventBobBundleTest, EventBobConfigTest

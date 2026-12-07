@@ -16,7 +16,7 @@ brsp.I3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spri
 ## 1. Imports
 
 ```text
-brsp.U1  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X23; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
+brsp.U1  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X25; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
 brsp.U1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/pom.xml <dependency> io.eventbob.spring, compile scope
 
 brsp.U2  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
@@ -114,6 +114,17 @@ brsp.V20.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.com
 brsp.V21  const brsJarUnloadableInterceptor : Jar
 brsp.V21.gloss  the JAR at /capabilities/unloadable-interceptor.jar, as this application supplies it
 brsp.V21.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/unloadable-interceptor.jar"
+brsp.V22  const M_brsIntercepted : Mod(core ∪ spring)
+brsp.V22.gloss  a run of the broken Spring application with BROKEN_MODE intercepted
+brsp.V22.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java "return BrokenMode.capabilitiesJars();"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTED"
+
+brsp.V23  const brsJarProbe : Jar
+brsp.V23.gloss  the JAR at /capabilities/probe.jar, as this application supplies it
+brsp.V23.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/probe.jar"
+
+brsp.V24  const brsJarProbeInterceptors : Jar
+brsp.V24.gloss  the JAR at /capabilities/probe-interceptors.jar, as this application supplies it
+brsp.V24.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/probe-interceptors.jar"
 ```
 
 ## 3. Axioms
@@ -142,7 +153,7 @@ brsp.O1.subject  io.eventbob.acceptance.broken.spring.BrokenEchoApplication#hand
 brsp.O1.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java
 brsp.O1.token  return BrokenMode.capabilitiesJars();
 brsp.O1.check  absence RemoteCapability
-brsp.O1.gloss  Under every BROKEN_MODE, the JAR path bean returns BrokenMode.capabilitiesJars(), and the application declares no remote capability declaration bean, which Spring counts as not supplied (spring.V16). An unset or unknown BROKEN_MODE makes the bean method throw IllegalStateException while the context refreshes; no constant names such a run. application.properties excludes the DataSource and Flyway auto-configuration and sets no port.
+brsp.O1.gloss  Under every BROKEN_MODE, the JAR path bean returns BrokenMode.capabilitiesJars(), and the application declares no remote capability declaration bean, which Spring counts as not supplied (spring.V16). The application sets no aspects location; Spring binds the EVENTBOB_ASPECTS_LOCATION environment variable to the property eventbob.aspects.location, so LocationGiven (spring.V24) holds exactly when the test that starts the run sets it. An unset or unknown BROKEN_MODE makes the bean method throw IllegalStateException while the context refreshes; no constant names such a run. application.properties excludes the DataSource and Flyway auto-configuration and sets no port.
 
 brsp.O2  [ground]  M_brsDup ⊨ (∀j. SuppliedJar(j) ↔ j = brsJarEcho ∨ j = brsJarEchoCopy) ∧ brsJarEcho ≠ brsJarEchoCopy
 brsp.O2.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
@@ -220,14 +231,20 @@ brsp.O12.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.commo
 brsp.O12.token  case INTERCEPTED_WITHOUT_ASPECTS -> List.of(Path.of("/capabilities/echo.jar"),
 brsp.O12.check  code-read
 brsp.O12.gloss  The mode lists two paths, /capabilities/echo.jar and /capabilities/interceptors.jar. The application supplies no aspects configuration.
+brsp.O13  [ground]  M_brsIntercepted ⊨ ∀j. SuppliedJar(j) ↔ j = brsJarProbe ∨ j = brsJarProbeInterceptors
+brsp.O13.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brsp.O13.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brsp.O13.token  case INTERCEPTED -> List.of(Path.of("/capabilities/probe.jar"),
+brsp.O13.check  code-read
+brsp.O13.gloss  The mode lists two paths, /capabilities/probe.jar and /capabilities/probe-interceptors.jar. Each run of this mode gets its aspects configuration, or none, from the test that starts it (brsp.O1).
 ```
 
 ## 6. Export
 
 ```text
-brsp.X1  consts M_brsDup, M_brsCapFail, M_brsUnloadable, M_brsSlow, M_brsNoCaps, M_brsEmptyJar, M_brsIntOnly, M_brsDupInt, M_brsIntFail, M_brsIntUnloadable, M_brsIntBeside
+brsp.X1  consts M_brsDup, M_brsCapFail, M_brsUnloadable, M_brsSlow, M_brsNoCaps, M_brsEmptyJar, M_brsIntOnly, M_brsDupInt, M_brsIntFail, M_brsIntUnloadable, M_brsIntBeside, M_brsIntercepted
 
-brsp.X2  consts brsJarEcho, brsJarEchoCopy, brsJarFailing, brsJarUnloadable, brsJarSlow, brsJarEmpty, brsJarInterceptors, brsJarInterceptorsCopy, brsJarFailingInterceptor, brsJarUnloadableInterceptor
+brsp.X2  consts brsJarEcho, brsJarEchoCopy, brsJarFailing, brsJarUnloadable, brsJarSlow, brsJarEmpty, brsJarInterceptors, brsJarInterceptorsCopy, brsJarFailingInterceptor, brsJarUnloadableInterceptor, brsJarProbe, brsJarProbeInterceptors
 ```
 
 ## 7. Mappings

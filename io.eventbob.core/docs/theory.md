@@ -39,8 +39,8 @@ core.V4.gloss  a capability name
 core.V4.origin  io.eventbob.core/docs/domain_spec.md §2 "the capability identifiers it can serve"
 
 core.V5  sort Handler
-core.V5.gloss  a handler instance, or an interceptor instance that the loader creates (core.V14); an interceptor instance is never bound or registered (core.A1)
-core.V5.origin  io.eventbob.core/docs/domain_spec.md §2 "construct a single handler instance"
+core.V5.gloss  a handler instance, or an interceptor instance that the loader creates (core.V14); an interceptor instance is never bound or registered (core.A1). The context class loader decorator that the loader wraps around a JAR capability's instance denotes that instance: every symbol over Handler, equality included, reads through it
+core.V5.origin  io.eventbob.core/docs/domain_spec.md §2 "construct a single handler instance"; io.eventbob.core/docs/architecture.md §3 "outside a JAR capability's context class loader decorator"
 
 core.V6  sort ClassLoader
 core.V6.gloss  an isolated class loader
@@ -67,7 +67,7 @@ core.V11.gloss  class c carries a capability declaration naming n
 core.V11.origin  io.eventbob.core/docs/domain_spec.md §2 "binds that class to one or more capability names"
 
 core.V12  pred Loadable ⊆ Class
-core.V12.gloss  class c can be loaded and passes the checks made when it is loaded; for a class that declares an interceptor name, it also implements the interceptor contract, its interceptor name is not blank, and it declares no capability
+core.V12.gloss  class c can be loaded and passes the checks made when it is loaded; for a class that carries the interceptor-name marker, it also implements the interceptor contract, declares a non-blank interceptor name, and declares no capability (core.A52, core.A53)
 core.V12.origin  io.eventbob.core/docs/domain_spec.md §5 "capability-annotated classes that cannot be loaded"; "classes that declare an interceptor name and cannot be loaded"; io.eventbob.core/docs/architecture.md §4 "an interceptor class cannot be loaded, that is, it fails to load, is not an interceptor, declares no or a blank interceptor name, or also declares a capability"
 
 core.V13  pred Discovered ⊆ State × Class
@@ -79,7 +79,7 @@ core.V14.gloss  by state s, the loader has constructed instance h of a discovere
 core.V14.origin  io.eventbob.core/docs/domain_spec.md §2 "discovered interceptor classes and discovered handler classes are instantiated exactly once"; "the loader does not create them"
 
 core.V15  pred Bound ⊆ State × Name × Handler
-core.V15.gloss  in state s, the loader's registry maps name n, declared by a class of a JAR, to handler h created from that class; the built-in capabilities, which the loader returns with these entries, are core.V88. When interceptors apply to n, the loader registers an intercepted capability that wraps h (core.V70), one per name; Bound reads through it, as through the context class loader decorator, to h
+core.V15.gloss  in state s, the loader's registry maps name n, declared by a class of a JAR, to handler h created from that class; the built-in capabilities, which the loader returns with these entries, are core.V88. When interceptors apply to n, the loader registers an intercepted capability that wraps h (core.V70), one per name; Bound reads through it, and through the context class loader decorator (core.V5), to h
 core.V15.origin  io.eventbob.core/docs/domain_spec.md §2 "a handler instance was successfully mapped to a capability name in the capability-to-handler registry"
 
 core.V16  pred CreatedFor ⊆ State × ClassLoader × Jar
@@ -95,7 +95,7 @@ core.V18.gloss  in state s, isolated class loader l is closed
 core.V18.origin  io.eventbob.core/docs/domain_spec.md §2 "stays open until the loader is closed"
 
 core.V19  pred Registered ⊆ State × Name × Handler
-core.V19.gloss  in state s, the router's capability-to-handler map holds handler h under name n; an intercepted capability that wraps h, or the context class loader decorator, is read through to h, as in core.V15
+core.V19.gloss  in state s, the router's capability-to-handler map holds handler h under name n; an intercepted capability that wraps h, or the context class loader decorator (core.V5), is read through to h, as in core.V15
 core.V19.origin  io.eventbob.core/docs/architecture.md §3 "Holds the capability-to-handler map"
 
 core.V20  pred Routes ⊆ State × Event × Event
@@ -103,7 +103,7 @@ core.V20.gloss  routing event e in state s completes with result event r, the va
 core.V20.origin  io.eventbob.core/docs/architecture.md §4 "result event returned"
 
 core.V21  pred Fails ⊆ State × Event
-core.V21.gloss  routing event e in state s raises a failure: a routing miss or a handler error
+core.V21.gloss  routing event e in state s raises a failure: a routing miss or a failure of the registered handler; for a capability the loader returns, that handler is its intercepted capability, so an interceptor's failure counts (core.A50)
 core.V21.origin  io.eventbob.core/docs/architecture.md §3 "a hierarchy of typed failures covering handler errors and routing misses"
 
 core.V22  pred CallbackReturns ⊆ State × Event × Event
@@ -150,8 +150,8 @@ core.V32  pred InLoadingLayer ⊆ Class
 core.V32.gloss  type c belongs to the Loading Implementations layer
 core.V32.origin  io.eventbob.core/docs/architecture.md §3 "Hidden implementations that fulfil the handler loader contract"
 
-core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x))
-core.V33.gloss  a class is skipped iff it carries no capability declaration and declares no interceptor name
+core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x)) ∧ ¬MarkedNameless(c)
+core.V33.gloss  a class is skipped iff it carries no capability declaration and no interceptor-name marker, usable or not (core.V91)
 core.V33.origin  io.eventbob.core/docs/domain_spec.md §5 "a class with neither is skipped, not a hard failure"
 
 core.V34  def ∀s. DiscoveryComplete(s) ↔ ∀c,j. InJar(c,j) ∧ ¬Skipped(c) → Discovered(s,c)
@@ -274,7 +274,7 @@ core.V63  def ∀g,n,x. AppliesTo(g,n,x) ↔ ∃p. Selected(g,n,p) ∧ Lists(g,p
 core.V63.gloss  under g, interceptor name x applies to capability name n iff the selected aspect lists x; an aspect with an empty list, or no selected aspect, applies none
 core.V63.origin  io.eventbob.core/docs/domain_spec.md §2 "exactly the interceptors it lists apply, in listed order"
 
-core.V64  pred Faulty ⊆ AspectsDecl × ℕ
+core.V64  def ∀d,p. Faulty(d,p) ↔ BadPattern(d,p) ∨ BadEntry(d,p) ∨ ∃x. ListsTwice(d,p,x)
 core.V64.gloss  the aspect at position p of d is absent, has an absent, blank or invalid capability-name pattern, has no interceptor-name list, lists an absent or blank interceptor name, or lists one interceptor name twice; one name listed by two aspects is no fault
 core.V64.origin  io.eventbob.core/docs/domain_spec.md §5 "an absent aspect, an absent, blank or invalid capability-name pattern, an absent interceptor-name list, an absent or blank interceptor name, or an interceptor name listed twice in one aspect fails its creation"
 
@@ -299,8 +299,8 @@ core.V69.gloss  type c belongs to the Interception layer
 core.V69.origin  io.eventbob.core/docs/architecture.md §3 "A hidden implementation of the intercepted capability"
 
 core.V70  pred Intercepts ⊆ Handler × Handler
-core.V70.gloss  handler w is an intercepted capability that wraps handler h
-core.V70.origin  io.eventbob.core/docs/architecture.md §3 "a handler that wraps one handler with the interceptors that apply to it, in listed order"
+core.V70.gloss  handler w is the intercepted capability of handler h: a handler that wraps h with the interceptors that apply to it, or h itself when the loader keeps it unchanged, which applies no interceptor (size(w) = 0, core.A47). For a JAR capability, w wraps, or is, the context class loader decorator of h, which denotes h (core.V5)
+core.V70.origin  io.eventbob.core/docs/architecture.md §3 "a handler that wraps one handler with the interceptors that apply to it, in listed order"; §4 "keeps its handler unchanged"
 
 core.V71  func size : Handler → ℕ
 core.V71.gloss  the number of interceptors that intercepted capability w applies; they are its steps 1 to size(w) in listed order, and step size(w)+1 is the handler w wraps
@@ -355,7 +355,7 @@ core.V83.gloss  the context class loader of the calling thread when cap(v) is ca
 core.V83.origin  io.eventbob.core/docs/architecture.md §4 "the one the invocation started with"
 
 core.V84  pred RunsWith ⊆ Invocation × ℕ × CtxLoader
-core.V84.gloss  in v, the intercepted capability calls step k with context class loader l on the thread that calls it; this fixes the loader a step is entered with, not one the step sets itself
+core.V84.gloss  in v, the intercepted capability enters step k with context class loader l on the thread that calls it; an interceptor that calls its next step resumes with the loader it held at that call (core.O19); RunsWith fixes neither a loader a step sets itself nor the loader a library of the step resolves classes with, so no Goal on class isolation rests on it
 core.V84.origin  io.eventbob.core/docs/architecture.md §4 "each interceptor runs with its own class loader as the thread context class loader"
 
 core.V85  pred FinishesWith ⊆ Invocation × CtxLoader
@@ -377,6 +377,29 @@ core.V88.origin  io.eventbob.core/docs/architecture.md §2 "with an aspects conf
 core.V89  const ga : AspectsConfig
 core.V89.gloss  the aspects configuration the loader was created with; not a fluent
 core.V89.origin  io.eventbob.core/docs/architecture.md §2 "loader receives JAR paths at construction, with an aspects configuration and the built-in capabilities"
+core.V90  pred BadEntry ⊆ AspectsDecl × ℕ
+core.V90.gloss  the aspect at position p of d is absent, has no interceptor-name list, or lists an absent or blank interceptor name
+core.V90.origin  io.eventbob.core/docs/domain_spec.md §5 "an absent aspect"; "an absent interceptor-name list, an absent or blank interceptor name"
+
+core.V91  pred MarkedNameless ⊆ Class
+core.V91.gloss  class c carries the interceptor-name marker without a usable value, so it declares no interceptor name (core.V57); it is not skipped (core.V33) and cannot be loaded (core.A52)
+core.V91.origin  io.eventbob.core/docs/architecture.md §4 "declares no or a blank interceptor name"
+
+core.V92  pred InterceptedAs ⊆ Name × Handler
+core.V92.gloss  the loader returns intercepted capability w under capability name n, a name it binds (core.V15) or a built-in one (core.V88); for a name it binds, w wraps, or is, the context class loader decorator of the bound handler (core.V5, core.V70); not a fluent
+core.V92.origin  io.eventbob.core/docs/architecture.md §4 "each capability name, built-in or from a JAR, is registered as an intercepted capability with the interceptors"
+
+core.V93  pred StepIs ⊆ Handler × ℕ × Class
+core.V93.gloss  the interceptor at step k of intercepted capability w is the instance the loader created from interceptor class c
+core.V93.origin  io.eventbob.core/docs/architecture.md §3 "a handler that wraps one handler with the interceptors that apply to it, in listed order"
+
+core.V94  func ret : Event → Result
+core.V94.gloss  the result that a step's returning event e is; a result is an event returned or a failure thrown (core.A49)
+core.V94.origin  io.eventbob.core/docs/domain_spec.md §2 "Its result is the event returned or the failure thrown"
+
+core.V95  pred Warned ⊆ IName
+core.V95.gloss  the loader has logged a warning naming interceptor name x; not a fluent
+core.V95.origin  io.eventbob.core/docs/architecture.md §4 "one that no aspect lists is logged as a warning naming its interceptor name"
 ```
 
 ## 3. Axioms
@@ -431,7 +454,7 @@ core.A12.gloss  All names bound to handlers of one class share a single instance
 core.A12.origin  io.eventbob.core/docs/domain_spec.md §2 "instantiated once and shared across all its registrations"; "is registered as an intercepted capability around that shared instance"
 
 core.A13  [FOL]  ∀s,l,j,n,h. Closed(s,l) ∧ CreatedFor(s,l,j) ∧ Registered(s,n,h) ∧ InJar(classOf(h),j) → RouterClosed(s)
-core.A13.gloss  The class loader of a JAR whose handler the router holds is closed only when the router is closed. The invariant also covers an interceptor's JAR; that half has no formula, since no symbol links a registered capability to the interceptors that apply to it.
+core.A13.gloss  The class loader of a JAR whose handler the router holds is closed only when the router is closed. core.A54 states the same for the JAR of an interceptor that applies to a capability the router holds.
 core.A13.origin  io.eventbob.core/docs/domain_spec.md §5 "its isolated class loader is closed only after the router is closed"
 
 core.A14  [FOL]  ∀s,e. ∃r. Routes(s,e,r)
@@ -533,7 +556,7 @@ core.A26.gloss  Routing an event in a state completes with at most one result ev
 core.A26.origin  io.eventbob.core/docs/architecture.md §2 "the result is returned as an asynchronous future"; io.eventbob.core/docs/domain_spec.md §2 "the router always returns a valid event"
 
 core.A27  [FOL]  ∀s,e,r. Fails(s,e) ∧ ¬Miss(s,e) ∧ CallbackReturns(s,e,r) → Routes(s,e,r)
-core.A27.gloss  When a handler fails, a non-null event returned by the error callback is the routing result; an error envelope is built only when the callback returns null or throws.
+core.A27.gloss  When a handler fails, a non-null event returned by the error callback is the routing result; an error envelope is built only when the callback returns null or throws. For a capability the loader returns, the failing handler is its intercepted capability, an interceptor's failure included (core.A50).
 core.A27.origin  io.eventbob.core/docs/architecture.md §4 "handler fails → failure propagates"; "error event returned"; io.eventbob.core/docs/domain_spec.md §2 "because the error callback returned null or itself threw"
 
 core.A28  [FOL]  ∀c,x,y. DeclaresIName(c,x) ∧ DeclaresIName(c,y) → x = y
@@ -611,6 +634,38 @@ core.A45.origin  io.eventbob.core/docs/domain_spec.md §5 "a JAR capability that
 core.A46  [FOL]  ∀s,h,p,x. Lists(ga,p,x) ∧ ¬(∃c,j. InJar(c,j) ∧ DeclaresIName(c,x)) → ¬Instantiated(s,h)
 core.A46.gloss  If an aspect of the loader's aspects configuration lists an interceptor name that no JAR contributes, nothing is ever instantiated.
 core.A46.origin  io.eventbob.core/docs/domain_spec.md §5 "an aspect that lists an interceptor name no JAR contributes"
+
+core.A47  [FOL]  (∀s,n,h. ¬InvalidJars ∧ (Bound(s,n,h) ∨ BuiltIn(n,h)) → ∃w. InterceptedAs(n,w)) ∧ (∀n,w1,w2. InterceptedAs(n,w1) ∧ InterceptedAs(n,w2) → w1 = w2) ∧ (∀n,w. InterceptedAs(n,w) → (∃c,j. InJar(c,j) ∧ Declares(c,n)) ∨ ∃h. BuiltIn(n,h)) ∧ (∀s,n,w,h. InterceptedAs(n,w) ∧ (Bound(s,n,h) ∨ BuiltIn(n,h)) → Intercepts(w,h) ∧ (size(w) = 0 → w = h))
+core.A47.gloss  When loading passes its checks, the loader returns one intercepted capability under each capability name it binds or is given as built-in, and under no other name; it wraps the handler of that name, and it is that handler itself when no interceptor applies.
+core.A47.origin  io.eventbob.core/docs/architecture.md §4 "each capability name, built-in or from a JAR, is registered as an intercepted capability with the interceptors"; "keeps its handler unchanged"
+
+core.A48  [FOL]  ∀n,w. InterceptedAs(n,w) → (∀k. 1 ≤ k ∧ k ≤ size(w) → ∃c. StepIs(w,k,c)) ∧ (∀k,c1,c2. StepIs(w,k,c1) ∧ StepIs(w,k,c2) → c1 = c2) ∧ (∀k,c. StepIs(w,k,c) → 1 ≤ k ∧ k ≤ size(w) ∧ (∃j. InJar(c,j)) ∧ ∃x. DeclaresIName(c,x) ∧ AppliesTo(ga,n,x)) ∧ (∀x. AppliesTo(ga,n,x) → ∃k,c. StepIs(w,k,c) ∧ DeclaresIName(c,x)) ∧ (∀p,k1,k2,c1,c2,x1,x2. Selected(ga,n,p) ∧ StepIs(w,k1,c1) ∧ StepIs(w,k2,c2) ∧ DeclaresIName(c1,x1) ∧ DeclaresIName(c2,x2) → (k1 < k2 ↔ ListedBefore(ga,p,x1,x2)))
+core.A48.gloss  The steps of the intercepted capability under name n are the interceptors whose names the aspect selected for n lists, one step per name, each an instance of a JAR class that declares that name, in listed order.
+core.A48.origin  io.eventbob.core/docs/architecture.md §4 "is registered as an intercepted capability with the interceptors of the aspect it selects"; io.eventbob.core/docs/domain_spec.md §2 "exactly the interceptors it lists apply, in listed order"
+
+core.A49  [FOL]  ∀e1,e2,r. (ret(e1) = ret(e2) → e1 = e2) ∧ ¬IsFailure(ret(e1)) ∧ (¬IsFailure(r) → ∃e. r = ret(e))
+core.A49.gloss  A returned event is a result that is no failure, distinct events are distinct results, and every result that is no failure is a returned event.
+core.A49.origin  io.eventbob.core/docs/domain_spec.md §2 "Its result is the event returned or the failure thrown, as the interceptors leave it"
+
+core.A50  [FOL]  ∀s,e,v,h,r,x. Registered(s,target(e),h) ∧ ¬RouterClosed(s) ∧ Intercepts(cap(v),h) ∧ ev(v) = e → (CallerGets(v,ret(r)) → Routes(s,e,r) ∧ ¬Fails(s,e)) ∧ (CallerGets(v,x) ∧ IsFailure(x) → Fails(s,e))
+core.A50.gloss  When the open router holds handler h under the target of e, an invocation that delivers e to the intercepted capability of h is that routing: the event the intercepted capability returns is the routing result, and the failure it throws is a handler failure of that routing.
+core.A50.origin  io.eventbob.core/docs/architecture.md §4 "handler found by capability name; executed on a virtual thread"; "To the router it is a handler failure"
+
+core.A51  [FOL]  ∀s,x. DiscoveryComplete(s) ∧ ¬InvalidJars ∧ (∃c,j. InJar(c,j) ∧ DeclaresIName(c,x)) ∧ ¬(∃p. Lists(ga,p,x)) → Warned(x)
+core.A51.gloss  Once every JAR is scanned and passes the checks made before anything is created, the loader warns of each contributed interceptor name that no aspect lists. No axiom states that it warns in no other case.
+core.A51.origin  io.eventbob.core/docs/architecture.md §4 "one that no aspect lists is logged as a warning naming its interceptor name"
+
+core.A52  [FOL]  ∀c. MarkedNameless(c) → ¬Loadable(c)
+core.A52.gloss  A class that carries the interceptor-name marker without a usable name cannot be loaded, so its JAR set is invalid (core.V43).
+core.A52.origin  io.eventbob.core/docs/architecture.md §4 "declares no or a blank interceptor name"
+
+core.A53  [FOL]  ∀c,n,x. Declares(c,n) ∧ DeclaresIName(c,x) → ¬Loadable(c)
+core.A53.gloss  A class that declares both a capability and an interceptor name cannot be loaded.
+core.A53.origin  io.eventbob.core/docs/architecture.md §4 "or also declares a capability"
+
+core.A54  [FOL]  ∀s,l,j,n,h,w,k,c. Closed(s,l) ∧ CreatedFor(s,l,j) ∧ Registered(s,n,h) ∧ InterceptedAs(n,w) ∧ StepIs(w,k,c) ∧ InJar(c,j) → RouterClosed(s)
+core.A54.gloss  The class loader of the JAR of an interceptor that applies to a capability the router holds is closed only when the router is closed.
+core.A54.origin  io.eventbob.core/docs/domain_spec.md §5 "a handler or an interceptor may load classes and read resources from its JAR while it runs"
 ```
 
 ## 5. Observations
@@ -770,7 +825,7 @@ core.O22.subject  io.eventbob.core.InterceptedCapability#capability
 core.O22.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
 core.O22.token  private final EventHandler capability;
 core.O22.check  code-read
-core.O22.gloss  Intercepts(w,h) iff w is an InterceptedCapability whose final field capability holds h. The constructor sets that field once, rejecting null, and no other code assigns it.
+core.O22.gloss  Intercepts(w,h) iff w is an InterceptedCapability whose final field capability holds h, or w = h is a handler that JarHandlerLoader#intercept returns unchanged (core.V70). For a JAR capability, that field, or the handler returned unchanged, is the ContextClassLoaderEventHandler that JarHandlerLoader.CapabilityClass#create wraps around h, which denotes h (core.V5). The constructor sets that field once, rejecting null, and no other code assigns it; intercept never wraps an InterceptedCapability.
 
 core.O23  [∀ code-read]  ∀s,h,c1,c2,j1,j2,x. InJar(c1,j1) ∧ InJar(c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ DeclaresIName(c1,x) ∧ DeclaresIName(c2,x) → ¬Instantiated(s,h)
 core.O23.subject  io.eventbob.core.JarHandlerLoader#scanAndLoad
@@ -799,18 +854,52 @@ core.O26.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.
 core.O26.token  aspects.requireKnownInterceptorNames(jarByInterceptorName.keySet());
 core.O26.check  test JarHandlerLoaderTest#loadHandlers_withAspectListingUnknownInterceptorName_throws
 core.O26.gloss  ga is the AspectsConfiguration given to the JarHandlerLoader constructor. After every JAR is scanned, scanAndLoad passes the loaded interceptor names to requireKnownInterceptorNames, which throws "Aspect <n> lists unknown interceptor name: N" at the first aspect, in declared order, that lists another name; create runs only after scanAndLoad returns.
+core.O27  [∀ code-read]  ∀n,w. InterceptedAs(n,w) → (∀k. 1 ≤ k ∧ k ≤ size(w) → ∃c. StepIs(w,k,c)) ∧ (∀k,c1,c2. StepIs(w,k,c1) ∧ StepIs(w,k,c2) → c1 = c2) ∧ (∀k,c. StepIs(w,k,c) → 1 ≤ k ∧ k ≤ size(w) ∧ (∃j. InJar(c,j)) ∧ ∃x. DeclaresIName(c,x) ∧ AppliesTo(ga,n,x)) ∧ (∀x. AppliesTo(ga,n,x) → ∃k,c. StepIs(w,k,c) ∧ DeclaresIName(c,x)) ∧ (∀p,k1,k2,c1,c2,x1,x2. Selected(ga,n,p) ∧ StepIs(w,k1,c1) ∧ StepIs(w,k2,c2) ∧ DeclaresIName(c1,x1) ∧ DeclaresIName(c2,x2) → (k1 < k2 ↔ ListedBefore(ga,p,x1,x2)))
+core.O27.subject  io.eventbob.core.JarHandlerLoader#intercept
+core.O27.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O27.token  applied.add(interceptors.get(name));
+core.O27.check  test JarHandlerLoaderTest#loadHandlers_appliesInterceptorsPerCapabilityName
+core.O27.gloss  intercept takes the list aspects.interceptorNamesFor(n) returns, the selected aspect's names in listed order (core.O11, core.O15), and builds one InterceptedCapability whose k-th AppliedInterceptor is the instance created from the one loaded class declaring the k-th name; scanAndLoad has already rejected a duplicate and an unknown name (core.O23, core.O26), so interceptors.get(name) finds that class. size(w) is the list size.
+
+core.O28  [∀ code-read]  ∀n. (∀s,h. ¬InvalidJars ∧ (Bound(s,n,h) ∨ BuiltIn(n,h)) → ∃w. InterceptedAs(n,w)) ∧ (∀w1,w2. InterceptedAs(n,w1) ∧ InterceptedAs(n,w2) → w1 = w2) ∧ (∀w. InterceptedAs(n,w) → (∃c,j. InJar(c,j) ∧ Declares(c,n)) ∨ ∃h. BuiltIn(n,h)) ∧ (∀s,w,h. InterceptedAs(n,w) ∧ (Bound(s,n,h) ∨ BuiltIn(n,h)) → Intercepts(w,h) ∧ (size(w) = 0 → w = h))
+core.O28.subject  io.eventbob.core.JarHandlerLoader#create
+core.O28.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O28.token  handlers.put(capability, intercept(capability, handler, interceptors)));
+core.O28.check  test JarHandlerLoaderTest#loadHandlers_withAspectListingNoInterceptor_registersHandlerUnchanged
+core.O28.gloss  InterceptedAs(n,w) iff the map loadHandlers returns holds w under n. create puts, under each built-in name and each name a loaded capability class declares, intercept(n, handler, interceptors), and no other entry; intercept returns the handler itself when the name selects no aspect or an aspect with an empty list. create runs only after scanAndLoad passes every check. JarHandlerLoaderTest#loadHandlers_appliesSelectedInterceptorsToBuiltInCapability covers a built-in. For a JAR capability, the handler create passes to intercept is the ContextClassLoaderEventHandler that CapabilityClass#create wraps around the instance h that Bound reads; it denotes h (core.V5), so Intercepts(w,h) holds and, when size(w) = 0, w = h. The check test asserts that the handler registered unchanged is that decorator.
+
+core.O29  [∀ code-read]  ∀s,e,v,h,r,x. Registered(s,target(e),h) ∧ ¬RouterClosed(s) ∧ Intercepts(cap(v),h) ∧ ev(v) = e → (CallerGets(v,ret(r)) → Routes(s,e,r) ∧ ¬Fails(s,e)) ∧ (CallerGets(v,x) ∧ IsFailure(x) → Fails(s,e))
+core.O29.subject  io.eventbob.core.EventBob#processEvent
+core.O29.file  io.eventbob.core/src/main/java/io/eventbob/core/EventBob.java
+core.O29.token  return delegate.handle(event, eventBuilder, dispatcher);
+core.O29.check  test EventBobTest#invokesOnErrorCallbackWhenHandlerThrows
+core.O29.gloss  processEvent calls handle on the handler its map holds under the target, the intercepted capability for a capability the loader returns (core.O28); the event it returns completes the future, and any Throwable it throws enters exceptionally, the handler failure path. A null return completes the future with null, which is no Event (core.O7).
+
+core.O30  [∀ code-read]  ∀x. Warned(x) → (∃s. DiscoveryComplete(s)) ∧ ¬InvalidJars ∧ (∃c,j. InJar(c,j) ∧ DeclaresIName(c,x)) ∧ ¬(∃p. Lists(ga,p,x))
+core.O30.subject  io.eventbob.core.JarHandlerLoader#scanAndLoad
+core.O30.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O30.token  logger.log(Level.WARNING, "Interceptor listed by no aspect: " + interceptorClass.name()
+core.O30.check  test JarHandlerLoaderTest#loadHandlers_withUnlistedInterceptor_logsWarningNamingIt
+core.O30.gloss  scanAndLoad logs one WARNING "Interceptor listed by no aspect: N (P)" per loaded interceptor class whose name no aspect lists, after the loop over every JAR and after requireKnownInterceptorNames, so only when every check made before anything is created has passed; a check that fails throws first and no warning is logged. Creation, which may still abort, runs later. Only this direction is read: a JAR that is missing or cannot be read, a class entry that cannot be parsed, or a capability class whose descriptor carries no usable declaration also throws before the warning, and the condition does not carry each of these faults, so the converse (core.A51) is stronger than the code.
+
+core.O31  [∀ code-read]  ∀c,n,x. (MarkedNameless(c) → ¬Loadable(c)) ∧ (Declares(c,n) ∧ DeclaresIName(c,x) → ¬Loadable(c))
+core.O31.subject  io.eventbob.core.JarHandlerLoader#interceptorName
+core.O31.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O31.token  + " declares no interceptor name", cause);
+core.O31.check  test JarHandlerLoaderTest#loadHandlers_withInterceptorWithoutName_throws
+core.O31.gloss  scan classifies a class file by its annotation descriptors, so a class file that carries @InterceptorName is an interceptor class even when its value is unusable; interceptorName then throws "declares no interceptor name". A class file with both descriptors throws "declares both a capability and an interceptor name" (JarHandlerLoaderTest#loadHandlers_withClassDeclaringCapabilityAndInterceptor_throws). Both throw in scanAndLoad, before create runs.
 ```
 
 ## 6. Export
 
 ```text
-core.X1  sorts State, Jar, Class, Name, Handler, ClassLoader, Event, IName
+core.X1  sorts State, Jar, Class, Name, Handler, ClassLoader, Event, IName, AspectsConfig, AspectsDecl, Invocation, Result
 
-core.X2  funcs classOf, target
+core.X2  funcs classOf, target, size, cap, ev, ret; const ga
 
-core.X3  preds InJar, Declares, Discovered, Instantiated, Bound, CreatedFor, Closed, Registered, Routes, Fails, CallbackReturns, ErrorEnvelope, InFlight, GraceElapsed, RouterClosed, LoaderClosed, Aborted, Step, DeclaresIName, BuiltIn
+core.X3  preds InJar, Declares, Discovered, Instantiated, Bound, CreatedFor, Closed, Registered, Routes, Fails, CallbackReturns, ErrorEnvelope, InFlight, GraceElapsed, RouterClosed, LoaderClosed, Aborted, Step, DeclaresIName, BuiltIn, MarkedNameless, AspectAt, Matches, Lists, ListedBefore, Selected, BadPattern, BadEntry, ListsTwice, CreatedFrom, Intercepts, InterceptedAs, StepIs, Acts, PassesOn, IsFailure, Leaves, NextGives, CallerGets, Warned
 
-core.X4  defs Skipped (core.V33), DiscoveryComplete (core.V34), Miss (core.V35), Keeps_P and Keeps∖S over F (core.V37), InvalidJars (core.V43)
+core.X4  defs Skipped (core.V33), DiscoveryComplete (core.V34), Miss (core.V35), Keeps_P and Keeps∖S over F (core.V37), InvalidJars (core.V43), AppliesTo (core.V63), Faulty (core.V64), Ends (core.V86), FailsOnEvent (core.V87)
 
 core.X5  Steps ScanJarForHandlers (core.T1), InstantiateHandler (core.T2), ProduceErrorEnvelope (core.T3), RouteEvent.begin (core.T4), RouteEvent.end (core.T5), ShutdownMicrolith (core.T6), AbortStartup (core.T7)
 
@@ -839,6 +928,44 @@ core.X16  sentence core.A25
 core.X17  sentence core.A26
 
 core.X18  sentence core.A27
+
+core.X19  sentence core.A28
+
+core.X20  sentence core.A29
+
+core.X21  sentence core.A30
+
+core.X22  sentence core.A31
+
+core.X23  sentence core.A32
+
+core.X24  sentence core.A34
+
+core.X25  sentence core.A35
+
+core.X26  sentence core.A36
+
+core.X27  sentence core.A37
+
+core.X28  sentence core.A38
+
+core.X29  sentence core.A39
+
+core.X30  sentence core.A47
+
+core.X31  sentence core.A48
+
+core.X32  sentence core.A49
+
+core.X33  sentence core.A50
+
+core.X34  sentence core.A51
+
+core.X35  sentence core.A52
+
+core.X36  sentence core.A53
+
+core.X37  sentence core.A54
 ```
 
 ## 7. Mappings
