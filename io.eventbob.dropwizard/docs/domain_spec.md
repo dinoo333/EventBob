@@ -34,20 +34,21 @@ microlith's internal routing hub.
 | Inbound Endpoint (events endpoint)         | The single HTTP entry point that receives routing envelopes submitted by external callers and routes them through the local router                                  | Server adapter                 | The HTTP surface of a microlith; it deserialises the wire format, invokes the router, and serialises the result back to wire format                                                                                                                                                                                                                     |
 | Remote Handler Adapter (HTTP adapter)      | An implementation of the handler contract that wraps a remote microlith's inbound endpoint and makes it indistinguishable from a local handler at the routing level | Client adapter                 | The adapter that converts domain routing envelopes to wire format, posts them to a remote inbound endpoint, and converts the response back to a domain routing envelope                                                                                                                                                                                 |
 | Remote Loader                              | The handler loader implementation that creates one remote handler adapter per remote capability declaration and returns the resulting capability-to-adapter map     | Startup, client adapter        | The loading strategy for remote capabilities; it satisfies the HandlerLoader contract using RemoteCapability configuration records                                                                                                                                                                                                                      |
-| Wiring Configuration (microlith assembler) | The integration point that collects all handler sources, loads them, rejects capability names repeated across handler sources, and produces a ready router                        | Startup, configuration         | The component — implemented as EventBobBundle, a `ConfiguredBundle<Configuration>` and `Managed` — that receives capabilities JAR locations and remote capability declarations as constructor arguments and merges them, with the healthcheck capability, into a single capability registry before building the router; each argument may be null or empty, but at least one must be supplied or startup aborts |
-| Healthcheck Capability                     | A built-in handler shipped with this library and registered unconditionally under the "healthcheck" capability name                                                 | Built-in handlers              | The infrastructure-owned capability that returns system health status; it requires no configuration. It cannot be overridden: a capabilities JAR or remote capability named "healthcheck" is a duplicate. It is not a handler source, so it does not count as one supplied |
+| Wiring Configuration (microlith assembler) | The integration point that collects all handler sources, loads them, rejects capability names repeated across handler sources, and produces a ready router                        | Startup, configuration         | The component — implemented as EventBobBundle, a `ConfiguredBundle<Configuration>` and `Managed` — that receives JAR locations and remote capability declarations as constructor arguments and merges them, with the healthcheck capability, into a single capability registry before building the router; each argument may be null or empty, but the JARs must contribute a capability or a remote capability must be supplied, or startup aborts |
+| Healthcheck Capability                     | A built-in capability shipped with this library and registered unconditionally under the "healthcheck" capability name | Built-in capabilities          | The infrastructure-owned capability that returns system health status; it requires no configuration. The wiring configuration passes it to the JAR loader, which returns it with the JAR capabilities. It cannot be overridden: a JAR capability or remote capability named "healthcheck" is a duplicate. It is not a handler source, so it does not count as one supplied |
 | Handling Failure                           | The domain-level error that surfaces transport problems, HTTP error responses, and wire-format parse errors back into the routing core as a uniform failure type    | Client adapter, error handling | The core's error type used to communicate handler-level failures; remote adapter failures are always reported through this type                                                                                                                                                                                                                         |
 
 ### Commands
 
-- AssembleMicrolith: check that at least one handler source is supplied, register the built-in healthcheck, load the
-  capabilities JARs and remote capability maps, detect duplicates, and build the router
+- AssembleMicrolith: load the JARs with the built-in healthcheck, which the JAR loader returns with the JAR
+  capabilities; check that the JARs contribute a capability or a remote capability is supplied; load the remote
+  capability map; detect duplicates; and build the router
 - AcceptInboundEvent: receive an HTTP POST carrying a wire-format routing envelope, translate it to a domain routing
   envelope, route it through the local router, and return the result as wire format
 - ForwardToRemoteCapability: translate a domain routing envelope to wire format, POST it to a remote inbound endpoint,
   parse the response, and return the resulting domain routing envelope
 - ShutdownLibrary: close the router, giving in-flight handler executions the shutdown grace period to complete, then
-  close the capabilities JARs' class loaders
+  close the JARs' class loaders
 
 ### Domain Events
 
@@ -65,7 +66,7 @@ microlith's internal routing hub.
 
 ### Queries
 
-- ResolveHandlerSources: retrieve the capabilities JAR locations and remote capability declarations supplied by the
+- ResolveHandlerSources: retrieve the JAR locations and remote capability declarations supplied by the
   importing application
 - GetRemoteAdapterMap: retrieve the capability-to-remote-handler-adapter map produced by the remote loader for a given
   set of remote capability declarations
@@ -135,15 +136,19 @@ classDiagram
 - No two capability declarations may carry the same capability name, whether they come from one handler source or
   from different ones, and none may carry the name of the built-in healthcheck; a duplicate must cause a hard failure
   before the router is built. The remote loader rejects a name repeated within its remote capability declarations; the
-  wiring configuration rejects a name repeated across handler sources or equal to "healthcheck"
-- At least one handler source is supplied: capabilities JAR locations and remote capability declarations may each be
-  null or empty, but if neither is supplied, startup aborts before anything is loaded; the built-in healthcheck does
-  not count as a supplied handler source
-- The healthcheck capability is unconditional; no handler source may suppress or override it (a capabilities JAR or
-  remote capability named "healthcheck" is a duplicate), and its registration must always precede router construction
+  JAR loader rejects a name repeated across JARs or equal to a built-in capability's name; the wiring
+  configuration rejects a name that both the JARs and the remote capability declarations carry, and a remote
+  capability named "healthcheck"
+- A capability is supplied: JAR locations and remote capability declarations may each be
+  null or empty, but if the JARs contribute no capability and no remote capability is supplied, startup aborts
+  after the JARs are loaded and before the router is built; a JAR that contributes only interceptors does not count,
+  and the built-in healthcheck does not count as a supplied handler source
+- The healthcheck capability is unconditional; no handler source may suppress or override it (a JAR capability or
+  remote capability named "healthcheck" is a duplicate); it reaches the router through the JAR loader, and its
+  registration must always precede router construction
 - All transport failures, HTTP error responses, and wire-format parse errors that occur in HttpEventHandlerAdapter must
   be surfaced exclusively as EventHandlingException; no HTTP or transport type may cross into the core
-- EventBobBundle owns the capabilities JARs' class loaders for the library's lifetime; on teardown it closes the router
+- EventBobBundle owns the JARs' class loaders for the library's lifetime; on teardown it closes the router
   first, so in-flight handler executions complete within the shutdown grace period before those class loaders are
   closed
 - This module ships no entry point and no hard-coded handler configuration; all handler sources are provided by the

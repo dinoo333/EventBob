@@ -4,28 +4,31 @@ sequenceDiagram
     participant P as Microlith Process
     participant L as HandlerLoader
     participant R as Router
-    Op ->> P: start (capabilities JAR locations, remote capabilities)
+    Op ->> P: start (JAR locations, remote capabilities)
     Note over P,L: Bootstrap Microlith
     alt handler sources available
-        P ->> L: load capabilities JARs
-        L -->> P: capabilities
-        P ->> R: register local, remote and healthcheck capabilities
+        P ->> L: load JARs (with the built-in healthcheck)
+        L -->> P: capabilities, the healthcheck included
+        P ->> R: register local and remote capabilities
         R -->> P: ready
         P -->> Op: accepting requests
     else a hosted capability cannot be loaded or created
-        P ->> L: load capabilities JARs
+        P ->> L: load JARs
         L -->> P: startup error (capability cannot be loaded or created)
         P -->> Op: startup aborted, process exits without accepting requests
     else two handler sources declare the same capability name
-        P ->> L: load capabilities JARs
-        L -->> P: capabilities, or startup error (duplicate across capabilities JARs)
-        Note over P: duplicate detected across capabilities JARs, remote capabilities and healthcheck
+        P ->> L: load JARs
+        L -->> P: capabilities, or startup error (duplicate across JARs and healthcheck)
+        Note over P: duplicate detected between remote capabilities and loaded capabilities, healthcheck included
         P -->> Op: startup aborted before router built, process exits
-    else no capabilities JAR and no remote capability supplied
+    else no JAR contributes a capability and no remote capability supplied
+        P ->> L: load JARs
+        L -->> P: no capability other than the healthcheck
+        Note over P: checked after loading
         P -->> Op: startup aborted, process exits without accepting requests
-    else a supplied capabilities JAR contributes no capability
-        P ->> L: load capabilities JARs
-        L -->> P: startup error (capabilities JAR contributes no capability)
+    else a supplied JAR contributes neither a capability nor an interceptor
+        P ->> L: load JARs
+        L -->> P: startup error (JAR contributes neither a capability nor an interceptor)
         P -->> Op: startup aborted, process exits without accepting requests
     end
     Op ->> P: stop signal
@@ -33,7 +36,7 @@ sequenceDiagram
     P ->> R: close()
     R -->> P: in-flight handler executions are given the shutdown grace period to complete
     P ->> L: close()
-    L -->> P: capabilities JARs' class loaders released
+    L -->> P: every supplied JAR's class loader released
     P -->> Op: process exits
     Note over L,R: Code: io.eventbob.core.EventBob, HandlerLoader, JarHandlerLoader, EventBobBundle / EventBobConfig
     Note over L,R: Tests: BootstrapMicrolithAcceptanceTest, ShutDownMicrolithAcceptanceTest, InvertCapabilityAcceptanceTest, EchoCapabilityAcceptanceTest, JarHandlerLoaderTest, EventBobBundleTest, EventBobConfigTest

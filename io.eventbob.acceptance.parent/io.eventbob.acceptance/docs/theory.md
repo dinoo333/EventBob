@@ -29,11 +29,11 @@ acc.U3.gloss  acc reaches spring only through test-scope dependencies on Spring 
 acc.U3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.example.microlith.spring.echo, io.eventbob.example.microlith.spring.upper and io.eventbob.acceptance.broken.spring, test scope
 
 acc.U4  brdw: io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/docs/theory.md, Export brdw.X2 [test-scope, evidence-only]
-acc.U4.gloss  acc names the capabilities JAR paths of the broken Dropwizard application only to state what its image copies there (acc.O39).
+acc.U4.gloss  acc names the JAR paths of the broken Dropwizard application only to state what its image copies there (acc.O39).
 acc.U4.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.acceptance.broken.dw, test scope
 
 acc.U5  brsp: io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/docs/theory.md, Export brsp.X2 [test-scope, evidence-only]
-acc.U5.gloss  acc names the capabilities JAR paths of the broken Spring application only to state what its image copies there (acc.O40).
+acc.U5.gloss  acc names the JAR paths of the broken Spring application only to state what its image copies there (acc.O40).
 acc.U5.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml <dependency> io.eventbob.acceptance.broken.spring, test scope
 
 acc.U6  caps: io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/docs/theory.md, Export caps.X1 [test-scope, evidence-only]
@@ -61,11 +61,11 @@ acc.V4.gloss  the run of the broken Dropwizard echo microlith given two capabili
 acc.V4.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.DUPLICATE_CAPABILITY"
 
 acc.V5  const M_noCaps : Mod(core ∪ dw)
-acc.V5.gloss  the run of the broken Dropwizard echo microlith given no capabilities JAR and no remote capability
+acc.V5.gloss  the run of the broken Dropwizard echo microlith given no JAR and no remote capability
 acc.V5.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.NO_CAPABILITIES"
 
 acc.V6  const M_emptyJar : Mod(core ∪ dw)
-acc.V6.gloss  the run of the broken Dropwizard echo microlith given a capabilities JAR that contributes no capability
+acc.V6.gloss  the run of the broken Dropwizard echo microlith given a JAR that contributes neither a capability nor an interceptor
 acc.V6.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.EMPTY_JAR"
 
 acc.V7  const M_health : Mod(core ∪ dw)
@@ -121,11 +121,11 @@ acc.V19.gloss  the run of the broken Spring echo microlith given two capabilitie
 acc.V19.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.DUPLICATE_CAPABILITY"
 
 acc.V20  const M_noCaps_sp : Mod(core ∪ spring)
-acc.V20.gloss  the run of the broken Spring echo microlith given no capabilities JAR and no remote capability
+acc.V20.gloss  the run of the broken Spring echo microlith given no JAR and no remote capability
 acc.V20.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.NO_CAPABILITIES"
 
 acc.V21  const M_emptyJar_sp : Mod(core ∪ spring)
-acc.V21.gloss  the run of the broken Spring echo microlith given a capabilities JAR that contributes no capability
+acc.V21.gloss  the run of the broken Spring echo microlith given a JAR that contributes neither a capability nor an interceptor
 acc.V21.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.EMPTY_JAR"
 
 acc.V22  const M_health_sp : Mod(core ∪ spring)
@@ -163,6 +163,46 @@ acc.V29.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/ja
 acc.V30  const M_slow_sp : Mod(core ∪ spring)
 acc.V30.gloss  the run of the broken Spring echo microlith hosting the slow capability, stopped while a request is in flight
 acc.V30.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringShutDownMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/ShutDownMicrolithAcceptanceTest.java "BrokenMode.SLOW"
+
+acc.V31  const M_intOnly : Mod(core ∪ dw)
+acc.V31.gloss  the run of the broken Dropwizard echo microlith given only a JAR that contributes interceptors and no capability, and no remote capability
+acc.V31.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTORS_ONLY"
+
+acc.V32  const M_intBeside : Mod(core ∪ dw)
+acc.V32.gloss  the run of the broken Dropwizard echo microlith given the echo capabilities JAR and a JAR that contributes only interceptors, with no aspects configuration
+acc.V32.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTED_WITHOUT_ASPECTS"
+
+acc.V33  const M_dupInt : Mod(core ∪ dw)
+acc.V33.gloss  the run of the broken Dropwizard echo microlith given the echo capabilities JAR and two paths to one interceptors JAR, so two interceptors share each interceptor name
+acc.V33.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.DUPLICATE_INTERCEPTOR"
+
+acc.V34  const M_intFail : Mod(core ∪ dw)
+acc.V34.gloss  the run of the broken Dropwizard echo microlith given the echo capabilities JAR and a JAR whose interceptor cannot be created
+acc.V34.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTOR_FAILURE"
+
+acc.V35  const M_intUnloadable : Mod(core ∪ dw)
+acc.V35.gloss  the run of the broken Dropwizard echo microlith given the echo capabilities JAR and a JAR whose interceptor class cannot be loaded
+acc.V35.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/DropwizardBootstrapMicrolithAcceptanceTest.java "return Images.dwEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTOR_UNLOADABLE"
+
+acc.V36  const M_intOnly_sp : Mod(core ∪ spring)
+acc.V36.gloss  the run of the broken Spring echo microlith given only a JAR that contributes interceptors and no capability, and no remote capability
+acc.V36.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTORS_ONLY"
+
+acc.V37  const M_intBeside_sp : Mod(core ∪ spring)
+acc.V37.gloss  the run of the broken Spring echo microlith given the echo capabilities JAR and a JAR that contributes only interceptors, with no aspects configuration
+acc.V37.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTED_WITHOUT_ASPECTS"
+
+acc.V38  const M_dupInt_sp : Mod(core ∪ spring)
+acc.V38.gloss  the run of the broken Spring echo microlith given the echo capabilities JAR and two paths to one interceptors JAR, so two interceptors share each interceptor name
+acc.V38.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.DUPLICATE_INTERCEPTOR"
+
+acc.V39  const M_intFail_sp : Mod(core ∪ spring)
+acc.V39.gloss  the run of the broken Spring echo microlith given the echo capabilities JAR and a JAR whose interceptor cannot be created
+acc.V39.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTOR_FAILURE"
+
+acc.V40  const M_intUnloadable_sp : Mod(core ∪ spring)
+acc.V40.gloss  the run of the broken Spring echo microlith given the echo capabilities JAR and a JAR whose interceptor class cannot be loaded
+acc.V40.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/SpringBootstrapMicrolithAcceptanceTest.java "return Images.springEchoBroken();"; io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java "BrokenMode.INTERCEPTOR_UNLOADABLE"
 ```
 
 ## 3. Axioms
@@ -226,7 +266,7 @@ acc.O6.subject  BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCap
 acc.O6.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
 acc.O6.token  assertAbortsStartup(BrokenMode.EMPTY_JAR,
 acc.O6.check  test BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests
-acc.O6.gloss  The Dropwizard run is realized by DropwizardBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "Capabilities JAR contributes no capability" and empty.jar, and no request is accepted.
+acc.O6.gloss  The Dropwizard run is realized by DropwizardBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "JAR contributes neither a capability nor an interceptor: /capabilities/empty.jar", and no request is accepted. caps.O9 and caps.O10 make every class of empty.jar skipped (core.V33).
 
 acc.O7  [ground]  M_health ⊨ ∃s,e,r. target(e) = healthcheck ∧ HttpReplied(s,e,r) ∧ ¬ErrorEnvelope(e,r)
 acc.O7.subject  HealthcheckAcceptanceTest#omittedPayload_returnsTruePayload
@@ -359,7 +399,7 @@ acc.O25.subject  BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCa
 acc.O25.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
 acc.O25.token  assertAbortsStartup(BrokenMode.EMPTY_JAR,
 acc.O25.check  test BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests
-acc.O25.gloss  The Spring run is realized by SpringBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "Capabilities JAR contributes no capability" and empty.jar, and no request is accepted; the log never holds "Tomcat started on port".
+acc.O25.gloss  The Spring run is realized by SpringBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "JAR contributes neither a capability nor an interceptor: /capabilities/empty.jar", and no request is accepted; the log never holds "Tomcat started on port". caps.O9 and caps.O10 make every class of empty.jar skipped (core.V33).
 
 acc.O26  [ground]  M_health_sp ⊨ ∃s,e,r. target(e) = healthcheck ∧ HttpReplied(s,e,r) ∧ ¬ErrorEnvelope(e,r)
 acc.O26.subject  HealthcheckAcceptanceTest#omittedPayload_returnsTruePayload
@@ -452,27 +492,97 @@ acc.O38.token  assertThat(inFlight).isNotDone();
 acc.O38.check  test ShutDownMicrolithAcceptanceTest#inFlightWork_completesWithinShutdownGracePeriod
 acc.O38.gloss  The Spring run is realized by SpringShutDownMicrolithAcceptanceTest; a request to the slow capability is in flight when the stop signal arrives; its reply arrives with status 200 and the slow payload, and the process stops within the stop timeout without being killed, which no symbol carries.
 
-acc.O39  [ground]  brdJarFailing = capsJarFailing ∧ brdJarSlow = capsJarSlow ∧ brdJarUnloadable = capsJarUnloadable ∧ brdJarEmpty = capsJarEmpty
+acc.O39  [ground]  brdJarFailing = capsJarFailing ∧ brdJarSlow = capsJarSlow ∧ brdJarUnloadable = capsJarUnloadable ∧ brdJarEmpty = capsJarEmpty ∧ brdJarInterceptors = capsJarInterceptors ∧ brdJarFailingInterceptor = capsJarFailingInterceptor ∧ brdJarUnloadableInterceptor = capsJarUnloadableInterceptor
 acc.O39.subject  io.eventbob.acceptance.support.Images#dwEchoBroken
 acc.O39.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/support/Images.java
 acc.O39.token  return jarImage(path("eventbob.acceptance.dwEchoBrokenJar"), BROKEN_MICROLITH_JARS,
 acc.O39.check  code-read
-acc.O39.gloss  No run constant: the broken Dropwizard image serves every broken Dropwizard run. dwEchoBroken copies each JAR of BROKEN_MICROLITH_JARS to /capabilities/<name>.jar. FAILING, SLOW, UNLOADABLE and EMPTY read system properties that the failsafe configuration of io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml sets to the failing, slow, unloadable and empty classifier JARs of io.eventbob.acceptance.capabilities.
+acc.O39.gloss  No run constant: the broken Dropwizard image serves every broken Dropwizard run. dwEchoBroken copies each JAR of BROKEN_MICROLITH_JARS to /capabilities/<name>.jar. FAILING, SLOW, UNLOADABLE, EMPTY, INTERCEPTORS, FAILING_INTERCEPTOR and UNLOADABLE_INTERCEPTOR read system properties that the failsafe configuration of io.eventbob.acceptance.parent/io.eventbob.acceptance/pom.xml sets to the failing, slow, unloadable, empty, interceptors, failing-interceptor and unloadable-interceptor classifier JARs of io.eventbob.acceptance.capabilities. INTERCEPTORS_COPY copies the interceptors classifier JAR a second time, to /capabilities/interceptors-copy.jar, a supplied JAR of its own (brdw.O9), as ECHO_COPY copies echo.jar; no constant equates brdJarInterceptorsCopy with a classifier JAR.
 
-acc.O40  [ground]  brsJarFailing = capsJarFailing ∧ brsJarSlow = capsJarSlow ∧ brsJarUnloadable = capsJarUnloadable ∧ brsJarEmpty = capsJarEmpty
+acc.O40  [ground]  brsJarFailing = capsJarFailing ∧ brsJarSlow = capsJarSlow ∧ brsJarUnloadable = capsJarUnloadable ∧ brsJarEmpty = capsJarEmpty ∧ brsJarInterceptors = capsJarInterceptors ∧ brsJarFailingInterceptor = capsJarFailingInterceptor ∧ brsJarUnloadableInterceptor = capsJarUnloadableInterceptor
 acc.O40.subject  io.eventbob.acceptance.support.Images#springEchoBroken
 acc.O40.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/support/Images.java
 acc.O40.token  return jarImage(path("eventbob.acceptance.springEchoBrokenJar"), BROKEN_MICROLITH_JARS);
 acc.O40.check  code-read
 acc.O40.gloss  No run constant: the broken Spring image serves every broken Spring run. springEchoBroken copies the same JARs to the same paths as dwEchoBroken (acc.O39).
+
+acc.O41  [ground]  M_intOnly ⊨ (∃j. SuppliedJar(j)) ∧ ¬(∃x. Supplied(x)) ∧ ∃s. AssemblyAborted(s) ∧ ¬∃t. ServerStarted(t)
+acc.O41.subject  BootstrapMicrolithAcceptanceTest#onlyInterceptorJars_abortsStartupWithoutAcceptingRequests
+acc.O41.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O41.token  assertAbortsStartup(BrokenMode.INTERCEPTORS_ONLY,
+acc.O41.check  test BootstrapMicrolithAcceptanceTest#onlyInterceptorJars_abortsStartupWithoutAcceptingRequests
+acc.O41.gloss  The Dropwizard run is realized by DropwizardBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "No capabilities supplied: no capabilities JAR and no remote capability", and no request is accepted. The run is supplied interceptors.jar alone and no remote capability (brdw.O1, brdw.O8), and its classes declare interceptor names and no capability (acc.O39, caps.O11–caps.O13), so no source supplies a capability.
+
+acc.O42  [ground]  M_intBeside ⊨ ∃s,t,e,r. ServerStarted(s) ∧ Routes(t,e,r) ∧ ¬Fails(t,e) ∧ HttpReplied(s,e,r) ∧ ¬ErrorEnvelope(e,r)
+acc.O42.subject  BootstrapMicrolithAcceptanceTest#interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor
+acc.O42.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O42.token  assertThat(logsEventuallyContain(container, serverStartedMarker())).isTrue();
+acc.O42.check  test BootstrapMicrolithAcceptanceTest#interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor
+acc.O42.gloss  The Dropwizard run is realized by DropwizardBootstrapMicrolithAcceptanceTest; the log holds the server-started marker; an invert event with payload "hello" gets status 200 with payload "olleh"; the log holds "Interceptor listed by no aspect: pass-one (/capabilities/interceptors.jar)" and the same for pass-two, which no symbol carries. The run is supplied echo.jar and interceptors.jar (brdw.O12).
+
+acc.O43  [ground]  M_dupInt ⊨ (∃c1,c2,j1,j2,x. SuppliedJar(j1) ∧ SuppliedJar(j2) ∧ j1 ≠ j2 ∧ InJar(c1,j1) ∧ InJar(c2,j2) ∧ DeclaresIName(c1,x) ∧ DeclaresIName(c2,x)) ∧ ∃s. Aborted(s) ∧ AssemblyAborted(s) ∧ ¬∃t. ServerStarted(t)
+acc.O43.subject  BootstrapMicrolithAcceptanceTest#duplicateInterceptorName_abortsStartup
+acc.O43.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O43.token  assertAbortsStartup(BrokenMode.DUPLICATE_INTERCEPTOR, "Duplicate interceptor name: ",
+acc.O43.check  test BootstrapMicrolithAcceptanceTest#duplicateInterceptorName_abortsStartup
+acc.O43.gloss  The Dropwizard run is realized by DropwizardBootstrapMicrolithAcceptanceTest; interceptors.jar and interceptors-copy.jar are copies of one interceptors JAR (acc.O39); the process exits non-zero, its log names "Duplicate interceptor name: " and both paths, and no request is accepted.
+
+acc.O44  [ground]  M_intFail ⊨ ∃s. Aborted(s) ∧ AssemblyAborted(s) ∧ ¬∃t. ServerStarted(t)
+acc.O44.subject  BootstrapMicrolithAcceptanceTest#interceptorFailingAtCreation_abortsStartup
+acc.O44.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O44.token  assertAbortsStartup(BrokenMode.INTERCEPTOR_FAILURE,
+acc.O44.check  test BootstrapMicrolithAcceptanceTest#interceptorFailingAtCreation_abortsStartup
+acc.O44.gloss  The Dropwizard run is realized by DropwizardBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "Cannot create interceptor class io.eventbob.acceptance.capabilities.failinginterceptor.FailingInterceptor from /capabilities/failing-interceptor.jar" and "Simulated interceptor creation failure", and no request is accepted. No aspect lists the interceptor.
+
+acc.O45  [ground]  M_intUnloadable ⊨ InvalidJars ∧ ∃s. Aborted(s) ∧ AssemblyAborted(s) ∧ ¬∃t. ServerStarted(t)
+acc.O45.subject  BootstrapMicrolithAcceptanceTest#unloadableInterceptor_abortsStartup
+acc.O45.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O45.token  assertAbortsStartup(BrokenMode.INTERCEPTOR_UNLOADABLE,
+acc.O45.check  test BootstrapMicrolithAcceptanceTest#unloadableInterceptor_abortsStartup
+acc.O45.gloss  The Dropwizard run is realized by DropwizardBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "Cannot load interceptor class io.eventbob.acceptance.capabilities.unloadableinterceptor.UnloadableInterceptor from /capabilities/unloadable-interceptor.jar" and NoClassDefFoundError, and no request is accepted.
+
+acc.O46  [ground]  M_intOnly_sp ⊨ (∃j. SuppliedJar(j)) ∧ ¬(∃x. Supplied(x)) ∧ ∃s. AssemblyAborted(s)
+acc.O46.subject  BootstrapMicrolithAcceptanceTest#onlyInterceptorJars_abortsStartupWithoutAcceptingRequests
+acc.O46.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O46.token  assertAbortsStartup(BrokenMode.INTERCEPTORS_ONLY,
+acc.O46.check  test BootstrapMicrolithAcceptanceTest#onlyInterceptorJars_abortsStartupWithoutAcceptingRequests
+acc.O46.gloss  The Spring run is realized by SpringBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "No capabilities supplied: no capabilities JAR and no remote capability", and no request is accepted. The run is supplied interceptors.jar alone and no remote capability (brsp.O1, brsp.O8), and its classes declare interceptor names and no capability (acc.O39, caps.O11–caps.O13), so no source supplies a capability. The log never holds "Tomcat started on port".
+
+acc.O47  [ground]  M_intBeside_sp ⊨ ∃s,t,e,r. RouterBuilt(s) ∧ Routes(t,e,r) ∧ ¬Fails(t,e) ∧ HttpReplied(s,e,r) ∧ ¬ErrorEnvelope(e,r)
+acc.O47.subject  BootstrapMicrolithAcceptanceTest#interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor
+acc.O47.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O47.token  assertThat(logsEventuallyContain(container, serverStartedMarker())).isTrue();
+acc.O47.check  test BootstrapMicrolithAcceptanceTest#interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor
+acc.O47.gloss  The Spring run is realized by SpringBootstrapMicrolithAcceptanceTest; the log holds the server-started marker "Tomcat started on port"; an invert event with payload "hello" gets status 200 with payload "olleh"; the log holds "Interceptor listed by no aspect: pass-one (/capabilities/interceptors.jar)" and the same for pass-two, which no symbol carries. The run is supplied echo.jar and interceptors.jar (brsp.O12).
+
+acc.O48  [ground]  M_dupInt_sp ⊨ (∃c1,c2,j1,j2,x. SuppliedJar(j1) ∧ SuppliedJar(j2) ∧ j1 ≠ j2 ∧ InJar(c1,j1) ∧ InJar(c2,j2) ∧ DeclaresIName(c1,x) ∧ DeclaresIName(c2,x)) ∧ ∃s. Aborted(s) ∧ AssemblyAborted(s)
+acc.O48.subject  BootstrapMicrolithAcceptanceTest#duplicateInterceptorName_abortsStartup
+acc.O48.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O48.token  assertAbortsStartup(BrokenMode.DUPLICATE_INTERCEPTOR, "Duplicate interceptor name: ",
+acc.O48.check  test BootstrapMicrolithAcceptanceTest#duplicateInterceptorName_abortsStartup
+acc.O48.gloss  The Spring run is realized by SpringBootstrapMicrolithAcceptanceTest; interceptors.jar and interceptors-copy.jar are copies of one interceptors JAR (acc.O39); the process exits non-zero, its log names "Duplicate interceptor name: " and both paths, and no request is accepted. The log never holds "Tomcat started on port".
+
+acc.O49  [ground]  M_intFail_sp ⊨ ∃s. Aborted(s) ∧ AssemblyAborted(s)
+acc.O49.subject  BootstrapMicrolithAcceptanceTest#interceptorFailingAtCreation_abortsStartup
+acc.O49.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O49.token  assertAbortsStartup(BrokenMode.INTERCEPTOR_FAILURE,
+acc.O49.check  test BootstrapMicrolithAcceptanceTest#interceptorFailingAtCreation_abortsStartup
+acc.O49.gloss  The Spring run is realized by SpringBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "Cannot create interceptor class io.eventbob.acceptance.capabilities.failinginterceptor.FailingInterceptor from /capabilities/failing-interceptor.jar" and "Simulated interceptor creation failure", and no request is accepted. No aspect lists the interceptor. The log never holds "Tomcat started on port".
+
+acc.O50  [ground]  M_intUnloadable_sp ⊨ InvalidJars ∧ ∃s. Aborted(s) ∧ AssemblyAborted(s)
+acc.O50.subject  BootstrapMicrolithAcceptanceTest#unloadableInterceptor_abortsStartup
+acc.O50.file  io.eventbob.acceptance.parent/io.eventbob.acceptance/src/test/java/io/eventbob/acceptance/BootstrapMicrolithAcceptanceTest.java
+acc.O50.token  assertAbortsStartup(BrokenMode.INTERCEPTOR_UNLOADABLE,
+acc.O50.check  test BootstrapMicrolithAcceptanceTest#unloadableInterceptor_abortsStartup
+acc.O50.gloss  The Spring run is realized by SpringBootstrapMicrolithAcceptanceTest; the process exits non-zero, its log names "Cannot load interceptor class io.eventbob.acceptance.capabilities.unloadableinterceptor.UnloadableInterceptor from /capabilities/unloadable-interceptor.jar" and NoClassDefFoundError, and no request is accepted. The log never holds "Tomcat started on port".
 ```
 
 ## 6. Export
 
 ```text
-acc.X1  consts M_boot, M_capFail, M_unloadable, M_dup, M_noCaps, M_emptyJar, M_health, M_invert, M_echoUpper, M_decoy404, M_decoy500, M_decoyUnreachable, M_decoyDelayed, M_stop, M_slow
+acc.X1  consts M_boot, M_capFail, M_unloadable, M_dup, M_noCaps, M_emptyJar, M_health, M_invert, M_echoUpper, M_decoy404, M_decoy500, M_decoyUnreachable, M_decoyDelayed, M_stop, M_slow, M_intOnly, M_intBeside, M_dupInt, M_intFail, M_intUnloadable
 
-acc.X2  consts M_boot_sp, M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, M_emptyJar_sp, M_health_sp, M_invert_sp, M_echoUpper_sp, M_decoy404_sp, M_decoy500_sp, M_decoyUnreachable_sp, M_decoyDelayed_sp, M_stop_sp, M_slow_sp
+acc.X2  consts M_boot_sp, M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, M_emptyJar_sp, M_health_sp, M_invert_sp, M_echoUpper_sp, M_decoy404_sp, M_decoy500_sp, M_decoyUnreachable_sp, M_decoyDelayed_sp, M_stop_sp, M_slow_sp, M_intOnly_sp, M_intBeside_sp, M_dupInt_sp, M_intFail_sp, M_intUnloadable_sp
 ```
 
 ## 7. Mappings

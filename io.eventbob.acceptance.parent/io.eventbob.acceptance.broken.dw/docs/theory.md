@@ -9,14 +9,14 @@ brdw.I1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/p
 brdw.I2  packaging = jar
 brdw.I2.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/pom.xml <packaging>
 
-brdw.I3  kind = acceptance fixture: microlith application, Dropwizard-hosted, whose capabilities JARs BROKEN_MODE selects
+brdw.I3  kind = acceptance fixture: microlith application, Dropwizard-hosted, whose JARs BROKEN_MODE selects
 brdw.I3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/pom.xml <description>
 ```
 
 ## 1. Imports
 
 ```text
-brdw.U1  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X25; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
+brdw.U1  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X26; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
 brdw.U1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/pom.xml <dependency> io.eventbob.dropwizard, compile scope
 
 brdw.U2  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
@@ -78,6 +78,42 @@ brdw.V11.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.com
 brdw.V12  const brdJarEmpty : Jar
 brdw.V12.gloss  the capabilities JAR at /capabilities/empty.jar, as this application supplies it
 brdw.V12.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/empty.jar"
+
+brdw.V13  const M_brdIntOnly : Mod(core ∪ dw)
+brdw.V13.gloss  a run of the broken Dropwizard application with BROKEN_MODE interceptors-only
+brdw.V13.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/src/main/java/io/eventbob/acceptance/broken/dw/BrokenEchoApplication.java "new EventBobBundle(BrokenMode.capabilitiesJars(), null)"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTORS_ONLY"
+
+brdw.V14  const M_brdDupInt : Mod(core ∪ dw)
+brdw.V14.gloss  a run of the broken Dropwizard application with BROKEN_MODE duplicate-interceptor
+brdw.V14.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/src/main/java/io/eventbob/acceptance/broken/dw/BrokenEchoApplication.java "new EventBobBundle(BrokenMode.capabilitiesJars(), null)"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String DUPLICATE_INTERCEPTOR"
+
+brdw.V15  const M_brdIntFail : Mod(core ∪ dw)
+brdw.V15.gloss  a run of the broken Dropwizard application with BROKEN_MODE interceptor-failure
+brdw.V15.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/src/main/java/io/eventbob/acceptance/broken/dw/BrokenEchoApplication.java "new EventBobBundle(BrokenMode.capabilitiesJars(), null)"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTOR_FAILURE"
+
+brdw.V16  const M_brdIntUnloadable : Mod(core ∪ dw)
+brdw.V16.gloss  a run of the broken Dropwizard application with BROKEN_MODE interceptor-unloadable
+brdw.V16.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/src/main/java/io/eventbob/acceptance/broken/dw/BrokenEchoApplication.java "new EventBobBundle(BrokenMode.capabilitiesJars(), null)"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTOR_UNLOADABLE"
+
+brdw.V17  const M_brdIntBeside : Mod(core ∪ dw)
+brdw.V17.gloss  a run of the broken Dropwizard application with BROKEN_MODE intercepted-without-aspects
+brdw.V17.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/src/main/java/io/eventbob/acceptance/broken/dw/BrokenEchoApplication.java "new EventBobBundle(BrokenMode.capabilitiesJars(), null)"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTED_WITHOUT_ASPECTS"
+
+brdw.V18  const brdJarInterceptors : Jar
+brdw.V18.gloss  the JAR at /capabilities/interceptors.jar, as this application supplies it
+brdw.V18.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/interceptors.jar"
+
+brdw.V19  const brdJarInterceptorsCopy : Jar
+brdw.V19.gloss  the JAR at /capabilities/interceptors-copy.jar, as this application supplies it
+brdw.V19.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/interceptors-copy.jar"
+
+brdw.V20  const brdJarFailingInterceptor : Jar
+brdw.V20.gloss  the JAR at /capabilities/failing-interceptor.jar, as this application supplies it
+brdw.V20.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/failing-interceptor.jar"
+
+brdw.V21  const brdJarUnloadableInterceptor : Jar
+brdw.V21.gloss  the JAR at /capabilities/unloadable-interceptor.jar, as this application supplies it
+brdw.V21.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/unloadable-interceptor.jar"
 ```
 
 ## 3. Axioms
@@ -106,7 +142,7 @@ brdw.O1.subject  io.eventbob.acceptance.broken.dw.BrokenEchoApplication#bundle
 brdw.O1.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.dw/src/main/java/io/eventbob/acceptance/broken/dw/BrokenEchoApplication.java
 brdw.O1.token  new EventBobBundle(BrokenMode.capabilitiesJars(), null);
 brdw.O1.check  code-read
-brdw.O1.gloss  Under every BROKEN_MODE, the EventBobBundle receives BrokenMode.capabilitiesJars() as its capabilities JAR paths and null as its remote capability list, which dw counts as not supplied (dw.V21). An unset or unknown BROKEN_MODE makes capabilitiesJars throw IllegalStateException when the application object is created, before the bundle runs; no constant names such a run. The acceptance image starts the application with server and no configuration file.
+brdw.O1.gloss  Under every BROKEN_MODE, the EventBobBundle receives BrokenMode.capabilitiesJars() as its JAR paths and null as its remote capability list, which dw counts as not supplied (dw.V21). An unset or unknown BROKEN_MODE makes capabilitiesJars throw IllegalStateException when the application object is created, before the bundle runs; no constant names such a run. The acceptance image starts the application with server and no configuration file.
 
 brdw.O2  [ground]  M_brdDup ⊨ (∀j. SuppliedJar(j) ↔ j = brdJarEcho ∨ j = brdJarEchoCopy) ∧ brdJarEcho ≠ brdJarEchoCopy
 brdw.O2.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
@@ -141,7 +177,7 @@ brdw.O6.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJar
 brdw.O6.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
 brdw.O6.token  case NO_CAPABILITIES -> List.of();
 brdw.O6.check  code-read
-brdw.O6.gloss  The mode lists no path, which dw counts as not supplied (dw.V21); with brdw.O1, the run is supplied no handler source.
+brdw.O6.gloss  The mode lists no path, which dw counts as not supplied (dw.V21); with brdw.O1, no handler source supplies a capability.
 
 brdw.O7  [ground]  M_brdEmptyJar ⊨ ∀j. SuppliedJar(j) ↔ j = brdJarEmpty
 brdw.O7.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
@@ -149,14 +185,49 @@ brdw.O7.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common
 brdw.O7.token  case EMPTY_JAR -> List.of(Path.of("/capabilities/empty.jar"));
 brdw.O7.check  code-read
 brdw.O7.gloss  The mode lists one path, /capabilities/empty.jar.
+
+brdw.O8  [ground]  M_brdIntOnly ⊨ ∀j. SuppliedJar(j) ↔ j = brdJarInterceptors
+brdw.O8.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brdw.O8.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brdw.O8.token  case INTERCEPTORS_ONLY -> List.of(Path.of("/capabilities/interceptors.jar"));
+brdw.O8.check  code-read
+brdw.O8.gloss  The mode lists one path, /capabilities/interceptors.jar.
+
+brdw.O9  [ground]  M_brdDupInt ⊨ (∀j. SuppliedJar(j) ↔ j = brdJarEcho ∨ j = brdJarInterceptors ∨ j = brdJarInterceptorsCopy) ∧ brdJarInterceptors ≠ brdJarInterceptorsCopy
+brdw.O9.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brdw.O9.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brdw.O9.token  case DUPLICATE_INTERCEPTOR -> List.of(Path.of("/capabilities/echo.jar"),
+brdw.O9.check  code-read
+brdw.O9.gloss  The mode lists three distinct paths, /capabilities/echo.jar, /capabilities/interceptors.jar and /capabilities/interceptors-copy.jar, in that order. Which JAR each path holds is set by the acceptance image, not by this module.
+
+brdw.O10  [ground]  M_brdIntFail ⊨ ∀j. SuppliedJar(j) ↔ j = brdJarEcho ∨ j = brdJarFailingInterceptor
+brdw.O10.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brdw.O10.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brdw.O10.token  Path.of("/capabilities/failing-interceptor.jar"));
+brdw.O10.check  code-read
+brdw.O10.gloss  The mode lists two paths, /capabilities/echo.jar and /capabilities/failing-interceptor.jar.
+
+brdw.O11  [ground]  M_brdIntUnloadable ⊨ ∀j. SuppliedJar(j) ↔ j = brdJarEcho ∨ j = brdJarUnloadableInterceptor
+brdw.O11.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brdw.O11.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brdw.O11.token  Path.of("/capabilities/unloadable-interceptor.jar"));
+brdw.O11.check  code-read
+brdw.O11.gloss  The mode lists two paths, /capabilities/echo.jar and /capabilities/unloadable-interceptor.jar.
+
+brdw.O12  [ground]  M_brdIntBeside ⊨ ∀j. SuppliedJar(j) ↔ j = brdJarEcho ∨ j = brdJarInterceptors
+brdw.O12.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brdw.O12.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brdw.O12.token  case INTERCEPTED_WITHOUT_ASPECTS -> List.of(Path.of("/capabilities/echo.jar"),
+brdw.O12.check  code-read
+brdw.O12.gloss  The mode lists two paths, /capabilities/echo.jar and /capabilities/interceptors.jar. The application supplies no aspects configuration.
 ```
 
 ## 6. Export
 
 ```text
-brdw.X1  consts M_brdDup, M_brdCapFail, M_brdUnloadable, M_brdSlow, M_brdNoCaps, M_brdEmptyJar
+brdw.X1  consts M_brdDup, M_brdCapFail, M_brdUnloadable, M_brdSlow, M_brdNoCaps, M_brdEmptyJar, M_brdIntOnly, M_brdDupInt, M_brdIntFail, M_brdIntUnloadable, M_brdIntBeside
 
-brdw.X2  consts brdJarEcho, brdJarEchoCopy, brdJarFailing, brdJarUnloadable, brdJarSlow, brdJarEmpty
+brdw.X2  consts brdJarEcho, brdJarEchoCopy, brdJarFailing, brdJarUnloadable, brdJarSlow, brdJarEmpty, brdJarInterceptors, brdJarInterceptorsCopy, brdJarFailingInterceptor, brdJarUnloadableInterceptor
 ```
 
 ## 7. Mappings

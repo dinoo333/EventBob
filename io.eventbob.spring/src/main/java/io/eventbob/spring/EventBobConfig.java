@@ -1,5 +1,6 @@
 package io.eventbob.spring;
 
+import io.eventbob.core.AspectsConfiguration;
 import io.eventbob.core.EventBob;
 import io.eventbob.core.EventBuilder;
 import io.eventbob.core.EventHandler;
@@ -21,21 +22,23 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Spring configuration for EventBob and its handlers.
  *
- * <p>This configuration registers the healthcheck and two handler sources, each provided by an
- * application bean. Each source may be absent or empty, but at least one must be supplied or
- * startup aborts; the healthcheck counts as neither:
+ * <p>This configuration registers the built-in healthcheck and two handler sources, each provided
+ * by an application bean. Each source may be absent or empty, but the JARs must contribute a
+ * capability or a remote capability must be supplied, or startup aborts; the healthcheck counts as
+ * neither:
  * </p>
  *
  * <ul>
- *   <li>{@code List<Path> handlerJarPaths} bean — capabilities JARs, each loaded by its own
- *       class loader</li>
+ *   <li>{@code List<Path> handlerJarPaths} bean — JARs that contribute capabilities,
+ *       interceptors or both, each loaded by its own class loader</li>
  *   <li>{@code List<RemoteCapability>} bean — capabilities delegated to remote microliths via
  *       HTTP</li>
  * </ul>
  *
- * <p>A duplicate capability name across these sources, including {@code healthcheck}, aborts
- * startup. The EventBob bean depends on the capabilities JAR loader bean, so on context close
- * Spring closes EventBob first (in-flight events complete) and the loader afterwards.
+ * <p>The JAR loader returns the healthcheck with the JAR capabilities. A duplicate capability name
+ * across these sources, including {@code healthcheck}, aborts startup. The EventBob bean depends
+ * on the JAR loader bean, so on context close Spring closes EventBob first (in-flight events
+ * complete) and the loader afterwards.
  * </p>
  */
 @Configuration
@@ -51,11 +54,11 @@ public class EventBobConfig {
   /**
    * Create EventBob configuration with specified handler sources.
    *
-   * <p>Each source may be {@code null} (bean omitted) or empty, but at least one must be
-   * supplied or the EventBob bean aborts startup.
+   * <p>Each source may be {@code null} (bean omitted) or empty, but the JARs must contribute a
+   * capability or a remote capability must be supplied, or the EventBob bean aborts startup.
    * </p>
    *
-   * @param handlerJarPaths    paths to the capabilities JARs to load (may be null or empty)
+   * @param handlerJarPaths    paths to the JARs to load (may be null or empty)
    * @param remoteCapabilities remote capability endpoints (may be null or empty)
    */
   public EventBobConfig(
@@ -89,73 +92,91 @@ public class EventBobConfig {
   }
 
   /**
-   * Create the loader of the capabilities JARs.
+   * Create the loader of the JARs.
    *
-   * <p>Its class loaders stay open until Spring closes this bean, which happens after the
-   * EventBob bean that depends on it is closed.
+   * <p>It returns the healthcheck, a built-in capability, with the capabilities the JARs
+   * contribute. No aspect is configured, so no capability is intercepted. Its class loaders stay
+   * open until Spring closes this bean, which happens after the EventBob bean that depends on it
+   * is closed.
    * </p>
    *
-   * @return the capabilities JAR loader
+   * @param healthcheckHandler the healthcheck handler bean
+   * @return the JAR loader
    */
   @Bean(destroyMethod = "close")
-  public HandlerLoader capabilitiesJarLoader() {
-    return HandlerLoader.jarLoader(handlerJarPaths);
+  public HandlerLoader capabilitiesJarLoader(HealthcheckHandler healthcheckHandler) {
+    return HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(),
+        Map.of(HEALTHCHECK, healthcheckHandler));
   }
 
   /**
    * Create the EventBob instance with all registered handlers.
    *
-   * <p>Loads the healthcheck, the capabilities JARs and the remote handlers, rejects duplicate
-   * capability names, and registers everything with EventBob.
+   * <p>Loads the JARs, which also return the healthcheck, checks that a capability is supplied,
+   * loads the remote handlers, rejects duplicate capability names, and registers everything with
+   * EventBob.
    * </p>
    *
-   * @param healthcheckHandler    the healthcheck handler bean
    * @param httpClient            the HTTP client for remote handlers
-   * @param capabilitiesJarLoader the capabilities JAR loader bean
+   * @param capabilitiesJarLoader the JAR loader bean
    * @return configured EventBob instance ready to process events
-   * @throws IllegalStateException if no capabilities JAR and no remote capability is supplied,
-   *                               or if handler loading fails
+   * @throws IllegalStateException if the JARs contribute no capability and no remote capability
+   *                               is supplied, or if handler loading fails
    */
   @Bean(destroyMethod = "close")
-  public EventBob eventBob(HealthcheckHandler healthcheckHandler, HttpClient httpClient,
-                           HandlerLoader capabilitiesJarLoader) {
-    if (handlerJarPaths.isEmpty() && remoteCapabilities.isEmpty()) {
-      throw new IllegalStateException(NO_CAPABILITIES_SUPPLIED);
-    }
+  public EventBob eventBob(HttpClient httpClient, HandlerLoader capabilitiesJarLoader) {
     EventBob.Builder builder = EventBob.builder();
 
     // TODO: load event builder from configuration
     builder.eventBuilder(EventBuilder.builder().build());
 
+    Map<String, EventHandler> allHandlers = loadAllHandlers(capabilitiesJarLoader, httpClient);
+    allHandlers.forEach(builder::handler);
+    logger.info("Registered {} total handler(s)", allHandlers.size());
+    return builder.build();
+  }
+
+  /**
+   * Loads the JARs, checks that a capability is supplied, then adds the remote handlers. A
+   * loading failure is wrapped; the no-capability failure is not, so its message matches the
+   * Dropwizard host's.
+   */
+  private Map<String, EventHandler> loadAllHandlers(HandlerLoader jarLoader,
+                                                    HttpClient httpClient) {
+    Map<String, EventHandler> jarHandlers = wrapLoadFailure(jarLoader::loadHandlers);
+    long jarCapabilities = jarHandlers
+        .keySet()
+        .stream()
+        .filter(capability -> !HEALTHCHECK.equals(capability))
+        .count();
+    logger.info("Loaded {} capability(-ies) from JARs", jarCapabilities);
+    if (jarCapabilities == 0 && remoteCapabilities.isEmpty()) {
+      throw new IllegalStateException(NO_CAPABILITIES_SUPPLIED);
+    }
+
+    Map<String, EventHandler> allHandlers = new HashMap<>(jarHandlers);
+    Map<String, EventHandler> remoteHandlers = wrapLoadFailure(() -> {
+      HandlerLoader remoteLoader = new RemoteHandlerLoader(remoteCapabilities, httpClient);
+      Map<String, EventHandler> loaded = remoteLoader.loadHandlers();
+      register(allHandlers, loaded, "remote capabilities");
+      return loaded;
+    });
+    logger.info("Loaded {} remote capability(-ies)", remoteHandlers.size());
+
+    return allHandlers;
+  }
+
+  /**
+   * Runs a loading step and wraps its failure, so that a failure fails the context refresh with
+   * the original cause.
+   */
+  private static <T> T wrapLoadFailure(LoadingStep<T> step) {
     try {
-      Map<String, EventHandler> allHandlers =
-          loadAllHandlers(healthcheckHandler, capabilitiesJarLoader, httpClient);
-      allHandlers.forEach(builder::handler);
-      logger.info("Registered {} total handler(s)", allHandlers.size());
+      return step.run();
     } catch (Exception e) {
       logger.error("Failed to load handlers", e);
       throw new IllegalStateException("Handler loading failed:" + e.getMessage(), e);
     }
-
-    return builder.build();
-  }
-
-  private Map<String, EventHandler> loadAllHandlers(HealthcheckHandler healthcheckHandler,
-                                                    HandlerLoader jarLoader,
-                                                    HttpClient httpClient) throws Exception {
-    Map<String, EventHandler> allHandlers = new HashMap<>();
-    allHandlers.put(HEALTHCHECK, healthcheckHandler);
-
-    Map<String, EventHandler> jarHandlers = jarLoader.loadHandlers();
-    register(allHandlers, jarHandlers, "capabilities JARs");
-    logger.info("Loaded {} capability(-ies) from capabilities JARs", jarHandlers.size());
-
-    HandlerLoader remoteLoader = new RemoteHandlerLoader(remoteCapabilities, httpClient);
-    Map<String, EventHandler> remoteHandlers = remoteLoader.loadHandlers();
-    register(allHandlers, remoteHandlers, "remote capabilities");
-    logger.info("Loaded {} remote capability(-ies)", remoteHandlers.size());
-
-    return allHandlers;
   }
 
   private static void register(Map<String, EventHandler> allHandlers,
@@ -166,5 +187,15 @@ public class EventBobConfig {
             "Duplicate capability: " + entry.getKey() + " (" + source + ")");
       }
     }
+  }
+
+  /**
+   * One step of handler loading.
+   *
+   * @param <T> the step's result
+   */
+  @FunctionalInterface
+  private interface LoadingStep<T> {
+    T run() throws Exception;
   }
 }

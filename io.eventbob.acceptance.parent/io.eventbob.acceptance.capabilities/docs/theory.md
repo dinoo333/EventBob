@@ -9,7 +9,7 @@ caps.I1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilitie
 caps.I2  packaging = jar
 caps.I2.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml <packaging>
 
-caps.I3  kind = acceptance fixture: capabilities JARs, one per classifier
+caps.I3  kind = acceptance fixture: JARs that contribute capabilities or interceptors, one per classifier
 caps.I3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml <description>
 ```
 
@@ -70,6 +70,50 @@ caps.V11.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabiliti
 caps.V12  const capsJarEmpty : Jar
 caps.V12.gloss  the capabilities JAR of classifier empty
 caps.V12.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml "<classifier>empty</classifier>"
+
+caps.V13  const xPassOne : IName
+caps.V13.gloss  the interceptor name pass-one, a code literal of this module
+caps.V13.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/interceptors/PassOneInterceptor.java "One of the two interceptors of the"
+
+caps.V14  const xPassTwo : IName
+caps.V14.gloss  the interceptor name pass-two, a code literal of this module
+caps.V14.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/interceptors/PassTwoInterceptor.java "The second interceptor of the"
+
+caps.V15  const xFailing : IName
+caps.V15.gloss  the interceptor name failing, a code literal of this module; an IName, distinct in sort from the capability name nFailing
+caps.V15.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/failinginterceptor/FailingInterceptor.java "Interceptor that cannot be created"
+
+caps.V16  const xUnloadable : IName
+caps.V16.gloss  the interceptor name unloadable, a code literal of this module; an IName, distinct in sort from the capability name nUnloadable
+caps.V16.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/unloadableinterceptor/UnloadableInterceptor.java "Interceptor whose class cannot be loaded"
+
+caps.V17  const cPassOne : Class
+caps.V17.gloss  the interceptor class PassOneInterceptor
+caps.V17.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/interceptors/PassOneInterceptor.java "public class PassOneInterceptor implements Interceptor"
+
+caps.V18  const cPassTwo : Class
+caps.V18.gloss  the interceptor class PassTwoInterceptor
+caps.V18.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/interceptors/PassTwoInterceptor.java "public class PassTwoInterceptor implements Interceptor"
+
+caps.V19  const cFailingInterceptor : Class
+caps.V19.gloss  the interceptor class FailingInterceptor
+caps.V19.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/failinginterceptor/FailingInterceptor.java "public class FailingInterceptor implements Interceptor"
+
+caps.V20  const cUnloadableInterceptor : Class
+caps.V20.gloss  the interceptor class UnloadableInterceptor
+caps.V20.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/unloadableinterceptor/UnloadableInterceptor.java "public class UnloadableInterceptor extends AbsentBase implements Interceptor"
+
+caps.V21  const capsJarInterceptors : Jar
+caps.V21.gloss  the JAR of classifier interceptors
+caps.V21.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml "<classifier>interceptors</classifier>"
+
+caps.V22  const capsJarFailingInterceptor : Jar
+caps.V22.gloss  the JAR of classifier failing-interceptor
+caps.V22.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml "<classifier>failing-interceptor</classifier>"
+
+caps.V23  const capsJarUnloadableInterceptor : Jar
+caps.V23.gloss  the JAR of classifier unloadable-interceptor
+caps.V23.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml "<classifier>unloadable-interceptor</classifier>"
 ```
 
 ## 3. Axioms
@@ -84,7 +128,7 @@ caps.A0  none: caps has no spec document; its only axiom is the transition-closu
 caps.T0  none: caps defines no Transformation
 
 caps.A1  [FOL][closed-world]  ∀s,s'. StepCaps(s,s') ↔ ⊥
-caps.A1.gloss  StepCaps, the transition relation of caps, is empty; its handler classes run inside the core Steps of the microlith that hosts their JAR (core.A25).
+caps.A1.gloss  StepCaps, the transition relation of caps, is empty; its handler and interceptor classes run inside the core Steps of the microlith that hosts their JAR (core.A25).
 caps.A1.origin  method: transition closure of a module without a use case of its own (caps.T0); io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml "Capabilities JARs used by the acceptance tests, one per classifier"
 ```
 
@@ -142,12 +186,12 @@ caps.O7.token  @Capability("unloadable")
 caps.O7.check  code-read
 caps.O7.gloss  UnloadableCapability carries one capability declaration, unloadable.
 
-caps.O8  [ground]  ¬InJar(cAbsentBase,capsJarFailing) ∧ ¬InJar(cAbsentBase,capsJarSlow) ∧ ¬InJar(cAbsentBase,capsJarUnloadable) ∧ ¬InJar(cAbsentBase,capsJarEmpty)
+caps.O8  [ground]  ¬InJar(cAbsentBase,capsJarFailing) ∧ ¬InJar(cAbsentBase,capsJarSlow) ∧ ¬InJar(cAbsentBase,capsJarUnloadable) ∧ ¬InJar(cAbsentBase,capsJarEmpty) ∧ ¬InJar(cAbsentBase,capsJarInterceptors) ∧ ¬InJar(cAbsentBase,capsJarFailingInterceptor) ∧ ¬InJar(cAbsentBase,capsJarUnloadableInterceptor)
 caps.O8.subject  io.eventbob.acceptance.capabilities#includes
 caps.O8.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml
 caps.O8.token  <include>io/eventbob/acceptance/capabilities/unloadable/**</include>
 caps.O8.check  absence <include>.*/absent/
-caps.O8.gloss  No classifier execution includes the absent package. UnloadableCapability extends AbsentBase, so loading it from its JAR fails with NoClassDefFoundError. The fault itself, that the class cannot be loaded, has no symbol in the core Export: core.V12 Loadable is not in core.X3.
+caps.O8.gloss  No classifier execution includes the absent package. UnloadableCapability and UnloadableInterceptor extend AbsentBase, so loading either from its JAR fails with NoClassDefFoundError. The fault itself, that the class cannot be loaded, has no symbol in the core Export: core.V12 Loadable is not in core.X3.
 
 caps.O9  [∀ code-read]  ∀c. InJar(c,capsJarEmpty) ↔ c = cUndeclared
 caps.O9.subject  io.eventbob.acceptance.capabilities#includes
@@ -156,18 +200,74 @@ caps.O9.token  <include>io/eventbob/acceptance/capabilities/empty/**</include>
 caps.O9.check  config
 caps.O9.gloss  The empty classifier JAR includes only the empty package, whose one class is UndeclaredHandler.
 
-caps.O10  [∀ code-read]  ∀n. ¬Declares(cUndeclared,n)
+caps.O10  [∀ code-read]  ∀n,x. ¬Declares(cUndeclared,n) ∧ ¬DeclaresIName(cUndeclared,x)
 caps.O10.subject  io.eventbob.acceptance.capabilities.empty.UndeclaredHandler#UndeclaredHandler
 caps.O10.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/empty/UndeclaredHandler.java
 caps.O10.token  public class UndeclaredHandler implements EventHandler
-caps.O10.check  absence @Capability
-caps.O10.gloss  UndeclaredHandler carries no capability declaration, so it is Skipped (core.V33); with caps.O9, every class of the empty classifier JAR is skipped.
+caps.O10.check  absence @Capability|@InterceptorName
+caps.O10.gloss  UndeclaredHandler carries no capability declaration and no interceptor-name annotation, so it is Skipped (core.V33); with caps.O9, every class of the empty classifier JAR is skipped.
+
+caps.O11  [∀ code-read]  ∀c. InJar(c,capsJarInterceptors) ↔ c = cPassOne ∨ c = cPassTwo
+caps.O11.subject  io.eventbob.acceptance.capabilities#includes
+caps.O11.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml
+caps.O11.token  <include>io/eventbob/acceptance/capabilities/interceptors/**</include>
+caps.O11.check  config
+caps.O11.gloss  The interceptors classifier JAR includes only the interceptors package, whose classes are PassOneInterceptor and PassTwoInterceptor; it contributes no capability.
+
+caps.O12  [∀ code-read]  ∀n,x. (DeclaresIName(cPassOne,x) ↔ x = xPassOne) ∧ ¬Declares(cPassOne,n)
+caps.O12.subject  io.eventbob.acceptance.capabilities.interceptors.PassOneInterceptor#PassOneInterceptor
+caps.O12.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/interceptors/PassOneInterceptor.java
+caps.O12.token  @InterceptorName("pass-one")
+caps.O12.check  code-read
+caps.O12.gloss  PassOneInterceptor declares the interceptor name pass-one and carries no capability declaration; it passes the event on and returns the next step's result.
+
+caps.O13  [∀ code-read]  ∀n,x. (DeclaresIName(cPassTwo,x) ↔ x = xPassTwo) ∧ ¬Declares(cPassTwo,n)
+caps.O13.subject  io.eventbob.acceptance.capabilities.interceptors.PassTwoInterceptor#PassTwoInterceptor
+caps.O13.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/interceptors/PassTwoInterceptor.java
+caps.O13.token  @InterceptorName("pass-two")
+caps.O13.check  code-read
+caps.O13.gloss  PassTwoInterceptor declares the interceptor name pass-two and carries no capability declaration; it passes the event on and returns the next step's result.
+
+caps.O14  [∀ code-read]  ∀c. InJar(c,capsJarFailingInterceptor) ↔ c = cFailingInterceptor
+caps.O14.subject  io.eventbob.acceptance.capabilities#includes
+caps.O14.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml
+caps.O14.token  <include>io/eventbob/acceptance/capabilities/failinginterceptor/**</include>
+caps.O14.check  config
+caps.O14.gloss  The failing-interceptor classifier JAR includes only the failinginterceptor package, whose one class is FailingInterceptor.
+
+caps.O15  [∀ code-read]  ∀n,x. (DeclaresIName(cFailingInterceptor,x) ↔ x = xFailing) ∧ ¬Declares(cFailingInterceptor,n)
+caps.O15.subject  io.eventbob.acceptance.capabilities.failinginterceptor.FailingInterceptor#FailingInterceptor
+caps.O15.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/failinginterceptor/FailingInterceptor.java
+caps.O15.token  @InterceptorName("failing")
+caps.O15.check  code-read
+caps.O15.gloss  FailingInterceptor declares the interceptor name failing and carries no capability declaration.
+
+caps.O16  [∀ code-read]  ∀s,h. classOf(h) = cFailingInterceptor → ¬Instantiated(s,h)
+caps.O16.subject  io.eventbob.acceptance.capabilities.failinginterceptor.FailingInterceptor#FailingInterceptor
+caps.O16.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/failinginterceptor/FailingInterceptor.java
+caps.O16.token  throw new IllegalStateException("Simulated interceptor creation failure");
+caps.O16.check  code-read
+caps.O16.gloss  The constructor always throws IllegalStateException, so no FailingInterceptor instance exists. The fault itself has no symbol in the core Export: core.V40 Creatable is not in core.X3.
+
+caps.O17  [∀ code-read]  ∀c. InJar(c,capsJarUnloadableInterceptor) ↔ c = cUnloadableInterceptor
+caps.O17.subject  io.eventbob.acceptance.capabilities#includes
+caps.O17.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/pom.xml
+caps.O17.token  <include>io/eventbob/acceptance/capabilities/unloadableinterceptor/**</include>
+caps.O17.check  config
+caps.O17.gloss  The unloadable-interceptor classifier JAR includes only the unloadableinterceptor package, whose one class is UnloadableInterceptor.
+
+caps.O18  [∀ code-read]  ∀n,x. (DeclaresIName(cUnloadableInterceptor,x) ↔ x = xUnloadable) ∧ ¬Declares(cUnloadableInterceptor,n)
+caps.O18.subject  io.eventbob.acceptance.capabilities.unloadableinterceptor.UnloadableInterceptor#UnloadableInterceptor
+caps.O18.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.capabilities/src/main/java/io/eventbob/acceptance/capabilities/unloadableinterceptor/UnloadableInterceptor.java
+caps.O18.token  @InterceptorName("unloadable")
+caps.O18.check  code-read
+caps.O18.gloss  UnloadableInterceptor declares the interceptor name unloadable and carries no capability declaration; it extends AbsentBase, which caps.O8 keeps out of every classifier JAR, so its class cannot be loaded. That fault has no symbol in the core Export: core.V12 Loadable is not in core.X3.
 ```
 
 ## 6. Export
 
 ```text
-caps.X1  consts nFailing, nSlow, nUnloadable, cFailing, cSlow, cUnloadable, cUndeclared, cAbsentBase, capsJarFailing, capsJarSlow, capsJarUnloadable, capsJarEmpty
+caps.X1  consts nFailing, nSlow, nUnloadable, cFailing, cSlow, cUnloadable, cUndeclared, cAbsentBase, capsJarFailing, capsJarSlow, capsJarUnloadable, capsJarEmpty, xPassOne, xPassTwo, xFailing, xUnloadable, cPassOne, cPassTwo, cFailingInterceptor, cUnloadableInterceptor, capsJarInterceptors, capsJarFailingInterceptor, capsJarUnloadableInterceptor
 ```
 
 ## 7. Mappings

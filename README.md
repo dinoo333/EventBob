@@ -400,19 +400,22 @@ Each capabilities JAR is loaded by its own class loader, which no other JAR can 
 - While a capability is created and while it handles an event, the thread context class loader is its JAR's class
   loader.
 
-Startup aborts if a capabilities JAR cannot be read or contributes no capability, a capability class cannot be loaded
-or created, or two capabilities share a name across the JARs, the remote capabilities and the built-in `healthcheck`.
-Each message names the JAR, the class or the capability. Startup also aborts when neither a capabilities JAR nor a
-remote capability is supplied. On shutdown, in-flight events complete before the JARs' class loaders
-close.
+Startup aborts if a JAR cannot be read or contributes neither a capability nor an interceptor, a capability class cannot
+be loaded or created, an interceptor class cannot be loaded or created, a class does not implement `Interceptor`, a
+class declares no interceptor name or a blank one, a class declares both a capability and an interceptor name, two
+interceptors share a name, or two capabilities share a name across the JARs, the remote capabilities and the built-in
+`healthcheck`. Each message names the JAR, the class, the capability or the interceptor. Startup also aborts when the
+JARs contribute no capability and no remote capability is supplied. On shutdown, in-flight events complete before the
+JARs' class loaders close.
 
 ### HandlerLoader
 
 Interface for loading handlers from different sources:
 
 ```java
-// Load from JARs (in-process)
-HandlerLoader jarLoader = HandlerLoader.jarLoader(jarPaths);
+// Load from JARs (in-process), returned together with the host's built-in capabilities
+HandlerLoader jarLoader = HandlerLoader.jarLoader(
+    jarPaths, AspectsConfiguration.empty(), Map.of("healthcheck", healthcheckHandler));
 
 // Load from remote endpoints (HTTP)
 HandlerLoader remoteLoader = new RemoteHandlerLoader(remoteCapabilities, httpClient);

@@ -64,13 +64,14 @@ refined per-realization as Assemble Microlith / Shut Down Library in
 **Sequence diagram:** [OperateMicrolith.mermaid](../diagrams/businessUseCases/OperateMicrolith.mermaid)
 
 **Code:** `io.eventbob.core.HandlerLoader#jarLoader` and `io.eventbob.core.JarHandlerLoader`
-(capabilities JAR loading; aborts on a capabilities JAR that contributes no capability, a
-capability that cannot be loaded or created, or a duplicate capability across capabilities
-JARs), `io.eventbob.core.EventBob` (build; `close` awaits in-flight executions),
-`io.eventbob.dropwizard.EventBobBundle` / `io.eventbob.spring.EventBobConfig` (abort when
-supplied no capabilities JAR and no remote capability; source aggregation, healthcheck
-registration, duplicate detection across sources; on stop, `EventBob` is closed before the
-capabilities JAR loader).
+(JAR loading; returns the built-in capabilities with the capabilities the JARs contribute;
+aborts on a JAR that contributes neither a capability nor an interceptor, a capability that
+cannot be loaded or created, or a duplicate capability across the JARs and the built-in
+capabilities), `io.eventbob.core.EventBob` (build; `close` awaits in-flight executions),
+`io.eventbob.dropwizard.EventBobBundle` / `io.eventbob.spring.EventBobConfig` (pass the
+healthcheck to the JAR loader as a built-in capability; after loading, abort when the JARs
+contribute no capability and no remote capability is supplied; source aggregation, duplicate
+detection across sources; on stop, `EventBob` is closed before the JAR loader).
 
 **Existing test coverage:** `BootstrapMicrolithAcceptanceTest`, `ShutDownMicrolithAcceptanceTest`,
 `InvertCapabilityAcceptanceTest` and `EchoCapabilityAcceptanceTest` (`io.eventbob.acceptance`)
@@ -78,7 +79,7 @@ are real-Docker Testcontainers acceptance tests, each run by a Dropwizard and a 
 Their good images run the `io.eventbob.example.microlith.dw.echo` / `.spring.echo` microlith,
 which hosts the echo and lower capabilities JARs. The abort and in-flight scenarios run a
 test-only "broken" image with the same production `EventBobBundle` / `EventBobConfig` code; its
-`BROKEN_MODE` environment variable selects the capabilities JARs it hosts. Each abort scenario
+`BROKEN_MODE` environment variable selects the JARs it hosts. Each abort scenario
 asserts a non-zero exit code, the abort reason in the logs, and the absence of the host's
 server-started log line.
 - Handler sources available: `BootstrapMicrolithAcceptanceTest#normalStartup_acceptsRequests`
@@ -117,16 +118,24 @@ server-started log line.
   `BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests`;
   `EventBobBundleTest` and `EventBobConfigTest`, each `#shouldAbortWhenBothSourcesAreNull` and
   `#shouldAbortWhenBothSourcesAreEmpty` (no JAR supplied at all). Only JARs that contribute
-  interceptors and no capability, with no remote capability: not yet tested.
+  interceptors and no capability, with no remote capability:
+  `BootstrapMicrolithAcceptanceTest#onlyInterceptorJars_abortsStartupWithoutAcceptingRequests`;
+  `EventBobBundleTest` and `EventBobConfigTest`, each
+  `#shouldThrowWhenOnlyInterceptorJarsAndNoRemote`.
 - JAR contributes neither a capability nor an interceptor:
   `BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests`
   (the JAR holds only a handler without a capability declaration);
   `JarHandlerLoaderTest#loadHandlers_withEmptyJar_aborts`,
   `#loadHandlers_withOnlyNonCapabilityClasses_aborts` and
   `#loadHandlers_withEmptyJarAfterCapabilityJar_abortsBeforeAnyCapabilityIsCreated`;
-  `EventBobBundleTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes` and
-  `EventBobConfigTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes`.
-- JAR contributes interceptors and no capability: not yet tested.
+  `EventBobBundleTest#shouldThrowWhenJarContributesNeitherCapabilityNorInterceptor` and
+  `EventBobConfigTest#shouldThrowWhenJarContributesNeitherCapabilityNorInterceptor` (an empty
+  JAR aborts startup even with a remote capability supplied).
+- JAR contributes interceptors and no capability:
+  `BootstrapMicrolithAcceptanceTest#interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor`
+  (beside a capabilities JAR, the microlith starts and its capability answers an event);
+  `EventBobBundleTest` and `EventBobConfigTest`, each
+  `#shouldStartWithInterceptorOnlyJarBesideCapabilityJar`.
 - Stop signal: `ShutDownMicrolithAcceptanceTest#inFlightWork_completesWithinShutdownGracePeriod`
   (a request in flight when SIGTERM arrives returns its capability's result, and the process
   exits without being killed) and `#stopSignal_shutsDownCleanly` (the process exits on SIGTERM
@@ -291,9 +300,57 @@ loaded or created. An interceptor that no aspect lists is reported.
 
 **Sequence diagram:** Not yet built.
 
-**Code:** Not yet implemented.
+**Code:** `io.eventbob.core.HandlerLoader#jarLoader` and `io.eventbob.core.JarHandlerLoader`
+(interceptor loading: finds and creates the interceptors each JAR contributes, with that JAR's
+own class loader; aborts on a duplicate interceptor name or an interceptor that cannot be
+loaded or created; warns of each interceptor no aspect lists),
+`io.eventbob.core.CapabilitiesJarClassLoader` (resolves classes from its JAR before the host
+classpath, and EventBob's contracts from the host), `io.eventbob.core.Interceptor` and
+`io.eventbob.core.InterceptorName` (the contract an interceptor implements and the annotation
+that declares its interceptor name).
 
-**Existing test coverage:** Not yet tested.
+**Existing test coverage:** `JarHandlerLoaderTest` (`io.eventbob.core`) tests the JAR loader
+both hosts use. `BootstrapMicrolithAcceptanceTest` (`io.eventbob.acceptance`) is a real-Docker
+Testcontainers acceptance test run by `DropwizardBootstrapMicrolithAcceptanceTest` and
+`SpringBootstrapMicrolithAcceptanceTest`. Its scenarios run the test-only "broken" image of
+each host, which hosts the JARs its `BROKEN_MODE` environment variable selects and is supplied
+no aspects configuration. Each abort scenario asserts a non-zero exit code, the abort reason in
+the logs, and the absence of the host's server-started log line.
+- Carries its own dependencies:
+  `JarHandlerLoaderTest#loadHandlers_interceptorUsesItsOwnLibraryVersion` (an interceptor JAR, a
+  capabilities JAR and the host classpath each carry their own version of one library class;
+  the interceptor uses its own JAR's version);
+  `#loadHandlers_interceptorAndCapabilityJarsDoNotSeeEachOthersClasses` (an interceptor cannot
+  load a class only a capabilities JAR carries, and that JAR's capability cannot load a class
+  only the interceptor's JAR carries) and `#loadHandlers_interceptorJarsDoNotSeeEachOthersClasses`
+  (two interceptor JARs cannot load each other's classes). Both hosts load JARs through this
+  same loader, and `support.Images` copies the same built interceptor JAR files into both hosts'
+  broken images.
+- Two interceptors share an interceptor name:
+  `DropwizardBootstrapMicrolithAcceptanceTest` and `SpringBootstrapMicrolithAcceptanceTest`
+  (`#duplicateInterceptorName_abortsStartup`; two paths to the same interceptors JAR; the
+  logged reason names both JARs);
+  `JarHandlerLoaderTest#loadHandlers_withDuplicateInterceptorName_throws` (the message names the
+  interceptor name and both JARs, for a duplicate within one JAR and across two JARs).
+- Interceptor cannot be loaded or created:
+  `DropwizardBootstrapMicrolithAcceptanceTest` and `SpringBootstrapMicrolithAcceptanceTest`
+  (`#interceptorFailingAtCreation_abortsStartup`, its constructor throws, and
+  `#unloadableInterceptor_abortsStartup`, its class needs a class absent at runtime);
+  `JarHandlerLoaderTest#loadHandlers_withUnloadableInterceptor_throws`,
+  `#loadHandlers_withInterceptorFailingAtCreation_throws`,
+  `#loadHandlers_withInterceptorFailingInStaticInitializer_throws`,
+  `#loadHandlers_withUnlistedInterceptorFailingAtCreation_throws`,
+  `#loadHandlers_withClassNotImplementingInterceptor_throws`,
+  `#loadHandlers_withInterceptorWithoutName_throws`,
+  `#loadHandlers_withBlankInterceptorName_throws` and
+  `#loadHandlers_withClassDeclaringCapabilityAndInterceptor_throws`.
+- Interceptor that no aspect lists:
+  `DropwizardBootstrapMicrolithAcceptanceTest` and `SpringBootstrapMicrolithAcceptanceTest`
+  (`#interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor`; the microlith
+  starts, its capability answers an event, and the logs name each interceptor);
+  `JarHandlerLoaderTest#loadHandlers_withUnlistedInterceptor_logsWarningNamingIt` (exactly one
+  warning, naming the unlisted interceptor and its JAR, and none for the listed one).
+- Every other criterion: not yet tested.
 
 ---
 
@@ -538,10 +595,10 @@ over HTTP" (`InvertCapabilityAcceptanceTest`), "Check that the microlith is aliv
 one hosted capability call another" (`EchoCapabilityAcceptanceTest`,
 `RemoteCapabilityFailureAcceptanceTest`). Each has a Dropwizard and a Spring subclass sharing
 one abstract base test class. Both subclasses run images that receive the same built
-capabilities JAR files under `/capabilities/`: the `io.eventbob.example.microlith.dw.echo` /
+JAR files under `/capabilities/`: the `io.eventbob.example.microlith.dw.echo` /
 `.spring.echo` microlith hosting the echo and lower capabilities JARs; for the bootstrap abort
 and in-flight shutdown scenarios, a test-only "broken" image running the same production
-`EventBobBundle` / `EventBobConfig` code with the capabilities JARs each scenario selects; for
+`EventBobBundle` / `EventBobConfig` code with the JARs each scenario selects; for
 `EchoCapabilityAcceptanceTest`, also the `dw.upper` / `spring.upper` microlith hosting the upper
 capabilities JAR as a second OS process sharing the same container's loopback interface; for
 `RemoteCapabilityFailureAcceptanceTest`, the `io.eventbob.acceptance.decoy.upper` process in

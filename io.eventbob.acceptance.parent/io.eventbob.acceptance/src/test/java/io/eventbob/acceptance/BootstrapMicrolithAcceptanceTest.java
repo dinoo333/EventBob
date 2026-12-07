@@ -17,12 +17,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * bootstrap half (see docs/business_use_cases.md, Bootstrap Microlith), run against real Docker
  * containers of each framework realization.
  *
- * <p>Covers: normal startup accepts requests; startup aborts without accepting requests when a
- * hosted capability cannot be created, when a hosted capability's class cannot be loaded, when
- * two capabilities JAR paths declare the same capability, when no capabilities JAR and no remote
- * capability is supplied, or when a capabilities JAR contributes no capability. The abort
- * scenarios run the same "Broken" application image with different {@code BROKEN_MODE} values (see
- * {@code io.eventbob.acceptance.broken.common.BrokenMode}).
+ * <p>Covers: normal startup accepts requests; a JAR that contributes only interceptors, beside a
+ * capabilities JAR, starts and is warned about for every interceptor no aspect lists; startup
+ * aborts without accepting requests when a hosted capability cannot be created, when a hosted
+ * capability's class cannot be loaded, when two capabilities JAR paths declare the same
+ * capability, when the JARs contribute no capability and no remote capability is supplied (no JAR,
+ * or only interceptor JARs), when a JAR contributes neither a capability nor an interceptor, when
+ * two JAR paths declare the same interceptor name, or when an interceptor cannot be created or
+ * loaded. These scenarios run the same "Broken" application image with different
+ * {@code BROKEN_MODE} values (see {@code io.eventbob.acceptance.broken.common.BrokenMode}).
  *
  * <p>"Without accepting requests" is asserted, not inferred: an aborted startup's logs never
  * contain the host's server-started marker. {@link #normalStartup_acceptsRequests()} asserts
@@ -46,7 +49,7 @@ public abstract class BootstrapMicrolithAcceptanceTest {
   protected abstract ImageFromDockerfile brokenImage();
 
   /**
-   * The internal port the good image's microlith listens on.
+   * The internal port the good and broken images' microliths listen on.
    *
    * @return the container-internal HTTP port
    */
@@ -108,7 +111,59 @@ public abstract class BootstrapMicrolithAcceptanceTest {
   @Test
   void capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests() {
     assertAbortsStartup(BrokenMode.EMPTY_JAR,
-        "Capabilities JAR contributes no capability: /capabilities/empty.jar");
+        "JAR contributes neither a capability nor an interceptor: /capabilities/empty.jar");
+  }
+
+  @Test
+  void onlyInterceptorJars_abortsStartupWithoutAcceptingRequests() {
+    assertAbortsStartup(BrokenMode.INTERCEPTORS_ONLY,
+        "No capabilities supplied: no capabilities JAR and no remote capability");
+  }
+
+  @Test
+  void interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor() {
+    try (GenericContainer<?> container = new GenericContainer<>(brokenImage())
+        .withEnv("BROKEN_MODE", BrokenMode.INTERCEPTED_WITHOUT_ASPECTS)
+        .withExposedPorts(port())
+        .waitingFor(Wait.forListeningPort())) {
+      container.start();
+
+      assertThat(logsEventuallyContain(container, serverStartedMarker())).isTrue();
+      String eventsUrl = "http://" + container.getHost() + ":" + container.getMappedPort(port())
+          + "/events";
+      EventClient.Response response = EventClient.post(
+          eventsUrl, Map.of("source", "test", "target", "invert", "payload", "hello"));
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.body().get("payload")).isEqualTo("olleh");
+      assertThat(container.getLogs()).contains(
+          "Interceptor listed by no aspect: pass-one (/capabilities/interceptors.jar)",
+          "Interceptor listed by no aspect: pass-two (/capabilities/interceptors.jar)");
+    }
+  }
+
+  @Test
+  void duplicateInterceptorName_abortsStartup() {
+    assertAbortsStartup(BrokenMode.DUPLICATE_INTERCEPTOR, "Duplicate interceptor name: ",
+        "(/capabilities/interceptors.jar, /capabilities/interceptors-copy.jar)");
+  }
+
+  @Test
+  void interceptorFailingAtCreation_abortsStartup() {
+    assertAbortsStartup(BrokenMode.INTERCEPTOR_FAILURE,
+        "Cannot create interceptor class "
+            + "io.eventbob.acceptance.capabilities.failinginterceptor.FailingInterceptor"
+            + " from /capabilities/failing-interceptor.jar",
+        "Simulated interceptor creation failure");
+  }
+
+  @Test
+  void unloadableInterceptor_abortsStartup() {
+    assertAbortsStartup(BrokenMode.INTERCEPTOR_UNLOADABLE,
+        "Cannot load interceptor class "
+            + "io.eventbob.acceptance.capabilities.unloadableinterceptor.UnloadableInterceptor"
+            + " from /capabilities/unloadable-interceptor.jar",
+        "NoClassDefFoundError");
   }
 
   /**

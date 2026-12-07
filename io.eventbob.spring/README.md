@@ -66,9 +66,11 @@ public class MyAppConfig {
 ```
 
 Each JAR is loaded by its own class loader and must carry every library its capabilities need. Startup fails if a JAR
-cannot be read or contributes no capability, a capability class cannot be loaded or created, or two capabilities share
-a name, including the built-in `healthcheck`. Startup also fails when neither a capabilities JAR nor a remote capability
-is supplied.
+cannot be read or contributes neither a capability nor an interceptor, a capability class cannot be loaded or created,
+an interceptor class cannot be loaded or created, a class does not implement `Interceptor`, a class declares no
+interceptor name or a blank one, a class declares both a capability and an interceptor name, two interceptors share a
+name, or two capabilities share a name, including the built-in `healthcheck`. Startup also fails when the JARs contribute no
+capability and no remote capability is supplied.
 
 The application imports `EventBobConfig` and component-scans `io.eventbob.spring`, where `EventController` lives. This
 module brings Spring JDBC and Flyway onto the classpath, so the application excludes `DataSourceAutoConfiguration` and
@@ -247,11 +249,11 @@ This module is named `io.eventbob.spring` because:
 
 Spring configuration that:
 
-- Loads capabilities from capabilities JARs via `HandlerLoader.jarLoader`, exposed as the `capabilitiesJarLoader` bean
+- Loads capabilities and interceptors from JARs via `HandlerLoader.jarLoader`, exposed as the `capabilitiesJarLoader`
+  bean; the loader also returns the built-in `HealthcheckHandler` for system monitoring
 - Loads remote handlers via `RemoteHandlerLoader`
 - Registers all handlers with `EventBob` by capability name and rejects duplicate names
-- Provides hard-coded `HealthcheckHandler` for system monitoring
-- On context close, closes `EventBob` first, so in-flight events complete, then the capabilities JARs' class loaders
+- On context close, closes `EventBob` first, so in-flight events complete, then the JARs' class loaders
 
 ### EventController
 

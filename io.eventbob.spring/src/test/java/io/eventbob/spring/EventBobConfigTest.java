@@ -2,6 +2,7 @@ package io.eventbob.spring;
 
 import static io.eventbob.core.TestCapabilitiesJars.capabilitiesJar;
 import static io.eventbob.core.TestCapabilitiesJars.handlerSource;
+import static io.eventbob.core.TestCapabilitiesJars.interceptorSource;
 import static io.eventbob.core.TestCapabilitiesJars.jar;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -85,7 +86,7 @@ class EventBobConfigTest {
   }
 
   @Test
-  void shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes() {
+  void shouldThrowWhenJarContributesNeitherCapabilityNorInterceptor() {
     Path emptyJar = jar(tempDir.resolve("empty.jar"), Map.of());
     List<RemoteCapability> remoteCapabilities = List.of(
         new RemoteCapability("remote-echo", URI.create("http://localhost:9000"))
@@ -94,7 +95,30 @@ class EventBobConfigTest {
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("Capabilities JAR contributes no capability: " + emptyJar);
+        .hasMessageContaining(
+            "JAR contributes neither a capability nor an interceptor: " + emptyJar);
+  }
+
+  @Test
+  void shouldStartWithInterceptorOnlyJarBesideCapabilityJar() throws Exception {
+    Path interceptorJar = interceptorOnlyJar();
+    Path jar = capabilityJar("jar-echo", "\"jar:\" + event.getPayload()");
+    EventBobConfig config = new EventBobConfig(List.of(interceptorJar, jar), null);
+
+    EventBob eventBob = eventBob(config);
+
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+    assertThat(process(eventBob, "healthcheck", null)).isEqualTo(true);
+    eventBob.close();
+  }
+
+  @Test
+  void shouldThrowWhenOnlyInterceptorJarsAndNoRemote() {
+    EventBobConfig config = new EventBobConfig(List.of(interceptorOnlyJar()), null);
+
+    assertThatThrownBy(() -> eventBob(config))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(NO_CAPABILITIES_SUPPLIED);
   }
 
   @Test
@@ -218,13 +242,23 @@ class EventBobConfigTest {
   private static EventBob eventBob(EventBobConfig config) {
     HttpClient httpClient = config.httpClient();
     HealthcheckHandler healthcheckHandler = config.healthcheckHandler();
-    return config.eventBob(healthcheckHandler, httpClient, config.capabilitiesJarLoader());
+    return config.eventBob(httpClient, config.capabilitiesJarLoader(healthcheckHandler));
   }
 
   private Path capabilityJar(String capability, String payload) {
     return capabilitiesJar(tempDir, capability + ".jar", Map.of(
         "fxsp.JarCapability", handlerSource("fxsp.JarCapability",
             "@io.eventbob.core.Capability(\"" + capability + "\")", "", payload)));
+  }
+
+  /**
+   * A JAR that contributes one interceptor and no capability.
+   */
+  private Path interceptorOnlyJar() {
+    return capabilitiesJar(tempDir, "interceptors.jar", Map.of(
+        "fxspi.Mark", interceptorSource("fxspi.Mark",
+            "@io.eventbob.core.InterceptorName(\"mark\")", "",
+            "\"mark:\" + next.proceed().getPayload()")));
   }
 
   /**

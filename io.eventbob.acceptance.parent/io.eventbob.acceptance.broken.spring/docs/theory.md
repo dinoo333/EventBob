@@ -9,14 +9,14 @@ brsp.I1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spri
 brsp.I2  packaging = jar
 brsp.I2.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/pom.xml <packaging>
 
-brsp.I3  kind = acceptance fixture: microlith application, Spring-hosted, whose capabilities JARs BROKEN_MODE selects
+brsp.I3  kind = acceptance fixture: microlith application, Spring-hosted, whose JARs BROKEN_MODE selects
 brsp.I3.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/pom.xml <description>
 ```
 
 ## 1. Imports
 
 ```text
-brsp.U1  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X22; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
+brsp.U1  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X23; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
 brsp.U1.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/pom.xml <dependency> io.eventbob.spring, compile scope
 
 brsp.U2  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
@@ -78,6 +78,42 @@ brsp.V11.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.com
 brsp.V12  const brsJarEmpty : Jar
 brsp.V12.gloss  the capabilities JAR at /capabilities/empty.jar, as this application supplies it
 brsp.V12.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/empty.jar"
+
+brsp.V13  const M_brsIntOnly : Mod(core ∪ spring)
+brsp.V13.gloss  a run of the broken Spring application with BROKEN_MODE interceptors-only
+brsp.V13.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java "return BrokenMode.capabilitiesJars();"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTORS_ONLY"
+
+brsp.V14  const M_brsDupInt : Mod(core ∪ spring)
+brsp.V14.gloss  a run of the broken Spring application with BROKEN_MODE duplicate-interceptor
+brsp.V14.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java "return BrokenMode.capabilitiesJars();"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String DUPLICATE_INTERCEPTOR"
+
+brsp.V15  const M_brsIntFail : Mod(core ∪ spring)
+brsp.V15.gloss  a run of the broken Spring application with BROKEN_MODE interceptor-failure
+brsp.V15.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java "return BrokenMode.capabilitiesJars();"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTOR_FAILURE"
+
+brsp.V16  const M_brsIntUnloadable : Mod(core ∪ spring)
+brsp.V16.gloss  a run of the broken Spring application with BROKEN_MODE interceptor-unloadable
+brsp.V16.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java "return BrokenMode.capabilitiesJars();"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTOR_UNLOADABLE"
+
+brsp.V17  const M_brsIntBeside : Mod(core ∪ spring)
+brsp.V17.gloss  a run of the broken Spring application with BROKEN_MODE intercepted-without-aspects
+brsp.V17.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java "return BrokenMode.capabilitiesJars();"; io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "public static final String INTERCEPTED_WITHOUT_ASPECTS"
+
+brsp.V18  const brsJarInterceptors : Jar
+brsp.V18.gloss  the JAR at /capabilities/interceptors.jar, as this application supplies it
+brsp.V18.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/interceptors.jar"
+
+brsp.V19  const brsJarInterceptorsCopy : Jar
+brsp.V19.gloss  the JAR at /capabilities/interceptors-copy.jar, as this application supplies it
+brsp.V19.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/interceptors-copy.jar"
+
+brsp.V20  const brsJarFailingInterceptor : Jar
+brsp.V20.gloss  the JAR at /capabilities/failing-interceptor.jar, as this application supplies it
+brsp.V20.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/failing-interceptor.jar"
+
+brsp.V21  const brsJarUnloadableInterceptor : Jar
+brsp.V21.gloss  the JAR at /capabilities/unloadable-interceptor.jar, as this application supplies it
+brsp.V21.origin  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java "/capabilities/unloadable-interceptor.jar"
 ```
 
 ## 3. Axioms
@@ -106,7 +142,7 @@ brsp.O1.subject  io.eventbob.acceptance.broken.spring.BrokenEchoApplication#hand
 brsp.O1.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.spring/src/main/java/io/eventbob/acceptance/broken/spring/BrokenEchoApplication.java
 brsp.O1.token  return BrokenMode.capabilitiesJars();
 brsp.O1.check  absence RemoteCapability
-brsp.O1.gloss  Under every BROKEN_MODE, the capabilities JAR path bean returns BrokenMode.capabilitiesJars(), and the application declares no remote capability declaration bean, which Spring counts as not supplied (spring.V16). An unset or unknown BROKEN_MODE makes the bean method throw IllegalStateException while the context refreshes; no constant names such a run. application.properties excludes the DataSource and Flyway auto-configuration and sets no port.
+brsp.O1.gloss  Under every BROKEN_MODE, the JAR path bean returns BrokenMode.capabilitiesJars(), and the application declares no remote capability declaration bean, which Spring counts as not supplied (spring.V16). An unset or unknown BROKEN_MODE makes the bean method throw IllegalStateException while the context refreshes; no constant names such a run. application.properties excludes the DataSource and Flyway auto-configuration and sets no port.
 
 brsp.O2  [ground]  M_brsDup ⊨ (∀j. SuppliedJar(j) ↔ j = brsJarEcho ∨ j = brsJarEchoCopy) ∧ brsJarEcho ≠ brsJarEchoCopy
 brsp.O2.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
@@ -141,7 +177,7 @@ brsp.O6.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJar
 brsp.O6.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
 brsp.O6.token  case NO_CAPABILITIES -> List.of();
 brsp.O6.check  code-read
-brsp.O6.gloss  The mode lists no path, which Spring counts as not supplied (spring.V16); with brsp.O1, the run is supplied no handler source.
+brsp.O6.gloss  The mode lists no path, which Spring counts as not supplied (spring.V16); with brsp.O1, no handler source supplies a capability.
 
 brsp.O7  [ground]  M_brsEmptyJar ⊨ ∀j. SuppliedJar(j) ↔ j = brsJarEmpty
 brsp.O7.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
@@ -149,14 +185,49 @@ brsp.O7.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common
 brsp.O7.token  case EMPTY_JAR -> List.of(Path.of("/capabilities/empty.jar"));
 brsp.O7.check  code-read
 brsp.O7.gloss  The mode lists one path, /capabilities/empty.jar.
+
+brsp.O8  [ground]  M_brsIntOnly ⊨ ∀j. SuppliedJar(j) ↔ j = brsJarInterceptors
+brsp.O8.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brsp.O8.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brsp.O8.token  case INTERCEPTORS_ONLY -> List.of(Path.of("/capabilities/interceptors.jar"));
+brsp.O8.check  code-read
+brsp.O8.gloss  The mode lists one path, /capabilities/interceptors.jar.
+
+brsp.O9  [ground]  M_brsDupInt ⊨ (∀j. SuppliedJar(j) ↔ j = brsJarEcho ∨ j = brsJarInterceptors ∨ j = brsJarInterceptorsCopy) ∧ brsJarInterceptors ≠ brsJarInterceptorsCopy
+brsp.O9.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brsp.O9.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brsp.O9.token  case DUPLICATE_INTERCEPTOR -> List.of(Path.of("/capabilities/echo.jar"),
+brsp.O9.check  code-read
+brsp.O9.gloss  The mode lists three distinct paths, /capabilities/echo.jar, /capabilities/interceptors.jar and /capabilities/interceptors-copy.jar, in that order. Which JAR each path holds is set by the acceptance image, not by this module.
+
+brsp.O10  [ground]  M_brsIntFail ⊨ ∀j. SuppliedJar(j) ↔ j = brsJarEcho ∨ j = brsJarFailingInterceptor
+brsp.O10.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brsp.O10.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brsp.O10.token  Path.of("/capabilities/failing-interceptor.jar"));
+brsp.O10.check  code-read
+brsp.O10.gloss  The mode lists two paths, /capabilities/echo.jar and /capabilities/failing-interceptor.jar.
+
+brsp.O11  [ground]  M_brsIntUnloadable ⊨ ∀j. SuppliedJar(j) ↔ j = brsJarEcho ∨ j = brsJarUnloadableInterceptor
+brsp.O11.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brsp.O11.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brsp.O11.token  Path.of("/capabilities/unloadable-interceptor.jar"));
+brsp.O11.check  code-read
+brsp.O11.gloss  The mode lists two paths, /capabilities/echo.jar and /capabilities/unloadable-interceptor.jar.
+
+brsp.O12  [ground]  M_brsIntBeside ⊨ ∀j. SuppliedJar(j) ↔ j = brsJarEcho ∨ j = brsJarInterceptors
+brsp.O12.subject  io.eventbob.acceptance.broken.common.BrokenMode#capabilitiesJars
+brsp.O12.file  io.eventbob.acceptance.parent/io.eventbob.acceptance.broken.common/src/main/java/io/eventbob/acceptance/broken/common/BrokenMode.java
+brsp.O12.token  case INTERCEPTED_WITHOUT_ASPECTS -> List.of(Path.of("/capabilities/echo.jar"),
+brsp.O12.check  code-read
+brsp.O12.gloss  The mode lists two paths, /capabilities/echo.jar and /capabilities/interceptors.jar. The application supplies no aspects configuration.
 ```
 
 ## 6. Export
 
 ```text
-brsp.X1  consts M_brsDup, M_brsCapFail, M_brsUnloadable, M_brsSlow, M_brsNoCaps, M_brsEmptyJar
+brsp.X1  consts M_brsDup, M_brsCapFail, M_brsUnloadable, M_brsSlow, M_brsNoCaps, M_brsEmptyJar, M_brsIntOnly, M_brsDupInt, M_brsIntFail, M_brsIntUnloadable, M_brsIntBeside
 
-brsp.X2  consts brsJarEcho, brsJarEchoCopy, brsJarFailing, brsJarUnloadable, brsJarSlow, brsJarEmpty
+brsp.X2  consts brsJarEcho, brsJarEchoCopy, brsJarFailing, brsJarUnloadable, brsJarSlow, brsJarEmpty, brsJarInterceptors, brsJarInterceptorsCopy, brsJarFailingInterceptor, brsJarUnloadableInterceptor
 ```
 
 ## 7. Mappings

@@ -27,11 +27,11 @@ core.V1.gloss  a state of one microlith's loader and router
 core.V1.origin  method: the sort over which §4 Transformations are stated
 
 core.V2  sort Jar
-core.V2.gloss  a capabilities JAR given to the loader
-core.V2.origin  io.eventbob.core/docs/architecture.md §2 "loader receives JAR paths at construction"
+core.V2.gloss  a JAR given to the loader; it may contribute capabilities, interceptors, both or neither
+core.V2.origin  io.eventbob.core/docs/architecture.md §2 "loader receives JAR paths at construction"; §1 "loads JARs that contribute capabilities, interceptors, or both"
 
 core.V3  sort Class
-core.V3.gloss  a Java type of a capabilities JAR, of this module, or of the JDK; a type as loaded from a given JAR is its own element
+core.V3.gloss  a Java type of a JAR, of this module, of a host, or of the JDK; a type as loaded from a given JAR is its own element
 core.V3.origin  io.eventbob.core/docs/architecture.md §5 "no type in this module may import"
 
 core.V4  sort Name
@@ -39,12 +39,12 @@ core.V4.gloss  a capability name
 core.V4.origin  io.eventbob.core/docs/domain_spec.md §2 "the capability identifiers it can serve"
 
 core.V5  sort Handler
-core.V5.gloss  a handler instance
+core.V5.gloss  a handler instance, or an interceptor instance that the loader creates (core.V14); an interceptor instance is never bound or registered (core.A1)
 core.V5.origin  io.eventbob.core/docs/domain_spec.md §2 "construct a single handler instance"
 
 core.V6  sort ClassLoader
 core.V6.gloss  an isolated class loader
-core.V6.origin  io.eventbob.core/docs/domain_spec.md §2 "A dedicated class loader created for a single capabilities JAR"
+core.V6.origin  io.eventbob.core/docs/domain_spec.md §2 "A dedicated class loader created for a single JAR"
 
 core.V7  sort Event
 core.V7.gloss  a routing envelope
@@ -60,31 +60,31 @@ core.V9.origin  io.eventbob.core/docs/architecture.md §2 "Matches an inbound ev
 
 core.V10  pred InJar ⊆ Class × Jar
 core.V10.gloss  class c is a class file of JAR j
-core.V10.origin  io.eventbob.core/docs/domain_spec.md §2 "traverse all class files in a capabilities JAR"
+core.V10.origin  io.eventbob.core/docs/domain_spec.md §2 "traverse all class files in a JAR"
 
 core.V11  pred Declares ⊆ Class × Name
 core.V11.gloss  class c carries a capability declaration naming n
 core.V11.origin  io.eventbob.core/docs/domain_spec.md §2 "binds that class to one or more capability names"
 
 core.V12  pred Loadable ⊆ Class
-core.V12.gloss  class c can be loaded
-core.V12.origin  io.eventbob.core/docs/domain_spec.md §5 "capability-annotated classes that cannot be loaded"
+core.V12.gloss  class c can be loaded and passes the checks made when it is loaded; for a class that declares an interceptor name, it also implements the interceptor contract, its interceptor name is not blank, and it declares no capability
+core.V12.origin  io.eventbob.core/docs/domain_spec.md §5 "capability-annotated classes that cannot be loaded"; "classes that declare an interceptor name and cannot be loaded"; io.eventbob.core/docs/architecture.md §4 "an interceptor class cannot be loaded, that is, it fails to load, is not an interceptor, declares no or a blank interceptor name, or also declares a capability"
 
 core.V13  pred Discovered ⊆ State × Class
-core.V13.gloss  by state s, class c was found during JAR scanning, loaded, and confirmed to implement the handler contract
-core.V13.origin  io.eventbob.core/docs/domain_spec.md §2 "a class carrying at least one capability declaration was found during capabilities JAR scanning"
+core.V13.gloss  by state s, class c was found during JAR scanning and loaded: a capability class confirmed to implement the handler contract, or an interceptor class that passed the checks of core.V12
+core.V13.origin  io.eventbob.core/docs/domain_spec.md §2 "their capability-annotated classes and the classes that declare an interceptor name are identified and loaded without instantiation"; "a class carrying at least one capability declaration was found during JAR scanning"
 
 core.V14  pred Instantiated ⊆ State × Handler
-core.V14.gloss  by state s, the loader has constructed handler instance h
-core.V14.origin  io.eventbob.core/docs/domain_spec.md §2 "discovered handler classes are instantiated exactly once"
+core.V14.gloss  by state s, the loader has constructed instance h of a discovered class, a handler or an interceptor; the loader never constructs a built-in capability (core.V88)
+core.V14.origin  io.eventbob.core/docs/domain_spec.md §2 "discovered interceptor classes and discovered handler classes are instantiated exactly once"; "the loader does not create them"
 
 core.V15  pred Bound ⊆ State × Name × Handler
-core.V15.gloss  in state s, the loader's capability-to-handler registry maps name n to handler h
+core.V15.gloss  in state s, the loader's registry maps name n, declared by a class of a JAR, to handler h created from that class; the built-in capabilities, which the loader returns with these entries, are core.V88. When interceptors apply to n, the loader registers an intercepted capability that wraps h (core.V70), one per name; Bound reads through it, as through the context class loader decorator, to h
 core.V15.origin  io.eventbob.core/docs/domain_spec.md §2 "a handler instance was successfully mapped to a capability name in the capability-to-handler registry"
 
 core.V16  pred CreatedFor ⊆ State × ClassLoader × Jar
 core.V16.gloss  by state s, isolated class loader l has been created for JAR j
-core.V16.origin  io.eventbob.core/docs/domain_spec.md §2 "an isolated class loader was created for a capabilities JAR during loading"
+core.V16.origin  io.eventbob.core/docs/domain_spec.md §2 "an isolated class loader was created for a JAR during loading"
 
 core.V17  pred Sees ⊆ ClassLoader × Class
 core.V17.gloss  class c is visible to class loader l
@@ -95,7 +95,7 @@ core.V18.gloss  in state s, isolated class loader l is closed
 core.V18.origin  io.eventbob.core/docs/domain_spec.md §2 "stays open until the loader is closed"
 
 core.V19  pred Registered ⊆ State × Name × Handler
-core.V19.gloss  in state s, the router's capability-to-handler map holds handler h under name n
+core.V19.gloss  in state s, the router's capability-to-handler map holds handler h under name n; an intercepted capability that wraps h, or the context class loader decorator, is read through to h, as in core.V15
 core.V19.origin  io.eventbob.core/docs/architecture.md §3 "Holds the capability-to-handler map"
 
 core.V20  pred Routes ⊆ State × Event × Event
@@ -150,13 +150,13 @@ core.V32  pred InLoadingLayer ⊆ Class
 core.V32.gloss  type c belongs to the Loading Implementations layer
 core.V32.origin  io.eventbob.core/docs/architecture.md §3 "Hidden implementations that fulfil the handler loader contract"
 
-core.V33  def ∀c. Skipped(c) ↔ ¬∃n. Declares(c,n)
-core.V33.gloss  a class is skipped iff it carries no capability declaration
-core.V33.origin  io.eventbob.core/docs/domain_spec.md §5 "a class without a capability declaration is skipped"
+core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x))
+core.V33.gloss  a class is skipped iff it carries no capability declaration and declares no interceptor name
+core.V33.origin  io.eventbob.core/docs/domain_spec.md §5 "a class with neither is skipped, not a hard failure"
 
 core.V34  def ∀s. DiscoveryComplete(s) ↔ ∀c,j. InJar(c,j) ∧ ¬Skipped(c) → Discovered(s,c)
-core.V34.gloss  the discovery phase is complete in s iff every declaring class of every JAR is discovered in s
-core.V34.origin  io.eventbob.core/docs/domain_spec.md §2 "capabilities JARs are scanned and their capability-annotated classes are identified"
+core.V34.gloss  the discovery phase is complete in s iff every capability class and every interceptor class of every JAR is discovered in s
+core.V34.origin  io.eventbob.core/docs/domain_spec.md §2 "JARs are scanned and their capability-annotated classes and the classes that declare an interceptor name are identified"
 
 core.V35  def ∀s,e. Miss(s,e) ↔ ¬∃h. Registered(s,target(e),h)
 core.V35.gloss  a routing miss: in s the router holds no handler under the target of e
@@ -171,7 +171,7 @@ core.V37.gloss  Keeps∖S(s,s') abbreviates the conjunction of Keeps_P(s,s') ove
 core.V37.origin  method: frame abbreviation for §4 posts
 
 core.V38  pred Aborted ⊆ State
-core.V38.gloss  by state s, capabilities JAR loading has aborted
+core.V38.gloss  by state s, JAR loading has aborted
 core.V38.origin  io.eventbob.core/docs/architecture.md §4 "loading aborts, naming the JAR, and closes the class loaders it opened"
 
 core.V39  pred ImplementsHandler ⊆ Class
@@ -179,7 +179,7 @@ core.V39.gloss  class c implements the handler contract
 core.V39.origin  io.eventbob.core/docs/domain_spec.md §2 "confirmed to implement the handler contract"
 
 core.V40  pred Creatable ⊆ Class
-core.V40.gloss  a capability can be created from class c
+core.V40.gloss  a capability or an interceptor can be created from class c
 core.V40.origin  io.eventbob.core/docs/architecture.md §4 "a capability cannot be created"
 
 core.V41  pred CallbackThrows ⊆ State × Event
@@ -190,16 +190,16 @@ core.V42  pred ShutdownInterrupted ⊆ State
 core.V42.gloss  by state s, the router's await of in-flight handlers was interrupted
 core.V42.origin  io.eventbob.core/docs/architecture.md §4 "the await is interrupted"
 
-core.V43  def InvalidJars ↔ (∃c1,c2,j1,j2,n. InJar(c1,j1) ∧ InJar(c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares(c1,n) ∧ Declares(c2,n)) ∨ (∃c,j. InJar(c,j) ∧ ¬Skipped(c) ∧ (¬Loadable(c) ∨ ¬ImplementsHandler(c))) ∨ (∃j. ∀c. InJar(c,j) → Skipped(c))
-core.V43.gloss  some JAR set fails a check made before any capability is created: a duplicate name, a declaring class that cannot be loaded or is not a handler, or a JAR without a declaring class
-core.V43.origin  io.eventbob.core/docs/architecture.md §4 "Alternate: invalid capabilities JAR"
+core.V43  def InvalidJars ↔ (∃c1,c2,j1,j2,n. InJar(c1,j1) ∧ InJar(c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares(c1,n) ∧ Declares(c2,n)) ∨ (∃c,j. InJar(c,j) ∧ ¬Skipped(c) ∧ (¬Loadable(c) ∨ ((∃n. Declares(c,n)) ∧ ¬ImplementsHandler(c)))) ∨ (∃j. ∀c. InJar(c,j) → Skipped(c)) ∨ (∃c1,c2,j1,j2,x. InJar(c1,j1) ∧ InJar(c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ DeclaresIName(c1,x) ∧ DeclaresIName(c2,x)) ∨ (∃c,j,n,b. InJar(c,j) ∧ Declares(c,n) ∧ BuiltIn(n,b)) ∨ (∃p,x. Lists(ga,p,x) ∧ ¬∃c,j. InJar(c,j) ∧ DeclaresIName(c,x))
+core.V43.gloss  some JAR set fails a check made before anything is created: a duplicate capability name; a capability class or an interceptor class that cannot be loaded (core.V12), or a capability class that is not a handler; a JAR with neither a capability class nor an interceptor class; a duplicate interceptor name; a JAR capability with a built-in capability's name; or an aspect of the loader's aspects configuration that lists an interceptor name no JAR contributes
+core.V43.origin  io.eventbob.core/docs/architecture.md §4 "Alternate: invalid JAR"; "Alternate: unknown interceptor name"
 
 core.V44  def ∀s,s'. ScanAny(s,s') ↔ ∃j. ScanJarForHandlers(s,s',j)
 core.V44.gloss  a scan of some JAR
 core.V44.origin  method: abbreviation over core.T1
 
 core.V45  def ∀s,s'. InstantiateAny(s,s') ↔ ∃c,h. InstantiateHandler(s,s',c,h)
-core.V45.gloss  an instantiation of some handler class
+core.V45.gloss  an instantiation of some discovered class
 core.V45.origin  method: abbreviation over core.T2
 
 core.V46  def ∀s,s',e,r. Finish(s,s',e,r) ↔ RouteEvent.end(s,s',e,r) ∨ ProduceErrorEnvelope(s,s',e,r)
@@ -207,7 +207,7 @@ core.V46.gloss  the routing of e completes with result r
 core.V46.origin  method: abbreviation over core.T5 and core.T3
 
 core.V47  def [TC]  ∀s,s'. StartMicrolith(s,s') ↔ ∃t. ScanAny*(s,t) ∧ DiscoveryComplete(t) ∧ InstantiateAny*(t,s') ∧ ∀c. Discovered(s',c) → ∃h. Instantiated(s',h) ∧ classOf(h) = c
-core.V47.gloss  R* is the reflexive-transitive closure of R; every JAR is scanned, then every discovered class is instantiated once
+core.V47.gloss  R* is the reflexive-transitive closure of R; every JAR is scanned, then every discovered class, interceptor class or capability class, is instantiated once; the loader then returns the bound capabilities with the built-in ones (core.V88)
 core.V47.origin  io.eventbob.core/docs/architecture.md §4 "Infrastructure creates a router instance, loads handlers from one or more sources"
 
 core.V48  def [TC]  ∀s,s'. StartupAborted(s,s') ↔ ∃t. (ScanAny ∪ InstantiateAny)*(s,t) ∧ AbortStartup(t,s')
@@ -369,61 +369,69 @@ core.V86.origin  io.eventbob.core/docs/architecture.md §4 "it returns without p
 core.V87  def ∀v,k. FailsOnEvent(v,k) ↔ 1 ≤ k ∧ k ≤ size(cap(v)) ∧ ¬PassesOn(v,k) ∧ ∃r. Leaves(v,k,r) ∧ IsFailure(r)
 core.V87.gloss  in v, the interceptor at step k fails on the event: it throws before passing the event on
 core.V87.origin  io.eventbob.core/docs/architecture.md §4 "it throws before passing the event on"
+
+core.V88  pred BuiltIn ⊆ Name × Handler
+core.V88.gloss  the loader was created with built-in capability h under name n; it returns h under n with the capabilities it binds, wrapped by the interceptors that apply to n as in core.V15, and it never creates h; not a fluent
+core.V88.origin  io.eventbob.core/docs/architecture.md §2 "with an aspects configuration and the built-in capabilities"; io.eventbob.core/docs/domain_spec.md §2 "Built-in capabilities are registered in this phase too, with the interceptors that apply to them; the loader does not create them"
+
+core.V89  const ga : AspectsConfig
+core.V89.gloss  the aspects configuration the loader was created with; not a fluent
+core.V89.origin  io.eventbob.core/docs/architecture.md §2 "loader receives JAR paths at construction, with an aspects configuration and the built-in capabilities"
 ```
 
 ## 3. Axioms
 
 ```text
-core.A1  [FOL]  ∀s,n,h. Bound(s,n,h) → ¬Skipped(classOf(h))
-core.A1.gloss  The loader maps a name only to a handler whose class carries a capability declaration.
-core.A1.origin  io.eventbob.core/docs/domain_spec.md §5 "the loader must not register any handler that does not carry"
+core.A1  [FOL]  ∀s,n,h. Bound(s,n,h) → ∃n2. Declares(classOf(h),n2)
+core.A1.gloss  The loader maps a name only to a handler whose class carries a capability declaration; an interceptor instance is never bound.
+core.A1.origin  io.eventbob.core/docs/domain_spec.md §5 "the loader must not register any handler that does not carry"; "this rule covers handlers discovered from JARs, not built-in capabilities"
 
 core.A2  [FOL]  ∀s,c. Skipped(c) → ¬Discovered(s,c)
-core.A2.gloss  A class without a capability declaration is never discovered.
-core.A2.origin  io.eventbob.core/docs/domain_spec.md §5 "a class without a capability declaration is skipped"
+core.A2.gloss  A class that carries no capability declaration and declares no interceptor name is never discovered.
+core.A2.origin  io.eventbob.core/docs/domain_spec.md §5 "a class with neither is skipped, not a hard failure"
 
 core.A3  [FOL]  ∀s,c,j. Discovered(s,c) ∧ InJar(c,j) → ∃l. CreatedFor(s,l,j) ∧ Sees(l,c)
-core.A3.gloss  A discovered class is loaded by the isolated class loader of its JAR.
+core.A3.gloss  A discovered class, a capability class or an interceptor class, is loaded by the isolated class loader of its JAR.
 core.A3.origin  io.eventbob.core/docs/domain_spec.md §2 "loaded by the JAR's isolated class loader"
 
 core.A4  [FOL]  ∀s,l1,l2,j. CreatedFor(s,l1,j) ∧ CreatedFor(s,l2,j) → l1 = l2
-core.A4.gloss  At most one isolated class loader exists per JAR.
-core.A4.origin  io.eventbob.core/docs/domain_spec.md §5 "the loader must create exactly one isolated class loader per capabilities JAR"
+core.A4.gloss  At most one isolated class loader exists per JAR, whatever the JAR contributes.
+core.A4.origin  io.eventbob.core/docs/domain_spec.md §5 "the loader must create exactly one isolated class loader per JAR"
 
 core.A5  [FOL]  ∀s,l,j1,j2. CreatedFor(s,l,j1) ∧ CreatedFor(s,l,j2) → j1 = j2
 core.A5.gloss  No isolated class loader serves two JARs.
 core.A5.origin  io.eventbob.core/docs/domain_spec.md §5 "sharing class loaders across JARs is forbidden"
 
 core.A6  [FOL]  ∀s,h. Instantiated(s,h) → DiscoveryComplete(s)
-core.A6.gloss  A handler is instantiated only in states where discovery is complete across all JARs.
-core.A6.origin  io.eventbob.core/docs/domain_spec.md §5 "the discovery phase must complete across all capabilities JARs"
+core.A6.gloss  A handler or an interceptor is instantiated only in states where discovery is complete across all JARs.
+core.A6.origin  io.eventbob.core/docs/domain_spec.md §5 "the discovery phase must complete across all JARs before any handler or"
 
 core.A7  [FOL]  ∀s,h,c1,c2,j1,j2,n. InJar(c1,j1) ∧ InJar(c2,j2) ∧ c1 ≠ c2 ∧ Declares(c1,n) ∧ Declares(c2,n) → ¬Instantiated(s,h)
-core.A7.gloss  If two distinct JAR classes declare the same name, no handler is ever instantiated.
+core.A7.gloss  If two distinct JAR classes declare the same capability name, nothing is ever instantiated.
 core.A7.origin  io.eventbob.core/docs/domain_spec.md §5 "duplicate capability names and capability-annotated classes"
 
 core.A8  [FOL]  ∀s,h,c,j. InJar(c,j) ∧ ¬Skipped(c) ∧ ¬Loadable(c) → ¬Instantiated(s,h)
-core.A8.gloss  If a declaring JAR class cannot be loaded, no handler is ever instantiated.
-core.A8.origin  io.eventbob.core/docs/domain_spec.md §5 "capability-annotated classes that cannot be loaded"
+core.A8.gloss  If a capability class or an interceptor class of a JAR cannot be loaded (core.V12), nothing is ever instantiated.
+core.A8.origin  io.eventbob.core/docs/domain_spec.md §5 "capability-annotated classes that cannot be loaded"; "classes that declare an interceptor name and cannot be loaded"
 
 core.A9  [FOL]  ∀s,h,j. (∀c. InJar(c,j) → Skipped(c)) → ¬Instantiated(s,h)
-core.A9.gloss  If some JAR holds no declaring class, no handler is ever instantiated.
-core.A9.origin  io.eventbob.core/docs/architecture.md §3 "creates capabilities only after every JAR passes these checks"
+core.A9.gloss  If some JAR holds neither a capability class nor an interceptor class, nothing is ever instantiated.
+core.A9.origin  io.eventbob.core/docs/architecture.md §3 "creates interceptors and capabilities only after every JAR passes these checks"; io.eventbob.core/docs/domain_spec.md §5 "a JAR in which every class is skipped contributes neither a capability nor an interceptor and aborts startup"
 
 core.A10  [FOL]  ∀s,h,c1,c2,j1,j2,n. InJar(c1,j1) ∧ InJar(c2,j2) ∧ j1 ≠ j2 ∧ Declares(c1,n) ∧ Declares(c2,n) → ¬Instantiated(s,h)
-core.A10.gloss  If classes in two different JARs declare the same name, no handler is ever instantiated.
+core.A10.gloss  If classes in two different JARs declare the same capability name, nothing is ever instantiated.
 core.A10.origin  io.eventbob.core/docs/architecture.md §5 "duplicate capability names across capabilities JARs must cause a hard"
 
 core.A11  [FOL]  ∀s,h1,h2. Instantiated(s,h1) ∧ Instantiated(s,h2) ∧ classOf(h1) = classOf(h2) → h1 = h2
-core.A11.gloss  The loader instantiates each handler class at most once.
-core.A11.origin  io.eventbob.core/docs/domain_spec.md §2 "discovered handler classes are instantiated exactly once"
+core.A11.gloss  The loader instantiates each discovered class, handler or interceptor, at most once.
+core.A11.origin  io.eventbob.core/docs/domain_spec.md §2 "discovered interceptor classes and discovered handler classes are instantiated exactly once"
 
 core.A12  [FOL]  ∀s,n1,n2,h1,h2. Bound(s,n1,h1) ∧ Bound(s,n2,h2) ∧ classOf(h1) = classOf(h2) → h1 = h2
-core.A12.gloss  All names bound to handlers of one class share a single instance.
-core.A12.origin  io.eventbob.core/docs/domain_spec.md §2 "instantiated once and shared across all its registrations"
+core.A12.gloss  All names bound to handlers of one class share a single instance; the intercepted capability the loader registers per name around it is read through (core.V15).
+core.A12.origin  io.eventbob.core/docs/domain_spec.md §2 "instantiated once and shared across all its registrations"; "is registered as an intercepted capability around that shared instance"
 
 core.A13  [FOL]  ∀s,l,j,n,h. Closed(s,l) ∧ CreatedFor(s,l,j) ∧ Registered(s,n,h) ∧ InJar(classOf(h),j) → RouterClosed(s)
-core.A13.gloss  The class loader of a JAR whose handler the router holds is closed only when the router is closed.
+core.A13.gloss  The class loader of a JAR whose handler the router holds is closed only when the router is closed. The invariant also covers an interceptor's JAR; that half has no formula, since no symbol links a registered capability to the interceptors that apply to it.
 core.A13.origin  io.eventbob.core/docs/domain_spec.md §5 "its isolated class loader is closed only after the router is closed"
 
 core.A14  [FOL]  ∀s,e. ∃r. Routes(s,e,r)
@@ -475,16 +483,16 @@ core.A24.origin  io.eventbob.core/docs/domain_spec.md §2 "the caller's error ca
 
 ```text
 core.T1  ScanJarForHandlers(s,s',j) ↔ pre ∧ post
-core.T1.pre  ¬Aborted(s) ∧ ¬LoaderClosed(s) ∧ ¬(∃l. CreatedFor(s,l,j)) ∧ (∃c. InJar(c,j) ∧ ¬Skipped(c)) ∧ (∀c. InJar(c,j) ∧ ¬Skipped(c) → Loadable(c) ∧ ImplementsHandler(c)) ∧ (∀c,d,n. InJar(c,j) ∧ Declares(c,n) ∧ Declares(d,n) ∧ (InJar(d,j) ∨ Discovered(s,d)) → c = d)
+core.T1.pre  ¬Aborted(s) ∧ ¬LoaderClosed(s) ∧ ¬(∃l. CreatedFor(s,l,j)) ∧ (∃c. InJar(c,j) ∧ ¬Skipped(c)) ∧ (∀c. InJar(c,j) ∧ ¬Skipped(c) → Loadable(c)) ∧ (∀c,n. InJar(c,j) ∧ Declares(c,n) → ImplementsHandler(c) ∧ ¬∃b. BuiltIn(n,b)) ∧ (∀c,d,n. InJar(c,j) ∧ Declares(c,n) ∧ Declares(d,n) ∧ (InJar(d,j) ∨ Discovered(s,d)) → c = d) ∧ (∀c,d,x. InJar(c,j) ∧ DeclaresIName(c,x) ∧ DeclaresIName(d,x) ∧ (InJar(d,j) ∨ Discovered(s,d)) → c = d)
 core.T1.post  ∃l. ¬(∃k. CreatedFor(s,l,k)) ∧ ¬Closed(s,l) ∧ (∀c. InJar(c,j) → Sees(l,c)) ∧ (∀l2,k. CreatedFor(s',l2,k) ↔ CreatedFor(s,l2,k) ∨ (l2 = l ∧ k = j)) ∧ (∀c. Discovered(s',c) ↔ Discovered(s,c) ∨ (InJar(c,j) ∧ ¬Skipped(c))) ∧ Keeps∖{CreatedFor, Discovered}(s,s')
-core.T1.gloss  A valid JAR gets a fresh isolated class loader, and its declaring classes become discovered.
-core.T1.origin  io.eventbob.core/docs/domain_spec.md §2 "traverse all class files in a capabilities JAR"
+core.T1.gloss  A valid JAR gets a fresh isolated class loader, and its capability classes and interceptor classes become discovered; a JAR that contributes only interceptors is scanned like any other.
+core.T1.origin  io.eventbob.core/docs/domain_spec.md §2 "traverse all class files in a JAR"; "and the classes that carry the interceptor-name annotation"
 
 core.T2  InstantiateHandler(s,s',c,h) ↔ pre ∧ post
 core.T2.pre  ¬Aborted(s) ∧ ¬InvalidJars ∧ DiscoveryComplete(s) ∧ Discovered(s,c) ∧ Creatable(c) ∧ classOf(h) = c ∧ ¬(∃x. Instantiated(s,x) ∧ classOf(x) = c)
 core.T2.post  (∀x. Instantiated(s',x) ↔ Instantiated(s,x) ∨ x = h) ∧ (∀n,x. Bound(s',n,x) ↔ Bound(s,n,x) ∨ (x = h ∧ Declares(c,n))) ∧ Keeps∖{Instantiated, Bound}(s,s')
-core.T2.gloss  One instance of a discovered class is created and bound under every name the class declares.
-core.T2.origin  io.eventbob.core/docs/domain_spec.md §2 "construct a single handler instance from a discovered handler class"
+core.T2.gloss  One instance of a discovered class is created and bound under every capability name the class declares; an interceptor class declares none, so its instance is bound under no name.
+core.T2.origin  io.eventbob.core/docs/domain_spec.md §2 "construct a single handler instance from a discovered handler class"; "discovered interceptor classes and discovered handler classes are instantiated exactly once"
 
 core.T3  ProduceErrorEnvelope(s,s',e,r) ↔ pre ∧ post
 core.T3.pre  (InFlight(s,e) ∨ (Miss(s,e) ∧ ¬RouterClosed(s))) ∧ Fails(s,e) ∧ ¬(∃x. CallbackReturns(s,e,x))
@@ -591,6 +599,18 @@ core.A42.origin  io.eventbob.core/docs/architecture.md §4 "the next step is ent
 core.A43  [FOL]  ∀v,l1,l2. 1 ≤ size(cap(v)) ∧ StartsWith(v,l1) ∧ FinishesWith(v,l2) → l1 = l2
 core.A43.gloss  An intercepted capability that applies an interceptor leaves the caller's context class loader as it found it, on failure too.
 core.A43.origin  io.eventbob.core/docs/architecture.md §4 "each is restored afterwards, on failure too"
+
+core.A44  [FOL]  ∀s,h,c1,c2,j1,j2,x. InJar(c1,j1) ∧ InJar(c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ DeclaresIName(c1,x) ∧ DeclaresIName(c2,x) → ¬Instantiated(s,h)
+core.A44.gloss  If two JAR classes declare the same interceptor name, within one JAR or across two, nothing is ever instantiated.
+core.A44.origin  io.eventbob.core/docs/domain_spec.md §5 "duplicate interceptor names"; io.eventbob.core/docs/architecture.md §5 "two interceptors that share an interceptor name"
+
+core.A45  [FOL]  ∀s,h,c,j,n,b. InJar(c,j) ∧ Declares(c,n) ∧ BuiltIn(n,b) → ¬Instantiated(s,h)
+core.A45.gloss  If a JAR class declares a built-in capability's name, nothing is ever instantiated.
+core.A45.origin  io.eventbob.core/docs/domain_spec.md §5 "a JAR capability that claims a built-in capability's name"
+
+core.A46  [FOL]  ∀s,h,p,x. Lists(ga,p,x) ∧ ¬(∃c,j. InJar(c,j) ∧ DeclaresIName(c,x)) → ¬Instantiated(s,h)
+core.A46.gloss  If an aspect of the loader's aspects configuration lists an interceptor name that no JAR contributes, nothing is ever instantiated.
+core.A46.origin  io.eventbob.core/docs/domain_spec.md §5 "an aspect that lists an interceptor name no JAR contributes"
 ```
 
 ## 5. Observations
@@ -751,16 +771,44 @@ core.O22.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapabi
 core.O22.token  private final EventHandler capability;
 core.O22.check  code-read
 core.O22.gloss  Intercepts(w,h) iff w is an InterceptedCapability whose final field capability holds h. The constructor sets that field once, rejecting null, and no other code assigns it.
+
+core.O23  [∀ code-read]  ∀s,h,c1,c2,j1,j2,x. InJar(c1,j1) ∧ InJar(c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ DeclaresIName(c1,x) ∧ DeclaresIName(c2,x) → ¬Instantiated(s,h)
+core.O23.subject  io.eventbob.core.JarHandlerLoader#scanAndLoad
+core.O23.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O23.token  Path previousJar = jarByInterceptorName.putIfAbsent(interceptorClass.name(), jarPath);
+core.O23.check  test JarHandlerLoaderTest#loadHandlers_withDuplicateInterceptorName_throws
+core.O23.gloss  scanAndLoad keys every loaded interceptor class of every JAR by its interceptor name, in a map separate from the capability names, and throws "Duplicate interceptor name: N (P1, P2)" on a second occurrence, within one JAR or across two; create, which instantiates, runs only after scanAndLoad returns.
+
+core.O24  [∀ code-read]  ∀s,h,c,j,n,b. InJar(c,j) ∧ Declares(c,n) ∧ BuiltIn(n,b) → ¬Instantiated(s,h)
+core.O24.subject  io.eventbob.core.JarHandlerLoader#scanAndLoad
+core.O24.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O24.token  if (builtInCapabilities.containsKey(declaration.capability())) {
+core.O24.check  test JarHandlerLoaderTest#loadHandlers_withJarClaimingBuiltInName_throws
+core.O24.gloss  BuiltIn(n,b) iff the builtInCapabilities map given to the constructor holds b under n. scanAndLoad throws "Duplicate capability: N (built-in, P)" when a loaded capability class declares such a name, before create runs.
+
+core.O25  [∀ code-read]  ∀s,h,j. (∀c. InJar(c,j) → Skipped(c)) → ¬Instantiated(s,h)
+core.O25.subject  io.eventbob.core.JarHandlerLoader#scanAndLoad
+core.O25.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O25.token  "JAR contributes neither a capability nor an interceptor: " + jarPath);
+core.O25.check  test JarHandlerLoaderTest#loadHandlers_withJarContributingNeither_throws
+core.O25.gloss  scan classifies each class file by its annotation descriptors; scanAndLoad throws for a JAR in which no class file carries a capability declaration or the interceptor-name annotation, before that JAR's class loader exists and before create runs.
+
+core.O26  [∀ code-read]  ∀s,h,p,x. Lists(ga,p,x) ∧ ¬(∃c,j. InJar(c,j) ∧ DeclaresIName(c,x)) → ¬Instantiated(s,h)
+core.O26.subject  io.eventbob.core.JarHandlerLoader#scanAndLoad
+core.O26.file  io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+core.O26.token  aspects.requireKnownInterceptorNames(jarByInterceptorName.keySet());
+core.O26.check  test JarHandlerLoaderTest#loadHandlers_withAspectListingUnknownInterceptorName_throws
+core.O26.gloss  ga is the AspectsConfiguration given to the JarHandlerLoader constructor. After every JAR is scanned, scanAndLoad passes the loaded interceptor names to requireKnownInterceptorNames, which throws "Aspect <n> lists unknown interceptor name: N" at the first aspect, in declared order, that lists another name; create runs only after scanAndLoad returns.
 ```
 
 ## 6. Export
 
 ```text
-core.X1  sorts State, Jar, Class, Name, Handler, ClassLoader, Event
+core.X1  sorts State, Jar, Class, Name, Handler, ClassLoader, Event, IName
 
 core.X2  funcs classOf, target
 
-core.X3  preds InJar, Declares, Discovered, Instantiated, Bound, CreatedFor, Closed, Registered, Routes, Fails, CallbackReturns, ErrorEnvelope, InFlight, GraceElapsed, RouterClosed, LoaderClosed, Aborted, Step
+core.X3  preds InJar, Declares, Discovered, Instantiated, Bound, CreatedFor, Closed, Registered, Routes, Fails, CallbackReturns, ErrorEnvelope, InFlight, GraceElapsed, RouterClosed, LoaderClosed, Aborted, Step, DeclaresIName, BuiltIn
 
 core.X4  defs Skipped (core.V33), DiscoveryComplete (core.V34), Miss (core.V35), Keeps_P and Keeps∖S over F (core.V37), InvalidJars (core.V43)
 

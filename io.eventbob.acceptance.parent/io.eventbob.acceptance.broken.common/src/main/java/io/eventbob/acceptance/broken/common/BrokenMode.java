@@ -4,7 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Selects the capabilities JARs a "Broken" acceptance-test application hosts, via the
+ * Selects the JARs a "Broken" acceptance-test application hosts, via the
  * {@code BROKEN_MODE} environment variable set by the test that starts the container.
  *
  * <p>Both {@code BrokenEchoApplication} classes (Dropwizard and Spring) share this, so one
@@ -32,15 +32,30 @@ public final class BrokenMode {
   /** Hosts a capabilities JAR that contributes no capability. */
   public static final String EMPTY_JAR = "empty-jar";
 
+  /** Hosts only a JAR that contributes interceptors and no capability. */
+  public static final String INTERCEPTORS_ONLY = "interceptors-only";
+
+  /** Hosts the echo capabilities JAR and the interceptors JAR through two paths. */
+  public static final String DUPLICATE_INTERCEPTOR = "duplicate-interceptor";
+
+  /** Hosts the echo capabilities JAR and a JAR whose interceptor cannot be created. */
+  public static final String INTERCEPTOR_FAILURE = "interceptor-failure";
+
+  /** Hosts the echo capabilities JAR and a JAR whose interceptor class cannot be loaded. */
+  public static final String INTERCEPTOR_UNLOADABLE = "interceptor-unloadable";
+
+  /** Hosts the echo capabilities JAR and the interceptors JAR, with no aspects configuration. */
+  public static final String INTERCEPTED_WITHOUT_ASPECTS = "intercepted-without-aspects";
+
   private static final String ENV_VAR = "BROKEN_MODE";
 
   private BrokenMode() {
   }
 
   /**
-   * The capabilities JARs to host for this process' {@code BROKEN_MODE}.
+   * The JARs to host for this process' {@code BROKEN_MODE}.
    *
-   * @return the capabilities JAR paths, in loading order
+   * @return the JAR paths, in loading order
    * @throws IllegalStateException if {@code BROKEN_MODE} is unset or unknown
    */
   public static List<Path> capabilitiesJars() {
@@ -56,6 +71,16 @@ public final class BrokenMode {
       case SLOW -> List.of(Path.of("/capabilities/slow.jar"));
       case NO_CAPABILITIES -> List.of();
       case EMPTY_JAR -> List.of(Path.of("/capabilities/empty.jar"));
+      case INTERCEPTORS_ONLY -> List.of(Path.of("/capabilities/interceptors.jar"));
+      case DUPLICATE_INTERCEPTOR -> List.of(Path.of("/capabilities/echo.jar"),
+          Path.of("/capabilities/interceptors.jar"),
+          Path.of("/capabilities/interceptors-copy.jar"));
+      case INTERCEPTOR_FAILURE -> List.of(Path.of("/capabilities/echo.jar"),
+          Path.of("/capabilities/failing-interceptor.jar"));
+      case INTERCEPTOR_UNLOADABLE -> List.of(Path.of("/capabilities/echo.jar"),
+          Path.of("/capabilities/unloadable-interceptor.jar"));
+      case INTERCEPTED_WITHOUT_ASPECTS -> List.of(Path.of("/capabilities/echo.jar"),
+          Path.of("/capabilities/interceptors.jar"));
       default -> throw new IllegalStateException("Unknown " + ENV_VAR + " value: " + mode);
     };
   }

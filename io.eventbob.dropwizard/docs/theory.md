@@ -48,8 +48,8 @@ dw.V6.gloss  the handler source that declaration rc belongs to
 dw.V6.origin  io.eventbob.dropwizard/docs/domain_spec.md §1 "two handler sources — capabilities JARs and remote capability declarations"
 
 dw.V7  const jarSource : Source
-dw.V7.gloss  the capabilities JAR locations, as a handler source
-dw.V7.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "receives capabilities JAR locations and remote capability declarations as constructor arguments"
+dw.V7.gloss  the JAR locations, as a handler source
+dw.V7.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "receives JAR locations and remote capability declarations as constructor arguments"
 
 dw.V8  const healthcheck : Name
 dw.V8.gloss  the capability name of the healthcheck capability
@@ -68,12 +68,12 @@ dw.V11.gloss  the Dropwizard lifecycle contract io.dropwizard.lifecycle.Managed
 dw.V11.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "implemented as EventBobBundle, a `ConfiguredBundle<Configuration>` and `Managed`"
 
 dw.V12  pred SuppliedJar ⊆ Jar
-dw.V12.gloss  JAR j is among the capabilities JAR locations given to the wiring configuration
-dw.V12.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "capabilities JAR locations and remote capability declarations may each be"
+dw.V12.gloss  JAR j is among the JAR locations given to the wiring configuration, whatever it contributes
+dw.V12.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "JAR locations and remote capability declarations may each be"
 
 dw.V13  pred SuppliedRemote ⊆ RemoteCapability
 dw.V13.gloss  declaration rc is among the remote capability declarations given to the wiring configuration
-dw.V13.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "capabilities JAR locations and remote capability declarations may each be"
+dw.V13.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "JAR locations and remote capability declarations may each be"
 
 dw.V14  pred Implements ⊆ Type × Type
 dw.V14.gloss  type t implements type u
@@ -89,7 +89,7 @@ dw.V16.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "must cause a hard
 
 dw.V17  pred AssemblyAborted ⊆ State
 dw.V17.gloss  by state s, startup has aborted
-dw.V17.origin  io.eventbob.dropwizard/docs/architecture.md §1 "at least one must be supplied or startup aborts"
+dw.V17.origin  io.eventbob.dropwizard/docs/architecture.md §1 "or a remote capability must be supplied, or startup aborts"
 
 dw.V18  pred ServerStarted ⊆ State
 dw.V18.gloss  by state s, the server has started
@@ -103,16 +103,16 @@ dw.V20  def ∀x,n. Offers(x,n) ↔ (x = jarSource ∧ ∃c,j. SuppliedJar(j) �
 dw.V20.gloss  handler source x contributes a capability named n
 dw.V20.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "collects all handler sources, loads them, rejects capability names repeated across handler sources"
 
-dw.V21  def ∀x. Supplied(x) ↔ (x = jarSource ∧ ∃j. SuppliedJar(j)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x)
-dw.V21.gloss  handler source x is supplied: it is neither null nor empty
-dw.V21.origin  io.eventbob.dropwizard/docs/architecture.md §1 "Each may be null or empty, but at least one must be supplied"
+dw.V21  def ∀x. Supplied(x) ↔ (x = jarSource ∧ ∃c,j,n. SuppliedJar(j) ∧ InJar(c,j) ∧ Declares(c,n)) ∨ (∃rc. SuppliedRemote(rc) ∧ sourceOf(rc) = x)
+dw.V21.gloss  handler source x supplies a capability: for the JAR locations, some supplied JAR contributes a capability, so a JAR that contributes only interceptors does not count; for remote declarations, the list is neither null nor empty
+dw.V21.origin  io.eventbob.dropwizard/docs/architecture.md §1 "but the JARs must contribute a capability or a remote capability must be supplied"; io.eventbob.dropwizard/docs/domain_spec.md §5 "a JAR that contributes only interceptors does not count"
 
 dw.V22  def DuplicateAcrossSources ↔ ∃x,y,n. x ≠ y ∧ Offers(x,n) ∧ Offers(y,n)
 dw.V22.gloss  two distinct handler sources contribute the same capability name
 dw.V22.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"
 
 dw.V23  def JarsLoaded(s) ↔ DiscoveryComplete(s) ∧ ∀c. Discovered(s,c) → ∃h. Instantiated(s,h) ∧ classOf(h) = c
-dw.V23.gloss  in state s, the capabilities JAR loader has returned its capability map
+dw.V23.gloss  in state s, the JAR loader has returned its capability map: every discovered capability class and interceptor class is instantiated, and the map holds the bound capabilities with the built-in ones (core.V88)
 dw.V23.origin  io.eventbob.dropwizard/docs/architecture.md §4 "invokes `HandlerLoader.jarLoader`, receives a capability map"
 
 dw.V24  pred StepDw ⊆ State × State
@@ -123,8 +123,8 @@ dw.V25  def F_dw = {Merged, RouterBuilt, AssemblyAborted, ServerStarted, HttpRep
 dw.V25.gloss  frame abbreviations for dw posts and for core Steps run inside dw
 dw.V25.origin  method: frame abbreviation for §4 posts
 
-dw.V26  def [TC]  ∀s,s'. AssembleMicrolith(s,s') ↔ ∃t1,t2,t3,t4,t5. RegisterHealthcheck(s,t1) ∧ StartMicrolith(t1,t2) ∧ KeepsDw(t1,t2) ∧ RegisterJarCapabilities(t2,t3) ∧ RegisterRemoteCapabilities(t3,t4) ∧ BuildRouter(t4,t5) ∧ StartServer(t5,s')
-dw.V26.gloss  the successful startup: healthcheck, then JAR loading and registration, then remote registration, router, server
+dw.V26  def [TC]  ∀s,s'. AssembleMicrolith(s,s') ↔ ∃t1,t2,t3,t4. StartMicrolith(s,t1) ∧ KeepsDw(s,t1) ∧ RegisterJarCapabilities(t1,t2) ∧ RegisterRemoteCapabilities(t2,t3) ∧ BuildRouter(t3,t4) ∧ StartServer(t4,s')
+dw.V26.gloss  the successful startup: JAR loading, which returns the healthcheck with the JAR capabilities, then their registration, remote registration, router, server
 dw.V26.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loads all handler sources and registers a ready EventBob router with Jersey"
 
 dw.V27  def [TC]  ∀s,s',e,r. ProcessInboundHttpEvent(s,s',e,r) ↔ ServerStarted(s) ∧ ∃t. RouteInbound(s,t,e,r) ∧ KeepsDw(s,t) ∧ ReplyOverHttp(t,s',e,r)
@@ -144,19 +144,19 @@ dw.A1.gloss  If two handler sources contribute the same name, the router is neve
 dw.A1.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "whether they come from one handler source or from different ones"; "a duplicate must cause a hard failure before the router is built"
 
 dw.A2  [FOL]  ∀s,x. Offers(x,healthcheck) → ¬RouterBuilt(s)
-dw.A2.gloss  If a handler source contributes the healthcheck name, the router is never built.
+dw.A2.gloss  If a handler source contributes the healthcheck name, the router is never built: the JAR loader rejects such a JAR capability (core.A45, dw.A22), and the wiring configuration such a remote capability.
 dw.A2.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "no handler source may suppress or override it"
 
-dw.A3  [FOL]  ∀s,n,h. ¬(∃x. Supplied(x)) → ¬RouterBuilt(s) ∧ ¬Merged(s,n,h)
-dw.A3.gloss  If no handler source is supplied, nothing is registered and the router is never built.
-dw.A3.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "if neither is supplied, startup aborts before anything is loaded"
+dw.A3  [FOL]  ∀s. ¬(∃x. Supplied(x)) → ¬RouterBuilt(s)
+dw.A3.gloss  If the JARs contribute no capability and no remote capability is supplied, the router is never built; the check runs after the JARs are loaded.
+dw.A3.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "if the JARs contribute no capability and no remote capability is supplied, startup aborts"; "after the JARs are loaded and before the router is built"
 
 dw.A4  [FOL]  ∀x. x = jarSource ∨ ∃rc. x = sourceOf(rc)
-dw.A4.gloss  A handler source is the capabilities JAR locations or a source of remote capability declarations; the healthcheck is none.
+dw.A4.gloss  A handler source is the JAR locations or a source of remote capability declarations; the healthcheck is none.
 dw.A4.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "the built-in healthcheck does not count as a supplied handler source"
 
 dw.A5  [FOL]  ∀rc. sourceOf(rc) ≠ jarSource
-dw.A5.gloss  No remote capability declaration belongs to the capabilities JAR source.
+dw.A5.gloss  No remote capability declaration belongs to the JAR source.
 dw.A5.origin  io.eventbob.dropwizard/docs/domain_spec.md §1 "two handler sources — capabilities JARs and remote capability declarations"
 
 dw.A6  [FOL]  ∀s. RouterBuilt(s) → Registered(s,healthcheck,hc)
@@ -176,15 +176,15 @@ dw.A9.gloss  Each supplied remote declaration's adapter is registered under its 
 dw.A9.origin  io.eventbob.dropwizard/docs/architecture.md §2 "each adapter is registered under the declared capability name"
 
 dw.A10  [FOL]  ∀s,n,h. RouterBuilt(s) ∧ Bound(s,n,h) → Registered(s,n,h)
-dw.A10.gloss  Every entry of the capabilities JAR loader's map is registered.
+dw.A10.gloss  Every capability the JAR loader binds is registered; the built-in healthcheck of that map is dw.A6.
 dw.A10.origin  io.eventbob.dropwizard/docs/architecture.md §4 "receives a capability map, registers all entries"
 
 dw.A11  [FOL]  ∀s,l,j. CreatedFor(s,l,j) → SuppliedJar(j)
-dw.A11.gloss  Every isolated class loader belongs to a supplied capabilities JAR.
+dw.A11.gloss  Every isolated class loader belongs to a supplied JAR.
 dw.A11.origin  io.eventbob.dropwizard/docs/architecture.md §5 "creates no class loader of its own"
 
 dw.A12  [FOL]  ∀s,l,j. RouterBuilt(s) ∧ CreatedFor(s,l,j) ∧ Closed(s,l) → RouterClosed(s)
-dw.A12.gloss  Once the router is built, a capabilities JAR class loader is closed only after the router is closed.
+dw.A12.gloss  Once the router is built, a JAR's class loader is closed only after the router is closed.
 dw.A12.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "on teardown it closes the router first"
 
 dw.A13  [FOL]  ∀s. AssemblyAborted(s) → ¬ServerStarted(s)
@@ -223,17 +223,13 @@ dw.A18.origin  docs/business_use_cases.md "Given two handler sources declare the
 ## 4. Transformations
 
 ```text
-dw.T1  RegisterHealthcheck(s,s') ↔ pre ∧ post
-dw.T1.pre  (∃x. Supplied(x)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ¬(∃n,h. Merged(s,n,h))
-dw.T1.post  (∀n,h. Merged(s',n,h) ↔ n = healthcheck ∧ h = hc) ∧ Keeps∖{Merged}(s,s')
-dw.T1.gloss  The registry is seeded with the healthcheck.
-dw.T1.origin  io.eventbob.dropwizard/docs/architecture.md §2 "it seeds the handler map with the built-in healthcheck"
+dw.T1  none: retired; the wiring configuration no longer seeds its registry with the healthcheck, which reaches the registry through the JAR loader's map (dw.A22, dw.T2)
 
 dw.T2  RegisterJarCapabilities(s,s') ↔ pre ∧ post
-dw.T2.pre  Merged(s,healthcheck,hc) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ¬Aborted(s) ∧ JarsLoaded(s) ∧ (∀n,h,x. Bound(s,n,h) → ¬Merged(s,n,x))
-dw.T2.post  (∀n,h. Merged(s',n,h) ↔ Merged(s,n,h) ∨ Bound(s,n,h)) ∧ Keeps∖{Merged}(s,s')
-dw.T2.gloss  The capabilities from the JARs join the registry.
-dw.T2.origin  io.eventbob.dropwizard/docs/architecture.md §2 "then registers the capabilities from the JARs"
+dw.T2.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ¬Aborted(s) ∧ JarsLoaded(s) ∧ (∃x. Supplied(x)) ∧ ¬(∃n,h. Merged(s,n,h))
+dw.T2.post  (∀n,h. Merged(s',n,h) ↔ Bound(s,n,h) ∨ BuiltIn(n,h)) ∧ Keeps∖{Merged}(s,s')
+dw.T2.gloss  After the capability check passes, the JAR loader's map, the capabilities from the JARs with the built-in healthcheck, becomes the registry.
+dw.T2.origin  io.eventbob.dropwizard/docs/architecture.md §2 "it loads the capabilities from the JARs, the healthcheck among them"; "it then registers the capabilities from the JARs"
 
 dw.T3  RegisterRemoteCapabilities(s,s') ↔ pre ∧ post
 dw.T3.pre  Merged(s,healthcheck,hc) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ JarsLoaded(s) ∧ (∀n,h. Bound(s,n,h) → Merged(s,n,h)) ∧ (∀rc,x. SuppliedRemote(rc) → ¬Merged(s,remoteName(rc),x))
@@ -248,10 +244,10 @@ dw.T4.gloss  The router is built from the merged registry.
 dw.T4.origin  io.eventbob.dropwizard/docs/domain_spec.md §2 "and produces a ready router"
 
 dw.T5  AbortAssembly(s,s') ↔ pre ∧ post
-dw.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ (¬(∃x. Supplied(x)) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ DuplicateRemote ∨ ∃x. Offers(x,healthcheck))
-dw.T5.post  AssemblyAborted(s') ∧ ((∃x. Supplied(x)) → LoaderClosed(s') ∧ ∀l. Closed(s',l) ↔ Closed(s,l) ∨ ∃j. CreatedFor(s,l,j)) ∧ (¬(∃x. Supplied(x)) → Keeps_LoaderClosed(s,s') ∧ Keeps_Closed(s,s')) ∧ Keeps∖{AssemblyAborted, LoaderClosed, Closed}(s,s')
-dw.T5.gloss  Startup aborts; when a source was supplied, the capabilities JAR loader is closed before the failure is rethrown.
-dw.T5.origin  io.eventbob.dropwizard/docs/architecture.md §2 "on any failure the loader is closed before the failure is rethrown"; io.eventbob.dropwizard/docs/architecture.md §4 "Alternate: no source supplied"
+dw.T5.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ((JarsLoaded(s) ∧ ¬(∃x. Supplied(x))) ∨ Aborted(s) ∨ DuplicateAcrossSources ∨ DuplicateRemote ∨ ∃x. Offers(x,healthcheck))
+dw.T5.post  AssemblyAborted(s') ∧ LoaderClosed(s') ∧ (∀l. Closed(s',l) ↔ Closed(s,l) ∨ ∃j. CreatedFor(s,l,j)) ∧ Keeps∖{AssemblyAborted, LoaderClosed, Closed}(s,s')
+dw.T5.gloss  Startup aborts, the no-capability case only after the JARs are loaded; the JAR loader, created before every check, is closed before the failure is rethrown.
+dw.T5.origin  io.eventbob.dropwizard/docs/architecture.md §2 "on any failure the loader is closed before the failure is rethrown"; io.eventbob.dropwizard/docs/architecture.md §4 "Alternate: no capability supplied"; "throws `IllegalStateException` after loading the JARs and closes the loader"
 
 dw.T6  StartServer(s,s') ↔ pre ∧ post
 dw.T6.pre  RouterBuilt(s) ∧ ¬ServerStarted(s) ∧ ¬RouterClosed(s)
@@ -271,17 +267,21 @@ dw.T8.post  ShutdownMicrolith(s,s') ∧ KeepsDw(s,s')
 dw.T8.gloss  The registered Managed instance closes the router, then the capabilities JAR loader.
 dw.T8.origin  io.eventbob.dropwizard/docs/architecture.md §4 "closes the router, then the capabilities JAR loader"
 
-dw.A19  [FOL][closed-world]  ∀s,s'. StepDw(s,s') ↔ (((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ Merged(s,healthcheck,hc) ∧ ¬RouterBuilt(s) ∧ KeepsDw(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsDw(s,s')) ∨ RegisterHealthcheck(s,s') ∨ RegisterJarCapabilities(s,s') ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortAssembly(s,s') ∨ StartServer(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
-dw.A19.gloss  A dw transition is a guarded core loading or routing Step, or one of the eight dw Transformations, and nothing else.
-dw.A19.origin  io.eventbob.dropwizard/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, dw.T1–dw.T6; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → dw.T8
+dw.A19  [FOL][closed-world]  ∀s,s'. StepDw(s,s') ↔ (((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ ¬(∃n,h. Merged(s,n,h)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ KeepsDw(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsDw(s,s')) ∨ RegisterJarCapabilities(s,s') ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortAssembly(s,s') ∨ StartServer(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
+dw.A19.gloss  A dw transition is a guarded core loading or routing Step, or one of the seven dw Transformations, and nothing else. Core loading runs before the registry holds any entry.
+dw.A19.origin  io.eventbob.dropwizard/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, dw.T2–dw.T6; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → dw.T8
 
 dw.A20  [FOL]  ∀s. InvalidJars → ¬RouterBuilt(s)
-dw.A20.gloss  If loading fails on an invalid supplied capabilities JAR, including one whose classes are all skipped, the router is never built; InvalidJars is read under dw.M2.
+dw.A20.gloss  If loading fails on an invalid set of supplied JARs (core.V43), including a JAR that contributes neither a capability nor an interceptor and a JAR capability named healthcheck (dw.A22), the router is never built; InvalidJars is read under dw.M2.
 dw.A20.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loading fails → the capabilities JAR loader aborts"; io.eventbob.dropwizard/docs/domain_spec.md §2 "loads them, rejects capability names repeated across handler sources, and produces a ready router"
 
 dw.A21  [FOL]  ∀s. DuplicateRemote → ¬RouterBuilt(s)
 dw.A21.gloss  If two remote capability declarations share a name, the router is never built.
 dw.A21.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "No two capability declarations may carry the same capability name, whether they come from one handler source"; "The remote loader rejects a name repeated within its remote capability declarations"
+
+dw.A22  [FOL]  ∀n,h. BuiltIn(n,h) ↔ n = healthcheck ∧ h = hc
+dw.A22.gloss  The wiring configuration creates the JAR loader with one built-in capability, the healthcheck, so the loader returns it with the JAR capabilities.
+dw.A22.origin  io.eventbob.dropwizard/docs/architecture.md §2 "with an empty aspects configuration and the built-in healthcheck"; io.eventbob.dropwizard/docs/domain_spec.md §2 "The wiring configuration passes it to the JAR loader, which returns it with the JAR capabilities"
 ```
 
 ## 5. Observations
@@ -301,14 +301,14 @@ dw.O2.subject  io.eventbob.dropwizard.EventBobBundle#eventBob
 dw.O2.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
 dw.O2.token  allHandlers.putIfAbsent(entry.getKey(), entry.getValue()) != null
 dw.O2.check  code-read
-dw.O2.gloss  eventBob throws when no source is supplied, when an earlier call has already built the router or aborted (single-use IllegalStateException), when JAR loading fails, when RemoteHandlerLoader rejects a repeated remote name, or when register rejects a name already in the merged map. The JAR loader and the remote loader each reject a repeated name, so only a clash with the healthcheck or between the two maps reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
+dw.O2.gloss  eventBob throws when an earlier call has already created a loader (single-use IllegalStateException, which runs first), when JAR loading fails, when the JARs contribute no capability and no remote capability is supplied (dw.O13), when RemoteHandlerLoader rejects a repeated remote name, or when register rejects a remote name already in the JAR loader's map. The JAR loader rejects a repeated JAR name and a JAR capability named healthcheck, and the remote loader a repeated remote name, so only a remote name equal to a JAR capability or to healthcheck reaches register. Capability names are non-blank by construction, so EventBob.Builder#handler raises nothing here.
 
-dw.O3  [∀ code-read]  ∀s,s'. (∃j. ScanJarForHandlers(s,s',j)) ∨ RegisterRemoteCapabilities(s,s') → Merged(s,healthcheck,hc)
-dw.O3.subject  io.eventbob.dropwizard.EventBobBundle#loadAllHandlers
+dw.O3  [∀ code-read]  ∀n,h. BuiltIn(n,h) ↔ n = healthcheck ∧ h = hc
+dw.O3.subject  io.eventbob.dropwizard.EventBobBundle#eventBob
 dw.O3.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
-dw.O3.token  allHandlers.put(HEALTHCHECK, healthcheckHandler);
+dw.O3.token  AspectsConfiguration.empty(), Map.of(HEALTHCHECK, healthcheckHandler));
 dw.O3.check  code-read
-dw.O3.gloss  loadAllHandlers puts the healthcheck before it calls jarLoader.loadHandlers() and before it creates the RemoteHandlerLoader.
+dw.O3.gloss  eventBob creates the JAR loader with HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(), Map.of("healthcheck", healthcheckHandler)); the bundle registers the loader's map as it is (new HashMap<>(jarHandlers)) and never puts the healthcheck itself. The empty aspects configuration has no aspect, so no capability is intercepted; no dw symbol carries it.
 
 dw.O4  [ground]  ¬Implements(EventBobBundle, Managed)
 dw.O4.subject  io.eventbob.dropwizard.EventBobBundle#run
@@ -365,6 +365,20 @@ dw.O11.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/adapter
 dw.O11.token  if (status >= 400 && status < 500) {
 dw.O11.check  test HttpEventHandlerAdapterTest#shouldThrowEventHandlingExceptionOn404
 dw.O11.gloss  A routing to a remote handler adapter that ends fails or completes with an event; it never completes with no event. parseResponse throws EventHandlingException for HTTP status 400 and above, so the routing fails (Fails). For a status below 400 it returns the event decoded from the body, an error envelope included, and throws when the body does not decode; a body "null" decodes to no DTO, and the NullPointerException that follows is wrapped by SyncForwardingEventHandler#handle into an EventHandlingException. sendToTarget throws on a network error. The HttpClient of EventBobBundle#httpClient and the HttpRequest of buildRequest set no timeout, so a silent endpoint keeps the routing in flight. The routing may be delegated (core.V50). No symbol carries the HTTP status. The cited test drives a WireMock endpoint, not a router.
+
+dw.O12  [∀ code-read]  ∀s,s'. AbortAssembly(s,s') ∧ ¬RouterBuilt(s) → LoaderClosed(s')
+dw.O12.subject  io.eventbob.dropwizard.EventBobBundle#eventBob
+dw.O12.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
+dw.O12.token  capabilitiesJarLoader = jarLoader;
+dw.O12.check  code-read
+dw.O12.gloss  After the single-use guard, eventBob creates the JAR loader before its try block; the catch closes that loader before it rethrows any failure, the no-capability failure (dw.O13) included. A second call throws at the guard, before a loader exists, and closes nothing; it fails from a state with RouterBuilt or AssemblyAborted (dw.O2), and when the first call aborted, LoaderClosed already holds.
+
+dw.O13  [∀ code-read]  ∀s. ¬(∃x. Supplied(x)) → ¬RouterBuilt(s)
+dw.O13.subject  io.eventbob.dropwizard.EventBobBundle#loadAllHandlers
+dw.O13.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
+dw.O13.token  if (jarCapabilities == 0 && remoteCapabilities.isEmpty()) {
+dw.O13.check  test EventBobBundleTest#shouldThrowWhenOnlyInterceptorJarsAndNoRemote
+dw.O13.gloss  After jarLoader.loadHandlers() returns, loadAllHandlers counts the names of its map other than healthcheck, which are the JAR capabilities, since the loader rejects a JAR capability named healthcheck (core.O24); with none and an empty remote list it throws IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability") before registering anything. A JAR that contributes only interceptors adds no name. EventBobBundleTest#shouldAbortWhenBothSourcesAreEmpty covers the case without a JAR.
 ```
 
 ## 6. Export
@@ -380,7 +394,7 @@ dw.X4  preds SuppliedJar, SuppliedRemote, Implements, Merged, RouterBuilt, Assem
 
 dw.X5  defs Offers (dw.V20), Supplied (dw.V21), DuplicateAcrossSources (dw.V22), DuplicateRemote (dw.V28), JarsLoaded (dw.V23), F_dw and KeepsDw (dw.V25)
 
-dw.X6  Steps RegisterHealthcheck (dw.T1), RegisterJarCapabilities (dw.T2), RegisterRemoteCapabilities (dw.T3), BuildRouter (dw.T4), AbortAssembly (dw.T5), StartServer (dw.T6), ReplyOverHttp (dw.T7), StopLibrary (dw.T8)
+dw.X6  Steps RegisterJarCapabilities (dw.T2), RegisterRemoteCapabilities (dw.T3), BuildRouter (dw.T4), AbortAssembly (dw.T5), StartServer (dw.T6), ReplyOverHttp (dw.T7), StopLibrary (dw.T8)
 
 dw.X7  composites AssembleMicrolith (dw.V26), ProcessInboundHttpEvent (dw.V27)
 
@@ -419,12 +433,14 @@ dw.X23  sentence dw.A19
 dw.X24  sentence dw.A20
 
 dw.X25  sentence dw.A21
+
+dw.X26  sentence dw.A22
 ```
 
 ## 7. Mappings
 
 ```text
-dw.M1  core sorts State, Class, Name, Handler, ClassLoader, Event ↦ the same-named sorts
+dw.M1  core sorts State, Class, Name, Handler, ClassLoader, Event, IName ↦ the same-named sorts
 
 dw.M2  core sort Jar ↦ {j : Jar | SuppliedJar(j)}; every core quantifier over Jar is relativized to SuppliedJar
 
@@ -440,9 +456,9 @@ dw.M6  unmapped: none
 ## 8. Scenarios
 
 ```text
-dw.S1  RegisterHealthcheck(s0,s1) ; ScanJarForHandlers(s1,s2,j1) ; InstantiateHandler(s2,s3,c1,h1) ; RegisterJarCapabilities(s3,s4) ; RegisterRemoteCapabilities(s4,s5) ; BuildRouter(s5,s6) ; StartServer(s6,s7) ; RouteEvent.begin(s7,s8,e1) ; RouteEvent.end(s8,s9,e1,r1) ; ReplyOverHttp(s9,s10,e1,r1) ; StopLibrary(s10,s11)
-dw.S1.gloss  JAR j1 whose class c1 declares n1, and remote declaration rc1 named n2; e1 targets n1 over HTTP.
+dw.S1  ScanJarForHandlers(s0,s1,j1) ; InstantiateHandler(s1,s2,c1,h1) ; RegisterJarCapabilities(s2,s3) ; RegisterRemoteCapabilities(s3,s4) ; BuildRouter(s4,s5) ; StartServer(s5,s6) ; RouteEvent.begin(s6,s7,e1) ; RouteEvent.end(s7,s8,e1,r1) ; ReplyOverHttp(s8,s9,e1,r1) ; StopLibrary(s9,s10)
+dw.S1.gloss  JAR j1 whose class c1 declares n1, and remote declaration rc1 named n2; RegisterJarCapabilities puts h1 under n1 and hc under healthcheck; e1 targets n1 over HTTP.
 
-dw.S2  RegisterHealthcheck(s0,s1) ; ScanJarForHandlers(s1,s2,j1) ; InstantiateHandler(s2,s3,c1,h1) ; RegisterJarCapabilities(s3,s4) ; AbortAssembly(s4,s5)
+dw.S2  ScanJarForHandlers(s0,s1,j1) ; InstantiateHandler(s1,s2,c1,h1) ; RegisterJarCapabilities(s2,s3) ; AbortAssembly(s3,s4)
 dw.S2.gloss  JAR j1 whose class c1 declares n1, and remote declaration rc1 also named n1.
 ```

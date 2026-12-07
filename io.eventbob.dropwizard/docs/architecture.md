@@ -8,7 +8,8 @@ HttpEventHandlerAdapter and RemoteHandlerLoader for outbound remote-capability d
 `ConfiguredBundle<Configuration>` and `Managed` implementation — that aggregates multiple handler sources, and a
 built-in healthcheck capability via HealthcheckHandler. It is a reusable library — it ships no entry point and
 hard-codes no configuration. EventBobBundle takes two handler sources, `handlerJarPaths` and `remoteCapabilities`. Each
-may be null or empty, but at least one must be supplied or startup aborts.
+may be null or empty, but the JARs must contribute a capability or a remote capability must be supplied, or startup
+aborts.
 
 ---
 
@@ -38,16 +39,18 @@ occurs at this layer's boundary via a dedicated transfer object.
 **Interactors:**
 
 - Interactor: Wire Handlers into Router
-    - Summary: Collects the capabilities JARs and remote capability declarations, detects duplicates, and produces a
+    - Summary: Collects the JARs and remote capability declarations, detects duplicates, and produces a
       fully configured router instance.
-    - Flow: EventBobBundle receives capabilities JAR paths and remote capability declarations as constructor arguments;
-      at Dropwizard's `run(Configuration, Environment)` phase, `EventBobBundle.eventBob(...)` first aborts startup if
-      neither source is supplied; it creates the capabilities JAR loader via `HandlerLoader.jarLoader` and holds it until
-      stop; it seeds the handler map with the built-in healthcheck, then registers the capabilities from the JARs, then
-      one HttpEventHandlerAdapter per remote capability via RemoteHandlerLoader, which throws `IllegalStateException`
-      on a name repeated within the remote capability declarations; a name already registered, including
-      `healthcheck`, throws `IllegalStateException` before `EventBob.Builder.build()` constructs the router; on any
-      failure the loader is closed before the failure is rethrown; the bundle is single-use.
+    - Flow: EventBobBundle receives JAR paths and remote capability declarations as constructor arguments;
+      at Dropwizard's `run(Configuration, Environment)` phase, `EventBobBundle.eventBob(...)` creates the capabilities
+      JAR loader via `HandlerLoader.jarLoader`, with an empty aspects configuration and the built-in healthcheck, and
+      holds it until stop; it loads the capabilities from the JARs, the healthcheck among them, and aborts startup if
+      they hold no capability other than the healthcheck and no remote capability is supplied; it then registers the
+      capabilities from the JARs, then one HttpEventHandlerAdapter per remote capability via RemoteHandlerLoader, which
+      throws `IllegalStateException` on a name repeated within the remote capability declarations; a name already
+      registered, including `healthcheck`, throws `IllegalStateException` before `EventBob.Builder.build()` constructs
+      the router; on any failure the loader is closed before the failure is rethrown; the bundle is single-use, even
+      after a failed call.
 
 - Interactor: Accept Inbound HTTP Event
     - Summary: Translates an HTTP POST carrying a wire-format event into a domain event, routes it through the router,
@@ -103,8 +106,9 @@ applications interact with by passing constructor arguments and registering the 
 
 **Components:**
 
-- EventBobBundle: accepts the two handler sources via constructor arguments, loads them, rejects a capability name
-  repeated across them or equal to `healthcheck`, wires the router, and via a registered `Managed` instance closes the router before the capabilities JAR loader.
+- EventBobBundle: accepts the two handler sources via constructor arguments, loads them, requires a capability from the
+  JARs or a remote capability, rejects a capability name repeated across them or equal to `healthcheck`, wires the
+  router, and via a registered `Managed` instance closes the router before the capabilities JAR loader.
 
 **Inbound dependencies:** Dropwizard bootstrap/run lifecycle; constructor arguments from the importing microlith
 application.
@@ -153,8 +157,8 @@ handling failure type).
 **Components:**
 
 - HealthcheckHandler: implements the handler integration contract under the "healthcheck" capability; returns health
-  status; registered unconditionally by EventBobBundle, so a capabilities JAR or remote capability named "healthcheck" is
-  a duplicate.
+  status; a built-in capability that EventBobBundle hands to the capabilities JAR loader, which returns it with the JAR
+  capabilities; registered unconditionally, so a JAR or remote capability named "healthcheck" is a duplicate.
 
 **Inbound dependencies:** none beyond core contracts.
 **Outbound dependencies:** io.eventbob.core (handler integration contract, routing envelope).
@@ -186,11 +190,13 @@ sources and registers a ready EventBob router with Jersey.
 - Scenario: remote capabilities only → application constructs EventBobBundle with a non-empty `remoteCapabilities` list;
   EventBobBundle creates RemoteHandlerLoader, receives an adapter map, registers all entries; a repeated remote
   capability name makes RemoteHandlerLoader throw `IllegalStateException`.
-- Alternate: both sources → EventBobBundle merges both maps and throws `IllegalStateException` on a capability name
-  repeated across them, including `healthcheck`, in the healthcheck → JAR → remote registration order; a name repeated
-  within one source is already rejected by its loader.
-- Alternate: no source supplied → both sources are null or empty; `eventBob(...)` throws `IllegalStateException` before
-  anything is loaded; Dropwizard exits before the server starts.
+- Alternate: both sources → EventBobBundle merges both maps in the JAR → remote registration order and throws
+  `IllegalStateException` on a remote capability name already registered, including `healthcheck`, which the JAR map
+  holds; a name repeated within one source, including a JAR capability named `healthcheck`, is already rejected by its
+  loader.
+- Alternate: no capability supplied → the JARs contribute no capability and no remote capability is supplied;
+  `eventBob(...)` throws `IllegalStateException` after loading the JARs and closes the loader; Dropwizard exits before
+  the server starts.
 - Alternate: loading fails → the capabilities JAR loader aborts; EventBobBundle closes it and rethrows; Dropwizard exits
   before the server starts.
 
@@ -250,7 +256,7 @@ the `Managed` instance registered by `EventBobBundle.run` closes the router, the
 - Duplicate capability detection: RemoteHandlerLoader must reject a capability name repeated within its remote
   capability declarations; EventBobBundle must reject a capability name repeated across both handler sources or equal
   to the built-in healthcheck's before building the router.
-- Capabilities JARs are loaded only by core: EventBobBundle obtains the loader from `HandlerLoader.jarLoader` and creates
-  no class loader of its own.
+- JARs are loaded only by core: EventBobBundle obtains the loader from `HandlerLoader.jarLoader`, hands it the built-in
+  healthcheck, and creates no class loader of its own.
 - Shutdown ordering: `Managed.stop()` closes the router before the capabilities JAR loader, even when closing the router
   fails.

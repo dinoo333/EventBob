@@ -11,7 +11,7 @@ import java.util.Map;
  * <p>Implementations can load handlers from:
  * </p>
  * <ul>
- *   <li>Capabilities JARs (see {@link #jarLoader(Collection)})</li>
+ *   <li>JARs (see {@link #jarLoader(Collection, AspectsConfiguration, Map)})</li>
  *   <li>Remote endpoints via HTTP/gRPC/etc (adapter pattern)</li>
  *   <li>Any other source that provides EventHandler implementations</li>
  * </ul>
@@ -31,27 +31,41 @@ import java.util.Map;
  */
 public interface HandlerLoader extends AutoCloseable {
   /**
-   * Creates a loader for capabilities JARs.
+   * Creates a loader for JARs that contribute capabilities, interceptors or both.
    *
    * <p>Each JAR is loaded by its own class loader, which no other JAR can see. Classes in
    * {@code io.eventbob.core} resolve from the host and JDK classes from the platform; every
    * other class resolves from the JAR first, then from the host classpath. Only classes
-   * annotated with {@link Capability} or {@link Capabilities} are loaded; each must implement
-   * {@link EventHandler} and have a no-arg constructor.
+   * annotated with {@link Capability} or {@link Capabilities}, which must implement
+   * {@link EventHandler}, and classes annotated with {@link InterceptorName}, which must implement
+   * {@link Interceptor}, are loaded; each must have a no-arg constructor.
+   * </p>
+   *
+   * <p>{@link #loadHandlers()} returns the built-in capabilities plus the capabilities the JARs
+   * contribute. Each is registered with the interceptors of the aspect its name selects, in
+   * listed order; a name that selects no aspect keeps its handler unchanged. Every interceptor is
+   * created, whether an aspect lists it or not; an interceptor that no aspect lists is logged as a
+   * warning.
    * </p>
    *
    * <p>{@link #loadHandlers()} aborts with an exception, and returns no handler, if a JAR cannot
-   * be read, a JAR contributes no capability, a capability class cannot be loaded or created, or
-   * a capability name is blank or duplicated. Every failure except a creation failure is detected
-   * before any capability is created. An empty path list yields no handlers. The class loaders
-   * stay open until {@link #close()}.
+   * be read, a JAR contributes neither a capability nor an interceptor, a capability or
+   * interceptor class cannot be loaded or created, a class declares both a capability and an
+   * interceptor name, a capability name is blank or duplicated (a JAR claiming a built-in name
+   * included), an interceptor name is missing, blank or duplicated, or an aspect lists an unknown
+   * interceptor name. Every failure except a creation failure is detected before any capability
+   * or interceptor is created. An empty path list yields only the built-in capabilities. The
+   * class loaders stay open until {@link #close()}.
    * </p>
    *
-   * @param jarPaths paths to the capabilities JARs
+   * @param jarPaths            paths to the JARs
+   * @param aspects             the aspects that select interceptors per capability name
+   * @param builtInCapabilities the host's built-in capabilities by capability name
    * @return a new handler loader for the specified JARs
    */
-  static HandlerLoader jarLoader(Collection<Path> jarPaths) {
-    return new JarHandlerLoader(jarPaths);
+  static HandlerLoader jarLoader(Collection<Path> jarPaths, AspectsConfiguration aspects,
+                                 Map<String, EventHandler> builtInCapabilities) {
+    return new JarHandlerLoader(jarPaths, aspects, builtInCapabilities);
   }
 
   /**

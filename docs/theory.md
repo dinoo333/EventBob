@@ -77,7 +77,7 @@ prod.I3.origin  pom.xml <modules>
 prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
 prod.U1.origin  pom.xml <module> io.eventbob.core
 
-prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X25; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
+prod.U2  dw: io.eventbob.dropwizard/docs/theory.md, Export dw.X1–dw.X20 and dw.X23–dw.X26; dw.X21 under [HS1] only; dw.X22 under [HS2] only; under the Mappings of §7
 prod.U2.origin  pom.xml <module> io.eventbob.dropwizard
 
 prod.U3  accp: io.eventbob.acceptance.parent/docs/theory.md, Export accp.X1–accp.X4, the pass-through of its members' Exports; accp.X4, which is acc.X1–acc.X2, [evidence-only]; under the Mappings of §7
@@ -87,7 +87,7 @@ prod.U3.origin  pom.xml <module> io.eventbob.acceptance.parent
 prod.U4  ex: io.eventbob.example/docs/theory.md, Export ex.X1–ex.X7, the pass-through of its members' Exports, under the Mappings of §7
 prod.U4.origin  pom.xml <module> io.eventbob.example
 
-prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X22; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
+prod.U5  spring: io.eventbob.spring/docs/theory.md, Export spring.X1–spring.X17 and spring.X20–spring.X23; spring.X18 under [HS1] only; spring.X19 under [HS2] only; under the Mappings of §7
 prod.U5.origin  pom.xml <module> io.eventbob.spring
 ```
 
@@ -192,9 +192,9 @@ prod.V23  sort Capability
 prod.V23.gloss  a capability, identified by its capability name
 prod.V23.origin  docs/business_use_cases.md "all local and remote capabilities are registered"
 
-prod.V24  sort CapabilitiesJar
-prod.V24.gloss  a JAR supplied to a microlith; it may contribute capabilities, interceptors, both or neither; the symbol name awaits the docs/domain_spec.md term for such a JAR
-prod.V24.origin  docs/business_use_cases.md "a JAR supplied to the microlith"
+prod.V24  sort JAR
+prod.V24.gloss  a JAR supplied to a microlith, the ubiquitous-language term JAR (supplied JAR); it may contribute capabilities, interceptors, both or neither; distinct from the core sort Jar, to which prod.M10 maps it
+prod.V24.origin  docs/business_use_cases.md "a JAR supplied to the microlith"; docs/domain_spec.md §2 "The self-contained packaging in which capabilities, interceptors, or both are delivered to a microlith"
 
 prod.V25  sort Execution
 prod.V25.gloss  a handler execution
@@ -236,7 +236,7 @@ prod.V34  pred CannotLoadOrCreate ⊆ Microlith × Capability
 prod.V34.gloss  c is a hosted capability of microlith m that cannot be loaded or created
 prod.V34.origin  docs/business_use_cases.md "a hosted capability cannot be loaded or created"
 
-prod.V35  pred JarSupplied ⊆ Microlith × CapabilitiesJar
+prod.V35  pred JarSupplied ⊆ Microlith × JAR
 prod.V35.gloss  JAR j is supplied to microlith m
 prod.V35.origin  docs/business_use_cases.md "the microlith is supplied no JAR that contributes a capability and no remote capability"; "a JAR supplied to the microlith"
 
@@ -244,7 +244,7 @@ prod.V36  pred RemoteSupplied ⊆ Microlith × Capability
 prod.V36.gloss  capability c is supplied to microlith m as a remote capability
 prod.V36.origin  docs/business_use_cases.md "the microlith is supplied no JAR that contributes a capability and no remote capability"
 
-prod.V37  pred JarContributes ⊆ Microlith × CapabilitiesJar × Capability
+prod.V37  pred JarContributes ⊆ Microlith × JAR × Capability
 prod.V37.gloss  in microlith m, JAR j contributes capability c
 prod.V37.origin  docs/business_use_cases.md "a JAR that contributes a capability"; "contributes neither a capability nor an interceptor"
 
@@ -327,7 +327,7 @@ prod.V52.origin  method: a startup begins in a fresh run of the host process; do
 
 ### Business signature (Goals: interceptors)
 
-Every symbol below is uninterpreted in Goals; no bridge names it.
+Each symbol below is uninterpreted in Goals. prod.M47–prod.M51 bridge Interceptor, InterceptorName, iname, JarContributesInterceptor and AbortsForNoCapability; no bridge names the others.
 
 ```text
 prod.V53  sort Interceptor
@@ -342,7 +342,7 @@ prod.V55  func iname : Interceptor → InterceptorName
 prod.V55.gloss  the interceptor name of interceptor i; two interceptors may share one
 prod.V55.origin  docs/business_use_cases.md "two contributed interceptors have the same interceptor name"
 
-prod.V56  pred JarContributesInterceptor ⊆ Microlith × CapabilitiesJar × Interceptor
+prod.V56  pred JarContributesInterceptor ⊆ Microlith × JAR × Interceptor
 prod.V56.gloss  in microlith m, JAR j contributes interceptor i
 prod.V56.origin  docs/business_use_cases.md "contributes neither a capability nor an interceptor"; "a supplied JAR contributes an interceptor"
 
@@ -350,7 +350,7 @@ prod.V57  def ∀m,i. HasInterceptor(m,i) ↔ ∃j. JarSupplied(m,j) ∧ JarCont
 prod.V57.gloss  interceptor i is contributed by a JAR supplied to microlith m
 prod.V57.origin  docs/business_use_cases.md "an interceptor name that no supplied JAR contributes"; "two contributed interceptors have the same interceptor name"
 
-prod.V58  pred AbortsForNoCapability ⊆ Microlith × CapabilitiesJar
+prod.V58  pred AbortsForNoCapability ⊆ Microlith × JAR
 prod.V58.gloss  the startup of microlith m aborts because JAR j contributes no capability; it names one reason, not whether startup aborts
 prod.V58.origin  docs/business_use_cases.md "startup does not abort because that JAR contributes no capability"
 
@@ -362,7 +362,7 @@ prod.V60  sort Dependency
 prod.V60.gloss  one copy of a library at one version, carried by a JAR or present in the host application
 prod.V60.origin  docs/business_use_cases.md "carries its own dependencies"
 
-prod.V61  pred Carries ⊆ CapabilitiesJar × Dependency
+prod.V61  pred Carries ⊆ JAR × Dependency
 prod.V61.gloss  JAR j carries dependency d
 prod.V61.origin  docs/business_use_cases.md "carries its own dependencies"
 
@@ -623,8 +623,8 @@ prod.A11.gloss  Every infrastructure library module depends on io.eventbob.core.
 prod.A11.origin  docs/domain_spec.md §5 "infrastructure modules and capabilities JARs depend on core"
 
 prod.A12  [FOL]  ∀m. InLayer(m,CapJars) → Dep(m,mCore)
-prod.A12.gloss  Every capabilities JAR module depends on io.eventbob.core.
-prod.A12.origin  docs/domain_spec.md §5 "infrastructure modules and capabilities JARs depend on core"
+prod.A12.gloss  Every module of the Capabilities JARs layer depends on io.eventbob.core, whatever its JAR contributes.
+prod.A12.origin  docs/domain_spec.md §5 "infrastructure modules and capabilities JARs depend on core"; "This holds for every JAR, whether it contributes capabilities, interceptors, or both"
 
 prod.A13  [TC]  ∀n. InLayer(n,InfraLib) → ¬Dep⁺(mCore,n)
 prod.A13.gloss  io.eventbob.core reaches no infrastructure library module through any dependency path.
@@ -639,8 +639,8 @@ prod.A15.gloss  No application module depends on both infrastructure libraries.
 prod.A15.origin  docs/architecture.md §5 "never both"
 
 prod.A16  [FOL]  ∀m,n. InLayer(m,App) ∧ InLayer(n,CapJars) → ¬Dep(m,n)
-prod.A16.gloss  No application module depends on a capabilities JAR module.
-prod.A16.origin  docs/architecture.md §5 "They never compile against a capabilities JAR"
+prod.A16.gloss  No application module depends on a module of the Capabilities JARs layer.
+prod.A16.origin  docs/architecture.md §5 "They never compile against a JAR"
 
 prod.A17  [FOL]  ∀m,n. InLayer(m,CapJars) ∧ Dep(m,n) → n = mCore
 prod.A17.gloss  A capabilities JAR module depends on no module except io.eventbob.core.
@@ -666,7 +666,7 @@ prod.T0  none: the product defines no Step of its own; RouteEvent (core.T4, core
 
 prod.A21  [FOL][closed-world]  (∀m,s,s'. DwHosted(m) → (StepProd(m,s,s') ↔ StepDw[m](s,s'))) ∧ (∀m,s,s'. SpringHosted(m) → (StepProd(m,s,s') ↔ StepSpring[m](s,s')))
 prod.A21.gloss  A transition of a Dropwizard-hosted microlith is a transition of its dw structure, and of a Spring-hosted microlith a transition of its spring structure, and nothing else; no transition of a microlith hosted otherwise is fixed.
-prod.A21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith" → LoadHandlers (prod.V19) and core.T7 within dw.T1–dw.T6; "Use Case: Process Inbound Event" → core.T4, core.T5, core.T3, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for a target registered to an adapterOf image; "Use Case: Dispatch Between Local Capabilities" → DispatchEvent (prod.V20); "Use Case: Shut Down Microlith" → ShutdownMicrolith (core.T6) within dw.T8; at a Spring-hosted m the same use cases → spring.T1–spring.T5, spring.T6 and spring.T7 in place of dw.T1–dw.T6, dw.T7 and dw.T8
+prod.A21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith" → LoadHandlers (prod.V19) and core.T7 within dw.T2–dw.T6; "Use Case: Process Inbound Event" → core.T4, core.T5, core.T3, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for a target registered to an adapterOf image; "Use Case: Dispatch Between Local Capabilities" → DispatchEvent (prod.V20); "Use Case: Shut Down Microlith" → ShutdownMicrolith (core.T6) within dw.T8; at a Spring-hosted m the same use cases → spring.T2–spring.T5, spring.T6 and spring.T7 in place of dw.T2–dw.T6, dw.T7 and dw.T8
 ```
 
 ## 5. Observations
@@ -853,14 +853,14 @@ prod.M3  core Declares and the product version: ∀m,c,n. Declares[m](c,n) ↔ �
 
 prod.M4  dw: indexed import as in prod.M1 for the symbols of dw.X2–dw.X7; shared, not indexed: the sorts of dw.X1, the consts healthcheck, EventBobBundle and Managed, and the pred Implements, which denote code constants common to every Dropwizard-hosted microlith
 
-prod.M5  dw sentences dw.X8–dw.X20 and dw.X23–dw.X25 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
+prod.M5  dw sentences dw.X8–dw.X20 and dw.X23–dw.X26 ↦ ∀m. DwHosted(m) → φ[m]; dw.X21 likewise under [HS1] only; dw.X22 likewise under [HS2] only
 
 prod.M6  dw unmapped: none
 
-prod.M7  acc, through accp: each const M_k of acc.X1–acc.X2 ↦ the Microlith constant M_k, with HostedBy(M_k,a) for the host module a of its run: a = mDwEcho for M_boot, M_health, M_invert, M_echoUpper, M_decoy404, M_decoy500, M_decoyUnreachable, M_decoyDelayed and M_stop; a = mAccBrokenDw for M_capFail, M_unloadable, M_dup, M_noCaps, M_emptyJar and M_slow; a = mSpringEcho for M_boot_sp, M_health_sp, M_invert_sp, M_echoUpper_sp, M_decoy404_sp, M_decoy500_sp, M_decoyUnreachable_sp, M_decoyDelayed_sp and M_stop_sp; a = mAccBrokenSpring for M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, M_emptyJar_sp and M_slow_sp; an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
-prod.M7.gloss  Each run starts the application that its acceptance image names (acc.V1–acc.V30 origins). In a run beside an upper or decoy upper process, M_k is the structure of the echo application, which receives the requests. DwHosted(M_k) follows by prod.V12 from prod.O10 or prod.O22; SpringHosted(M_k) follows by prod.V50 from prod.O11 or prod.O23. The sentences of the dwecho and specho theories stay unmapped (prod.M42); the broken runs meet their brdw and brsp structures by prod.M43.
+prod.M7  acc, through accp: each const M_k of acc.X1–acc.X2 ↦ the Microlith constant M_k, with HostedBy(M_k,a) for the host module a of its run: a = mDwEcho for M_boot, M_health, M_invert, M_echoUpper, M_decoy404, M_decoy500, M_decoyUnreachable, M_decoyDelayed and M_stop; a = mAccBrokenDw for M_capFail, M_unloadable, M_dup, M_noCaps, M_emptyJar, M_slow, M_intOnly, M_intBeside, M_dupInt, M_intFail and M_intUnloadable; a = mSpringEcho for M_boot_sp, M_health_sp, M_invert_sp, M_echoUpper_sp, M_decoy404_sp, M_decoy500_sp, M_decoyUnreachable_sp, M_decoyDelayed_sp and M_stop_sp; a = mAccBrokenSpring for M_capFail_sp, M_unloadable_sp, M_dup_sp, M_noCaps_sp, M_emptyJar_sp, M_slow_sp, M_intOnly_sp, M_intBeside_sp, M_dupInt_sp, M_intFail_sp and M_intUnloadable_sp; an acc Observation M_k ⊨ φ ↦ φ[M_k]; acc unmapped: none
+prod.M7.gloss  Each run starts the application that its acceptance image names (acc.V1–acc.V40 origins). In a run beside an upper or decoy upper process, M_k is the structure of the echo application, which receives the requests. DwHosted(M_k) follows by prod.V12 from prod.O10 or prod.O22; SpringHosted(M_k) follows by prod.V50 from prod.O11 or prod.O23. The sentences of the dwecho and specho theories stay unmapped (prod.M42); the broken runs meet their brdw and brsp structures by prod.M43.
 
-prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote, DuplicateRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterHealthcheck, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21, dw.X25 ↔ spring.X22
+prod.M8  dw ≡ spring, interchangeable pairs, matched by ubiquitous-language term: remote capability declaration: RemoteCapability, remoteName, SuppliedRemote, DuplicateRemote; handler source: Source, sourceOf, jarSource, Offers, DuplicateAcrossSources; Remote Handler Adapter and Remote Loader: adapterOf; Wiring Configuration: SuppliedJar, Merged, RouterBuilt, AssemblyAborted, JarsLoaded, RegisterJarCapabilities, RegisterRemoteCapabilities, BuildRouter, AbortAssembly; Healthcheck Capability: healthcheck, hc; Inbound Endpoint: HttpReplied; ShutdownLibrary: StopLibrary; sentences dw.X8–dw.X16 ↔ spring.X8–spring.X16, dw.X19 ↔ spring.X17, dw.X21 ↔ spring.X18 [HS1], dw.X22 ↔ spring.X19 [HS2], dw.X24 ↔ spring.X21, dw.X25 ↔ spring.X22, dw.X26 ↔ spring.X23
 prod.M8.gloss  docs/domain_spec.md §3 names one HTTP Integration context with two interchangeable realizations. A pair is one symbol, read in the theory of m's host (prod.V13); each Step keeps its own host's fluents in its frame. Wire Transfer Object and Handling Failure name no dw or spring Export symbol. Pairs with different content are in prod.M35, symbols without a twin in prod.M36. A failed Mapping is a parity finding, not a split context.
 prod.M8.origin  docs/domain_spec.md §3 "two interchangeable technology realizations, Spring and Dropwizard"
 ```
@@ -872,9 +872,9 @@ prod.M9  bridge  sort Capability ↦ Name
 prod.M9.gloss  A business AC names a capability by its name; the spec identity of a capability is its name and version (prod.V49, related to Declares by prod.M3).
 prod.M9.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 
-prod.M10  bridge  sort CapabilitiesJar ↦ Jar
-prod.M10.gloss  A business JAR is a core Jar. No spec fixes whether a JAR that contributes only interceptors is supplied as a core Jar.
-prod.M10.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "capabilities JARs are loaded and their capabilities created"
+prod.M10  bridge  sort JAR ↦ Jar
+prod.M10.gloss  A business JAR is a core Jar: the core loader loads every supplied JAR, whatever it contributes.
+prod.M10.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the supplied JARs are loaded and their interceptors and capabilities created"
 
 prod.M11  bridge  sort Execution ↦ Event
 prod.M11.gloss  A handler execution is identified by the event it executes.
@@ -889,8 +889,8 @@ prod.M13.gloss  A Dropwizard-hosted microlith starts when its startup begins: a 
 prod.M13.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "The process starts"
 
 prod.M14  bridge  ∀m. DwHosted(m) → (SourcesAvailable(m) ↔ ∃x. Supplied[m](x))
-prod.M14.gloss  The handler sources of a Dropwizard-hosted microlith are available when at least one is supplied.
-prod.M14.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "Scenario: all sources available then the framework runtime initialises"
+prod.M14.gloss  The handler sources of a Dropwizard-hosted microlith are available when one supplies a capability: some supplied JAR contributes a capability, or a remote capability is supplied (dw.V21). A JAR that contributes only interceptors does not count.
+prod.M14.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "Scenario: all sources available then the framework runtime initialises"; "no supplied JAR contributes a capability and no remote capability is supplied, checked after the JARs are loaded, then startup aborts"
 
 prod.M15  bridge  ∀m,x,c. Hosted(m) → (SourceDeclares(m,x,c) ↔ Offers[m](x,c))
 prod.M15.gloss  A handler source declares a capability when it contributes that capability name; x is read by the [HS1] or [HS2] block.
@@ -913,19 +913,19 @@ prod.M19.gloss  No formula over exported structure symbols defines "the process 
 prod.M19.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the process exits without accepting requests"
 
 prod.M20  bridge  ∀m,j. Hosted(m) → (JarSupplied(m,j) ↔ SuppliedJar[m](j))
-prod.M20.gloss  A capabilities JAR is supplied when it is among the capabilities JAR locations given to the wiring configuration.
-prod.M20.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the microlith is supplied no capabilities JAR and no remote capability then startup aborts"
+prod.M20.gloss  A JAR is supplied when it is among the JAR locations given to the wiring configuration, whatever it contributes.
+prod.M20.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "no supplied JAR contributes a capability and no remote capability is supplied"
 
 prod.M21  bridge  ∀m,c. Hosted(m) → (RemoteSupplied(m,c) ↔ ∃rc. SuppliedRemote[m](rc) ∧ remoteName[m](rc) = c)
 prod.M21.gloss  A capability is supplied as remote when a supplied remote capability declaration names it.
-prod.M21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "the microlith is supplied no capabilities JAR and no remote capability then startup aborts"
+prod.M21.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "no supplied JAR contributes a capability and no remote capability is supplied"
 
 prod.M22  bridge  ∀m,j,c. Hosted(m) → (JarContributes(m,j,c) ↔ ∃k. InJar[m](k,j) ∧ Declares[m](k,c))
-prod.M22.gloss  A capabilities JAR contributes a capability when one of its classes declares that capability name.
-prod.M22.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "a supplied capabilities JAR contributes no capability then startup aborts"
+prod.M22.gloss  A JAR contributes a capability when one of its classes declares that capability name.
+prod.M22.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "a supplied JAR contributes neither a capability nor an interceptor then startup aborts"
 
 prod.M23  bridge  ∀m. Hosted(m) → (DuplicateNames(m) ↔ DuplicateAcrossSources[m] ∨ DuplicateRemote[m] ∨ (∃x. Offers[m](x,healthcheck)) ∨ ∃c1,c2,j1,j2,n. SuppliedJar[m](j1) ∧ SuppliedJar[m](j2) ∧ InJar[m](c1,j1) ∧ InJar[m](c2,j2) ∧ (c1 ≠ c2 ∨ j1 ≠ j2) ∧ Declares[m](c1,n) ∧ Declares[m](c2,n))
-prod.M23.gloss  Duplicate capability names: two handler sources contribute one name, two remote capability declarations carry one name, a handler source contributes the healthcheck name, or two supplied capabilities JAR classes declare one name.
+prod.M23.gloss  Duplicate capability names: two handler sources contribute one name, two remote capability declarations carry one name, a handler source contributes the healthcheck name, or two classes of supplied JARs declare one name; the JAR loader rejects a JAR capability with the healthcheck name (core.A45), the wiring configuration such a remote capability.
 prod.M23.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"; docs/business_use_cases.md "one with duplicate capability names"
 
 prod.M24  bridge  ∀m. DwHosted(m) → (Running(m) ↔ ∃s. ServerStarted[m](s))
@@ -937,8 +937,8 @@ prod.M25.gloss  A hosted microlith receives a stop signal when its shutdown begi
 prod.M25.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "The process is stopped"
 
 prod.M26  bridge  ∀m. Hosted(m) → (Stops(m) ↔ ∃s. RouterClosed[m](s) ∧ LoaderClosed[m](s))
-prod.M26.gloss  A hosted microlith stops once the router and the capabilities JAR loader are closed.
-prod.M26.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "the host then closes the capabilities JARs' class loaders"
+prod.M26.gloss  A hosted microlith stops once the router and the JAR loader are closed.
+prod.M26.origin  docs/architecture.md §4 "Use Case: Shut Down Microlith"; "the host then closes the JARs' class loaders"
 
 prod.M27  bridge  ∀m,x. Hosted(m) → (InFlightAtStop(m,x) ↔ ∃s,s'. StopLibrary[m](s,s') ∧ InFlight[m](s,x))
 prod.M27.gloss  An execution is in flight at the stop signal when a handler is still executing its event as the stop begins.
@@ -957,7 +957,7 @@ prod.M29.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "a ho
 
 ```text
 prod.M30  [HS1] bridge  sort HandlerSource ↦ Source, read at each Dropwizard-hosted m under dw.A17[m] and at each Spring-hosted m under spring.A14[m]
-prod.M30.gloss  A handler source is the capabilities JAR locations, or the whole list of remote capability declarations.
+prod.M30.gloss  A handler source is the JAR locations, or the whole list of remote capability declarations.
 prod.M30.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 ```
 
@@ -965,7 +965,7 @@ prod.M30.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "dupl
 
 ```text
 prod.M31  [HS2] bridge  sort HandlerSource ↦ Source, read at each Dropwizard-hosted m under dw.A18[m] and at each Spring-hosted m under spring.A15[m]
-prod.M31.gloss  A handler source is the capabilities JAR locations, or one remote capability declaration.
+prod.M31.gloss  A handler source is the JAR locations, or one remote capability declaration.
 prod.M31.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 ```
 
@@ -974,11 +974,11 @@ prod.M31.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "dupl
 ```text
 prod.M32  spring: indexed import as in prod.M1 for the symbols of spring.X2–spring.X7; shared, not indexed: the sorts of spring.X1 and the const healthcheck, which denote code constants common to every Spring-hosted microlith and are one symbol with their dw pairs under prod.M8
 
-prod.M33  spring sentences spring.X8–spring.X17 and spring.X20–spring.X22 ↦ ∀m. SpringHosted(m) → φ[m]; spring.X18 likewise under [HS1] only; spring.X19 likewise under [HS2] only
+prod.M33  spring sentences spring.X8–spring.X17 and spring.X20–spring.X23 ↦ ∀m. SpringHosted(m) → φ[m]; spring.X18 likewise under [HS1] only; spring.X19 likewise under [HS2] only
 
 prod.M34  spring unmapped: none
 
-prod.M35  dw ≡ spring, pairs with different content: Supplied (dw.V21, spring.V16; supplied handler source: dw counts a null or empty argument as not supplied, spring an absent bean or an empty list); AbortAssembly (dw.T5 closes the loader inline only when a source is supplied; spring.T5 closes the loader bean on every failed startup); StepDw and StepSpring, and dw.X23 ↔ spring.X20 (dw adds StartServer); F_dw and KeepsDw, F_spring and KeepsSpring (dw adds ServerStarted); AssembleMicrolith, ReplyOverHttp and ProcessInboundHttpEvent (dw needs a started server, spring a built router)
+prod.M35  dw ≡ spring, pairs with different content: Supplied (dw.V21, spring.V16; one formula: the JAR source supplies a capability when a supplied JAR contributes one; for the remote list dw counts a null or empty argument as not supplied, spring an absent bean or an empty list); StepDw and StepSpring, and dw.X23 ↔ spring.X20 (dw adds StartServer); F_dw and KeepsDw, F_spring and KeepsSpring (dw adds ServerStarted); AssembleMicrolith, ReplyOverHttp and ProcessInboundHttpEvent (dw needs a started server, spring a built router)
 
 prod.M36  dw ≡ spring, no twin: dw Type, EventBobBundle, Managed, Implements, ServerStarted and StartServer, and dw.X17, dw.X18 and dw.X20; spring: none
 
@@ -991,8 +991,8 @@ prod.M38.gloss  A Spring-hosted microlith starts when its startup begins: a spri
 prod.M38.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "The process starts"
 
 prod.M39  bridge  ∀m. SpringHosted(m) → (SourcesAvailable(m) ↔ ∃x. Supplied[m](x))
-prod.M39.gloss  The handler sources of a Spring-hosted microlith are available when at least one is supplied.
-prod.M39.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "Scenario: all sources available then the framework runtime initialises"; io.eventbob.spring/docs/architecture.md §1 "Each may be absent or empty, but at least one must be supplied"
+prod.M39.gloss  The handler sources of a Spring-hosted microlith are available when one supplies a capability: some supplied JAR contributes a capability, or a remote capability is supplied (spring.V16). A JAR that contributes only interceptors does not count.
+prod.M39.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "Scenario: all sources available then the framework runtime initialises"; "no supplied JAR contributes a capability and no remote capability is supplied, checked after the JARs are loaded, then startup aborts"; io.eventbob.spring/docs/architecture.md §1 "but the JARs must contribute a capability or a remote capability must be supplied"
 ```
 
 ### Example theories
@@ -1010,16 +1010,40 @@ prod.M42  ex unmapped: the sentences specho.X2–specho.X5, dwecho.X2–dwecho.X
 ### Acceptance theories
 
 ```text
-prod.M43  accp: each run const of brdw.X1 ↦ the acc run of the same BrokenMode: M_brdDup ↦ M_dup, M_brdCapFail ↦ M_capFail, M_brdUnloadable ↦ M_unloadable, M_brdSlow ↦ M_slow, M_brdNoCaps ↦ M_noCaps, M_brdEmptyJar ↦ M_emptyJar; each run const of brsp.X1 ↦ its Spring twin: M_brsDup ↦ M_dup_sp, M_brsCapFail ↦ M_capFail_sp, M_brsUnloadable ↦ M_unloadable_sp, M_brsSlow ↦ M_slow_sp, M_brsNoCaps ↦ M_noCaps_sp, M_brsEmptyJar ↦ M_emptyJar_sp; a brdw or brsp Observation M ⊨ φ ↦ φ[M_k] for the image M_k of M; a brdw or brsp Observation without a run constant ↦ φ[M_k] at each of those M_k
-prod.M43.gloss  Each acc broken run starts the broken application under one BrokenMode (origins of acc.V2–acc.V6, acc.V15, acc.V17–acc.V21 and acc.V30), and each brdw or brsp run constant names a run under that mode. Their Observations state only what the mode fixes, so they hold at the acc run.
+prod.M43  accp: each run const of brdw.X1 ↦ the acc run of the same BrokenMode: M_brdDup ↦ M_dup, M_brdCapFail ↦ M_capFail, M_brdUnloadable ↦ M_unloadable, M_brdSlow ↦ M_slow, M_brdNoCaps ↦ M_noCaps, M_brdEmptyJar ↦ M_emptyJar, M_brdIntOnly ↦ M_intOnly, M_brdIntBeside ↦ M_intBeside, M_brdDupInt ↦ M_dupInt, M_brdIntFail ↦ M_intFail, M_brdIntUnloadable ↦ M_intUnloadable; each run const of brsp.X1 ↦ its Spring twin: M_brsDup ↦ M_dup_sp, M_brsCapFail ↦ M_capFail_sp, M_brsUnloadable ↦ M_unloadable_sp, M_brsSlow ↦ M_slow_sp, M_brsNoCaps ↦ M_noCaps_sp, M_brsEmptyJar ↦ M_emptyJar_sp, M_brsIntOnly ↦ M_intOnly_sp, M_brsIntBeside ↦ M_intBeside_sp, M_brsDupInt ↦ M_dupInt_sp, M_brsIntFail ↦ M_intFail_sp, M_brsIntUnloadable ↦ M_intUnloadable_sp; a brdw or brsp Observation M ⊨ φ ↦ φ[M_k] for the image M_k of M; a brdw or brsp Observation without a run constant ↦ φ[M_k] at each of those M_k
+prod.M43.gloss  Each acc broken run starts the broken application under one BrokenMode (origins of acc.V2–acc.V6, acc.V15, acc.V17–acc.V21 and acc.V30–acc.V40), and each brdw or brsp run constant names a run under that mode. Their Observations state only what the mode fixes, so they hold at the acc run.
 
-prod.M44  accp: the Name constants nFailing, nSlow and nUnloadable of caps.X1 are shared and not indexed, as in prod.M40; the Jar and Class constants of brdw.X2, brsp.X2 and caps.X1 are indexed per structure, as in prod.M41
+prod.M44  accp: the Name constants nFailing, nSlow and nUnloadable and the IName constants xPassOne, xPassTwo, xFailing and xUnloadable of caps.X1 are shared and not indexed, as in prod.M40; the Jar and Class constants of brdw.X2, brsp.X2 and caps.X1 are indexed per structure, as in prod.M41
 prod.M44.gloss  A path constant of brdw or brsp and a classifier JAR constant of caps are not identified: no Maven edge links the broken applications to io.eventbob.acceptance.capabilities.
 
 prod.M45  accp unmapped: none
 
-prod.M46  accp: acc.O39 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw); acc.O40 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenSpring) (prod.M7); each of caps.O1–caps.O10 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw) or HostedBy(M_k,mAccBrokenSpring)
+prod.M46  accp: acc.O39 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw); acc.O40 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenSpring) (prod.M7); each of caps.O1–caps.O18 ↦ φ[M_k] at each M_k with HostedBy(M_k,mAccBrokenDw) or HostedBy(M_k,mAccBrokenSpring)
 prod.M46.gloss  acc.O39 and acc.O40 name no run: each broken image copies the classifier JARs of io.eventbob.acceptance.capabilities to the paths that brdw and brsp name. In each broken run, a path constant and the classifier JAR constant of one name thus denote one JAR; prod.M44 keeps them apart as symbols only. The caps Observations state the content of those JARs and the behaviour of their classes, so they hold in every broken run, whichever JARs its mode supplies.
+```
+
+### Interceptor bridges
+
+```text
+prod.M47  bridge  sort Interceptor ↦ Class
+prod.M47.gloss  An interceptor is identified by its interceptor class, a class of a JAR that declares the interceptor's name; a class as loaded from one JAR is its own element (core.V3), so the copies of one class in two JARs are two interceptors.
+prod.M47.origin  docs/domain_spec.md §2 "A unit of behavior, contributed by a JAR, that declares an interceptor name"; io.eventbob.core/docs/domain_spec.md §2 "The name an interceptor declares, by an annotation on its class"
+
+prod.M48  bridge  sort InterceptorName ↦ IName
+prod.M48.gloss  A business interceptor name is the core interceptor name; its namespace is separate from the capability names (Name).
+prod.M48.origin  docs/domain_spec.md §2 "Its namespace is separate from capability names"
+
+prod.M49  bridge  ∀m,i,x. Hosted(m) ∧ DeclaresIName[m](i,x) → iname(i) = x
+prod.M49.gloss  The interceptor name of an interceptor is the name its class declares; core.A28 makes that name unique. iname stays free on a class that declares none. iname is not indexed, so the bridge reads a class's annotation as the same fact in every structure that loads the class.
+prod.M49.origin  io.eventbob.core/docs/domain_spec.md §2 "so a class declares at most one interceptor name"; docs/domain_spec.md §2 "The name an interceptor declares"
+
+prod.M50  bridge  ∀m,j,i. Hosted(m) → (JarContributesInterceptor(m,j,i) ↔ InJar[m](i,j) ∧ ∃x. DeclaresIName[m](i,x))
+prod.M50.gloss  A JAR contributes an interceptor when one of its classes declares an interceptor name, whether or not that class can be loaded or created, as prod.M22 reads a capability by its declaration.
+prod.M50.origin  docs/domain_spec.md §2 "it contributes each capability and each interceptor it declares"; docs/architecture.md §4 "a supplied JAR contributes neither a capability nor an interceptor then startup aborts"
+
+prod.M51  bridge  ∀m,j. Hosted(m) → (AbortsForNoCapability(m,j) ↔ SuppliedJar[m](j) ∧ (∀c. InJar[m](c,j) → Skipped[m](c)) ∧ ∃s. AssemblyAborted[m](s))
+prod.M51.gloss  Startup aborts for one JAR's lack of a capability only by the per-JAR check, which aborts for a supplied JAR whose classes are all skipped, so that it contributes neither a capability nor an interceptor. The other no-capability check (prod.M14, prod.M39) is about the microlith: no supplied JAR contributes a capability and no remote capability is supplied; it names no JAR. Loading reports the first fault it meets, and the bridge does not tell whether another fault was reported first.
+prod.M51.origin  docs/architecture.md §4 "a supplied JAR contributes neither a capability nor an interceptor then startup aborts"; "no supplied JAR contributes a capability and no remote capability is supplied, checked after the JARs are loaded, then startup aborts"
 ```
 
 ## 8. Scenarios
@@ -1028,11 +1052,11 @@ prod.M46.gloss  acc.O39 and acc.O40 name no run: each broken image copies the cl
 prod.S1  RouteEvent.begin[m1](s0,s1,e1) ; RouteEvent.begin[m3](t0,t1,e1) ; RouteEvent.end[m3](t1,t2,e1,r1) ; ReplyOverHttp[m3](t2,t3,e1,r1) ; RouteEvent.end[m1](s1,s2,e1,r1) ; ReplyOverHttp[m1](s2,s3,e1,r1)
 prod.S1.gloss  Dropwizard-hosted m1 and m3, servers started in s0 and t0; m1 registers adapterOf[m1](rc1) under target(e1) and m3 hosts that capability locally; a client posts request q1 to m1 and the adapter posts request q3 to m3, with Decodes(q1,e1) and Decodes(q3,e1); Responds(m3,q3,wire(r1)) and Responds(m1,q1,wire(r1)).
 
-prod.S2  RegisterHealthcheck[m2](s0,s1) ; ScanJarForHandlers[m2](s1,s2,j1) ; AbortStartup[m2](s2,s3) ; AbortAssembly[m2](s3,s4)
+prod.S2  ScanJarForHandlers[m2](s0,s1,j1) ; AbortStartup[m2](s1,s2) ; AbortAssembly[m2](s2,s3)
 prod.S2.gloss  Dropwizard-hosted m2 is supplied JAR j1, whose discovered class c1 cannot be created; no server starts.
 
 prod.S3  RouteEvent.begin[m1](s3,s4,e2) ; RouteEvent.begin[m1](s4,s5,e3) ; RouteEvent.end[m1](s5,s6,e3,r3) ; RouteEvent.end[m1](s6,s7,e2,r2) ; ReplyOverHttp[m1](s7,s8,e2,r2) ; StopLibrary[m1](s8,s9)
-prod.S3.gloss  Continues prod.S1 in m1: the handler of e2 dispatches e3 to a local capability, DispatchEvent(m1,s4,s6,e2,e3,r3); the reply is sent; StopLibrary then closes the router and the capabilities JAR loader.
+prod.S3.gloss  Continues prod.S1 in m1: the handler of e2 dispatches e3 to a local capability, DispatchEvent(m1,s4,s6,e2,e3,r3); the reply is sent; StopLibrary then closes the router and the JAR loader.
 ```
 
 ## 9. Goals

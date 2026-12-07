@@ -720,7 +720,7 @@ the formula.
 1. **Read the `.gloss` first.** It is the author's plain-English statement. Use the formula to check it.
 2. **List the quantifiers.** Write down each variable after `∀` or `∃`.
 3. **Name each variable's kind.** Look up a predicate it appears in. In `JarSupplied(m,j)`, the declaration
-   `pred JarSupplied ⊆ Microlith × CapabilitiesJar` makes m a microlith and j a JAR.
+   `pred JarSupplied ⊆ Microlith × JAR` makes m a microlith and j a JAR.
 4. **Find the main connective.** Apply §7. Most Goals have the shape `∀… . conditions → outcomes`.
 5. **Translate inside out.** Turn each predicate into a short phrase. Join the phrases with "and", "or", "not",
    "if … then", "exactly when".
@@ -875,8 +875,9 @@ D10.G5.conformance  OPEN
   no bridge, so the whole formula is not proven.
 - `.conformance OPEN`: one acceptance run agrees, but φ speaks about every microlith, and Exits has no Observation
   (`D10.G5.derivation` line 7).
-- Code: the "contributes no capability" abort of `JarHandlerLoader`. The derivation notes that the interceptor
-  conjunct (`prod.V56`) is "unbridged and unused".
+- Code: the per-JAR "contributes neither a capability nor an interceptor" abort of `JarHandlerLoader`. The derivation
+  reads the interceptor conjunct (`prod.V56`) through its bridge `prod.M50`: no class of the JAR declares a capability
+  name or an interceptor name, so every class is skipped (`core.V33`) and the JAR set is invalid (`core.V43`).
 
 ### 10.11 Transitive closure: core.V48
 

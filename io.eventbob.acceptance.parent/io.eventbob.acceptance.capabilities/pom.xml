@@ -19,9 +19,12 @@
     <description>Capabilities JARs used by the acceptance tests, one per classifier: "failing" (its
         capability cannot be created), "slow" (its capability responds after a delay),
         "unloadable" (its capability class extends a class that no JAR or host carries, so it
-        cannot be loaded) and "empty" (its only handler declares no capability, so the JAR
-        contributes no capability). The "absent" package is in none of them. No broken-image module
-        depends on this module, so these classes never reach a microlith's classpath.
+        cannot be loaded), "empty" (its only handler declares no capability, so the JAR
+        contributes no capability), "interceptors" (two interceptors and no capability),
+        "failing-interceptor" (its interceptor cannot be created) and "unloadable-interceptor" (its
+        interceptor class extends a class that no JAR or host carries). The "absent" package is in
+        none of them. No broken-image module depends on this module, so these classes never reach a
+        microlith's classpath.
     </description>
 
     <dependencies>
@@ -94,6 +97,45 @@
                             <classifier>empty</classifier>
                             <includes>
                                 <include>io/eventbob/acceptance/capabilities/empty/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>interceptors-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>interceptors</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/interceptors/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>failing-interceptor-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>failing-interceptor</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/failinginterceptor/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>unloadable-interceptor-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>unloadable-interceptor</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/unloadableinterceptor/**</include>
                             </includes>
                         </configuration>
                     </execution>

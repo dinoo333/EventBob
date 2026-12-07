@@ -15,21 +15,20 @@
 - **Library configuration with optional autowiring**: `EventBobConfig` is a `@Configuration` class with no
   `@SpringBootApplication`. Both constructor parameters (`List<Path> handlerJarPaths`,
   `List<RemoteCapability> remoteCapabilities`) are annotated `@Autowired(required = false)` and default to `List.of()`
-  when absent. A concrete application supplies only the beans its deployment needs, but at least one source must be
-  non-empty: the first statement of `eventBob(...)` throws
-  `IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability")`. The check sits
-  outside the load-failure wrapping, so its message matches the Dropwizard host's. It reads the inputs, not the
-  handler map, because `healthcheck` is always in the map. "TODO: JARs that contribute only interceptors make the JAR
-  paths non-empty without supplying a capability, so this check must count the capabilities the JARs contribute, not
-  the supplied paths." "TODO: if the check moves after loading, it stays outside the `Handler loading failed:`
-  wrapping; inside it the message would become `Handler loading failed:No capabilities…`, which breaks the exact
-  `hasMessage` checks of `EventBobConfigTest#shouldAbortWhenBothSourcesAreNull` and
-  `#shouldAbortWhenBothSourcesAreEmpty` and parity with the Dropwizard host."
+  when absent. A concrete application supplies only the beans its deployment needs, but a capability must be supplied:
+  after loading the JARs, `loadAllHandlers` counts the names the JAR loader returned other than `healthcheck` and throws
+  `IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability")` when that count is
+  zero and no remote capability is supplied. It counts contributed capabilities, not supplied paths, because a JAR may
+  contribute only interceptors. The check sits outside the `Handler loading failed:` wrapping, so its message matches
+  the Dropwizard host's and the exact `hasMessage` checks of `EventBobConfigTest#shouldAbortWhenBothSourcesAreNull`,
+  `#shouldAbortWhenBothSourcesAreEmpty` and `#shouldThrowWhenOnlyInterceptorJarsAndNoRemote`.
 
-- **Loader bean destroyed after EventBob**: `capabilitiesJarLoader()` is its own `@Bean(destroyMethod = "close")`. The
-  `@Bean(destroyMethod = "close") eventBob(...)` factory method takes it as a parameter, so Spring records the
-  dependency and destroys EventBob first: in-flight events complete before the capabilities JARs' class loaders close.
-  On a failed refresh Spring destroys the already-created loader bean.
+- **Loader bean destroyed after EventBob**: `capabilitiesJarLoader(HealthcheckHandler)` is its own
+  `@Bean(destroyMethod = "close")`. It passes the healthcheck to core as a built-in capability:
+  `HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(), Map.of("healthcheck", healthcheckHandler))`.
+  The `@Bean(destroyMethod = "close") eventBob(HttpClient, HandlerLoader)` factory method takes the loader as a
+  parameter, so Spring records the dependency and destroys EventBob first: in-flight events complete before the JARs'
+  class loaders close. On a failed refresh Spring destroys the already-created loader bean.
 
 - **Boundary object (EventDto)**: `EventDto` is a Java record in `io.eventbob.spring.adapter`. It carries `@JsonCreator`
   and `@JsonProperty` so the core `Event` class remains framework-agnostic. `null` parameters and metadata maps in the
@@ -41,12 +40,15 @@
   `handle()`, which is already called on a virtual thread by `EventBob`. `InterruptedException` during the HTTP call
   restores the interrupt flag before re-throwing as `EventHandlingException`.
 
-- **Fail-fast duplicate capability detection across sources**: `EventBobConfig.loadAllHandlers()` seeds the handler
-  map with `healthcheck`, then adds the capabilities JARs' and the remote capabilities. The first duplicate throws
-  `IllegalStateException("Duplicate capability: <name> (<source>)")`. `eventBob(...)` wraps every load failure in
-  `IllegalStateException("Handler loading failed:...")` with the original cause, which fails the context refresh and
-  prevents application startup. "TODO: `healthcheck` is a hosted capability that no JAR contributes, so an aspect
-  that matches `healthcheck` must apply its interceptors to the handler seeded here as well."
+- **Fail-fast duplicate capability detection across sources**: the JAR loader returns the healthcheck with the JAR
+  capabilities, and core rejects a JAR that claims `healthcheck` with
+  `Duplicate capability: healthcheck (built-in, <jar>)`. `loadAllHandlers` copies that map into a new `HashMap` and adds
+  the remote capabilities; a remote name already present, `healthcheck` included, throws
+  `IllegalStateException("Duplicate capability: <name> (remote capabilities)")`. `wrapLoadFailure` wraps every load
+  failure in `IllegalStateException("Handler loading failed:...")` with the original cause, which fails the context
+  refresh and prevents application startup. "TODO: `healthcheck` is a hosted capability that no JAR contributes, so an
+  aspect that matches `healthcheck` must apply its interceptors to the built-in healthcheck passed to the JAR loader as
+  well."
 
 ### 3 Coding problems
 
@@ -67,6 +69,10 @@
 
 ### 4 Release notes
 
+- 2026-12-06 / dino: `capabilitiesJarLoader(HealthcheckHandler)` passes the healthcheck to
+  `HandlerLoader.jarLoader(paths, AspectsConfiguration.empty(), builtIns)`; `eventBob(HttpClient, HandlerLoader)` no
+  longer seeds it. The no-capability check moved after loading and counts the capabilities the JARs contribute. A JAR
+  may contribute only interceptors.
 - 2026-12-04 / dino: `RemoteHandlerLoader#loadHandlers` throws `IllegalStateException("Duplicate capability: <name>
   (<uri1>, <uri2>)")` on a capability name repeated within the remote capability declarations, instead of keeping the
   last one.
@@ -83,10 +89,11 @@
 
 - `HttpEventHandlerAdapter.handle()` is synchronous and blocking; it must only be called from within an `EventBob`
   handler invocation (i.e. on a virtual thread). Calling it on the Spring MVC request thread would block that thread.
-- Duplicate capability names across the healthcheck, the capabilities JARs and the remote capabilities are detected in
-  `loadAllHandlers()` and cause `IllegalStateException` at startup. No partial registration occurs — the `EventBob` bean
-  is not returned if any duplicate is found.
-- `healthcheck` is a reserved capability name; a capabilities JAR or remote capability named `healthcheck` is a
+- Duplicate capability names across the healthcheck, the JARs and the remote capabilities cause
+  `IllegalStateException` at startup: the JAR loader detects those among the healthcheck and the JARs,
+  `loadAllHandlers()` those of the remote capabilities. No partial registration occurs — the `EventBob` bean is not
+  returned if any duplicate is found.
+- `healthcheck` is a reserved capability name; a JAR capability or remote capability named `healthcheck` is a
   duplicate.
 - The loader reaches `eventBob(...)` as a factory-method parameter. Calling `HandlerLoader.jarLoader(...)` inside
   `eventBob(...)` instead would leave the loader unmanaged and break the close order.
