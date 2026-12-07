@@ -10,9 +10,11 @@ index skip target, .git, node_modules, .claude and .idea. The script reads only;
 Exit codes: 0 PASS, 1 FAIL, 2 usage error (bad arguments, git or REV unavailable).
 
 Theory checks:
-- Every line in a fenced block starts with a statement ID `<ctx>.<Kind><n>[.<suffix>]`; `<ctx>` is a lowercase prefix,
-  one per theory file, so the prefixes are discovered from the theories. IDs are unique corpus-wide, numbered from
-  0 or 1 without gaps per kind, and a sub-line follows its base statement. A statement has each sub-line at most once.
+- Every non-blank line in a fenced block starts with a statement ID `<ctx>.<Kind><n>[.<suffix>]`; `<ctx>` is a
+  lowercase prefix, one per theory file, so the prefixes are discovered from the theories. IDs are unique corpus-wide,
+  numbered from 0 or 1 without gaps per kind, and a sub-line follows its base statement. A statement has each sub-line
+  at most once. A blank (whitespace-only) line may separate two statements but not a statement from its sub-lines:
+  a blank line directly before a sub-line is an error.
 - Every cited ID is defined; a citation whose prefix no theory uses is undefined.
 - No Verdict or Conformance word, no Conclusion ID and no reference to theory_conclusions in a theory.
 - Origin anchors: an `.origin` body is read left to right. An unquoted token that contains "/", ends in a doc or code
@@ -26,9 +28,10 @@ Theory checks:
 - Every Goal has `.gloss`, `.origin` and `.omits`; its `.origin` quotes one full Acceptance Criterion bullet of
   docs/business_use_cases.md.
 - Every Observation has `.subject`, `.file`, `.token`, `.check`, `.gloss` and a basis tag.
-  [ground] fixes its states as constants; it may quantify over any sort except State. It contains ∃ only in a run
-  fact `M_<name> ⊨ ...`. In a [ground] formula with ∀, every applied symbol must be declared (`pred N ⊆ ...` or
-  `func f : ... → ...`) and no ∀-bound variable may occur in a State-sorted argument position.
+  [ground] fixes its states as constants or binds them by ∃ inside a run fact; it never binds a State variable by ∀.
+  It contains ∃ only in a run fact `M_<name> ⊨ ...`. In a [ground] formula with ∀, every applied symbol must be
+  declared (`pred N ⊆ ...` or `func f : ... → ...`) and no ∀-bound variable may occur in a State-sorted argument
+  position.
   [∀ code-read] starts with ∀.
   Known limit: the ground-shape check inspects applied argument positions only; a ∀-bound State variable used
   only in an equality is not caught.
@@ -40,8 +43,8 @@ Theory checks:
   package-qualified name resolves by path. In a Conclusion `.evidence`, an ambiguous simple name is an error.
 
 Conclusion checks:
-- Fenced lines carry D-IDs; required fields are present; only `.derivation` repeats; Verdict and Conformance are
-  values of the model.
+- Non-blank fenced lines carry D-IDs, with blank lines as in a theory; required fields are present; only
+  `.derivation` repeats; Verdict and Conformance are values of the model.
 - Cited theory IDs exist; `.evidence` tests resolve; every ID cited in `.derivation` is listed in `.premises`,
   `.delta`, `.delta_m` or `.evidence`; `.derivation` has 3 to 8 lines.
 - A REFUTED Conclusion has `.core`. Every `.core` holds φ and at least one Observation, and nothing else.
@@ -209,18 +212,26 @@ def check(corpus):
         seq = {}
         seen_base = set()
         prefixes = set()
+        after_blank = False
         for i, line in enumerate(text.splitlines(), 1):
             if line.startswith('```'):
                 in_block = not in_block
+                after_blank = False
                 continue
             if not in_block:
                 continue
+            if not line.strip():
+                after_blank = True
+                continue
+            follows_blank, after_blank = after_blank, False
             m = ID_RE.match(line)
             if not m:
                 errors.append(f'{tf}:{i} line in fenced block has no ID: {line[:60]}')
                 continue
             prefixes.add(m['ctx'])
             base, kind, num, suffix = m['base'], m['ctx'] + '.' + m['kind'], int(m['num']), m['suffix']
+            if suffix is not None and follows_blank:
+                errors.append(f'{tf}:{i} blank line before sub-line {base}{suffix}')
             if suffix is None:
                 if base in seen_base or base in defined:
                     errors.append(f'{tf}:{i} duplicate ID {base}')
@@ -422,18 +433,26 @@ def check(corpus):
     for cf in corpus.conclusions:
         text = corpus.read(cf)
         in_block = False
+        after_blank = False
         stmts = {}
         for i, line in enumerate(text.splitlines(), 1):
             if line.startswith('```'):
                 in_block = not in_block
+                after_blank = False
                 continue
             if not in_block:
                 continue
+            if not line.strip():
+                after_blank = True
+                continue
+            follows_blank, after_blank = after_blank, False
             m = D_RE.match(line)
             if not m:
                 errors.append(f'{cf}:{i} line in fenced block has no Conclusion ID: {line[:60]}')
                 continue
             base, suffix = m['base'], m['suffix']
+            if suffix is not None and follows_blank:
+                errors.append(f'{cf}:{i} blank line before sub-line {base}{suffix}')
             if suffix is None:
                 if base in stmts:
                     errors.append(f'{cf}:{i} duplicate ID {base}')
@@ -608,6 +627,18 @@ def self_test(root):
         ('package-qualified test-class name resolves', CONCLUSIONS, 'D4.evidence',
          'JarHandlerLoaderTest#loadHandlers_withDuplicateAcrossJars_abortsBeforeAnyCapabilityIsCreated',
          'io.eventbob.spring.loader.RemoteHandlerLoaderTest#shouldCreateAdapterForEachRemoteCapability', None),
+        ('blank and whitespace-only lines between statements', dw_t, 'dw.A2  ', 'dw.A2', ' \t\n\ndw.A2', None),
+        ('Unicode-space-only line between statements', dw_t, 'dw.A2  ', 'dw.A2', ' \ndw.A2', None),
+        ('blank line at block start', dw_t, 'dw.I1  ', 'dw.I1', '\ndw.I1', None),
+        ('blank line at block end', dw_t, 'dw.I3.origin', 'Integration"', 'Integration"\n', None),
+        ('non-ID line in a theory block', dw_t, 'dw.A2  ', 'dw.A2', '---\ndw.A2',
+         'line in fenced block has no ID: ---'),
+        ('non-ID line in a conclusions block', CONCLUSIONS, 'D4.claim', 'D4.claim', 'stray text\nD4.claim',
+         'line in fenced block has no Conclusion ID: stray text'),
+        ('blank line between a statement and its sub-line', dw_t, 'dw.A2.gloss', 'dw.A2.gloss', '\ndw.A2.gloss',
+         'blank line before sub-line dw.A2.gloss'),
+        ('blank line inside a .derivation', CONCLUSIONS, 'D4.derivation  2.', 'D4.derivation', ' \nD4.derivation',
+         'blank line before sub-line D4.derivation'),
     ]
     for name, path, prefix, old, new, expected in cases:
         text = Corpus(root).read(path)

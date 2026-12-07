@@ -344,9 +344,10 @@ translates the whole formula.
 
 **Misreadings.**
 
-- `|` inside braces is not the ASCII fallback for `∨`. The files state no rule for `|`; this reading is observed
-  usage. The set-builder form occurs only in Mappings: `dw.M2`, `spring.M2`, `brdw.M1`, `brsp.M1`, `dwecho.M1`,
-  `specho.M1`, `dwupper.M1` and `spupper.M1`.
+- `|` inside braces is not the ASCII fallback for `∨`.
+  [Reading conventions](theory.md#reading-conventions) in `docs/theory.md` states this reading. The set-builder form
+  occurs only in Mappings: `dw.M2`, `spring.M2`, `brdw.M1`, `brsp.M1`, `dwecho.M1`, `specho.M1`, `dwupper.M1` and
+  `spupper.M1`.
 - `∈` never states that a microlith or other thing belongs to a set. Inside a Goal it appears only as the index of
   `prod.G18`'s `⋀`, ranging over Goal numbers. Elsewhere it ranges over fluents in scheme clauses (`core.V37`,
   `dw.V25`).
@@ -490,8 +491,10 @@ Goals through `ψ_k` (§6.3).
 - `⊢` reads "proves". `T ⊢ φ` says φ follows from T by reasoning. `⊬` reads "does not prove".
 - `⊨` reads "satisfies". `M ⊨ φ` says φ is true in the situation M.
 - `↦` reads "maps to". A Mapping translates one theory's symbols or runs into another's.
-- `≡` appears only in Mappings, as `dw ≡ spring` (`prod.M8`, `prod.M35`, `prod.M36`, and the `prod.M37.origin`). It
-  pairs the Dropwizard and Spring symbols. No file defines it; this is observed usage.
+- `≡` appears only in Mappings, as `dw ≡ spring` (`prod.M8`, `prod.M35`, `prod.M36`, and the `prod.M37.origin`), for
+  the pairing of the Dropwizard and Spring theories: `prod.M8` and `prod.M35` list the paired symbols, `prod.M36` the
+  symbols without a twin. Between statement IDs in such a Mapping, `↔` means paired, not if-and-only-if.
+  [Reading conventions](theory.md#reading-conventions) in `docs/theory.md` states both.
 - `:=` reads "is defined as". It appears in prose, such as the header of `docs/theory_conclusions.md`.
 - `–` (en dash) is a range of statement IDs: `core.X7–core.X18`.
 
@@ -534,8 +537,8 @@ Read: "In run `M_noCaps`: no handler source is supplied; there is a state by whi
 state by which the server has started." The `.check` names the acceptance test that observes this run.
 
 `[ground]` marks an Observation about named things, such as a run, a module or a JAR, rather than a general `∀`
-statement. For example, `prod.O22  [ground]  Dep(mAccBrokenDw,mDw)` is about two modules. No file defines the tag;
-this is observed usage.
+statement. For example, `prod.O22  [ground]  Dep(mAccBrokenDw,mDw)` is about two modules.
+[Reading conventions](theory.md#reading-conventions) in `docs/theory.md` defines the tag.
 
 ### 5.3 How runs are mapped
 
@@ -587,12 +590,10 @@ The header of `docs/theory_conclusions.md` defines each value. The tables list t
 | Conformance | Formula | Plain words | Real Conclusion |
 |---|---|---|---|
 | CONFIRMED | `Obs ⊢ φ` | The Observations prove the claim. | `D20`, through the code-read Observation `spring.O10` |
-| CONFIRMED UNDER Δ_M | see note | The Observations, together with the assumptions Δ_M stated in `.delta_m`, prove the claim. | `D27` (Δ_M: no microlith has both hosts) |
+| CONFIRMED UNDER Δ_M | `Obs ∪ Δ_M ⊢ φ` | The Observations, together with the assumptions Δ_M stated in `.delta_m`, prove the claim. | `D27` (Δ_M: no microlith has both hosts) |
 | REFUTED | `Obs ∪ {φ} ⊢ ⊥` | The Observations contradict the claim. | `D4`, with `.core  φ, core.O1` |
 | OPEN | none | Neither confirmed nor refuted. | `D10.G4` |
 | N/A | none | The claim is outside the Observations' vocabulary. | `D10.P2` |
-
-Note: the file header defines CONFIRMED UNDER Δ_M by name only. It gives no formula.
 
 `D20` claims: an aborted Spring-hosted startup with no supplied source also closes the capabilities JAR loader. `D4`
 claims: two capabilities with one name and different versions can coexist in one microlith; the theory proves this
@@ -656,7 +657,7 @@ line stands for twelve formulas, one per exported axiom: `core.A7`, `core.A10`, 
 prod.G18  [FOL]  ∀m,m'. SameJarsAndConfig(m,m') ∧ DropwizardBased(m) ∧ SpringBased(m') → ⋀_{k ∈ {8..17, 19..24}} (ψ_k(m) ∧ ψ_k(m'))
 ```
 
-The prose above the Goals defines ψ_k: "ψ_k(x) in prod.G18 is the matrix of Goal k with m := x". `prod.G18.gloss`
+The prose above the Goals defines ψ_k: "ψ_k(x) in prod.G18 is Goal k with m := x". `prod.G18.gloss`
 reads ψ_k(x) as Goal k holding at the one microlith x. Read: "For all microliths m and m': if m and m' host the same
 unmodified JARs with the same aspects configuration, m is Dropwizard-based and m' is Spring-based, then each of Goals 8
 to 17 and 19 to 24 holds at m and at m'." The `⋀` expands to sixteen parts, one per Goal number.
@@ -668,13 +669,13 @@ never occur inside an axiom or a Goal.
 
 ## 7. Grouping and scope
 
-The theory files do not state an operator precedence. Every formula in them reads correctly under these rules, which
-are the usual ones in logic. This is observed usage.
+[Reading conventions](theory.md#reading-conventions) in `docs/theory.md` states the operator precedence and
+quantifier scope. They are the usual rules in logic:
 
 1. Parentheses group first.
 2. `¬` applies to the smallest thing right after it: `¬Skipped(c)`, or `¬(…)`, or `¬∃x. …`.
 3. `∧` and `∨` group before `→` and `↔`.
-4. A quantifier's formula runs to the end of the enclosing parentheses, or to the end of the line.
+4. A quantifier's formula runs to the end of the enclosing parentheses, or to the end of the formula.
 
 The files add parentheses wherever `∧` and `∨` mix at one level, and wherever `→` and `↔` mix at one level.
 
@@ -693,8 +694,8 @@ A trailing comma clause is not part of the formula. In `core.V37` (4.16), the fo
 P ∈ F". The clause says which P the definition covers.
 
 Free variables. A Transformation names its variables in the step itself, as in `core.T4` (4.15). Read it for every
-`s`, `s'` and `e`. A Scenario's variables (`s0`, `s1`, `j1`) name the states and things of one example run; the files
-state no rule for them, and this reading is observed usage. Every axiom and Goal quantifies its variables explicitly.
+`s`, `s'` and `e`. A Scenario's variables (`s0`, `s1`, `j1`) name the states and things of one example run, as
+[Reading conventions](theory.md#reading-conventions) states. Every axiom and Goal quantifies its variables explicitly.
 `dw.V25` and `spring.V20` define `KeepsDw(s,s')` and `KeepsSpring(s,s')` with `s` and `s'` free; read them for every
 `s` and `s'`.
 
@@ -707,12 +708,12 @@ the formula.
 |---|---|
 | `[FOL]` | First-order logic (§6.1). |
 | `[TC]` | Uses `R*` or `R⁺` (§6.2). |
-| `[closed-world]` | Observed usage: the axiom lists every possibility. `core.A25.gloss` says a core step is one of the seven Transformations "and nothing else". No file defines the tag. |
+| `[closed-world]` | The axiom lists every possibility. `core.A25.gloss` says a core step is one of the seven Transformations "and nothing else". [Reading conventions](theory.md#reading-conventions) defines the tag. |
 | `[HS1]`, `[HS2]` | Holds only under that host-specific choice. `HS1`: one remote list is one handler source. `HS2`: each remote declaration is one handler source. See `docs/theory.md` §7. |
-| `[ground]` | Observed usage: an Observation about named things, such as a run, a module or a JAR, rather than a general `∀` statement (§5.2). No file defines the tag. |
+| `[ground]` | An Observation about named things, such as a run, a module or a JAR, rather than a general `∀` statement (§5.2). [Reading conventions](theory.md#reading-conventions) defines the tag. |
 | `[∀ code-read]` | An Observation of a general fact read from the code. It starts with `∀`. |
-| `[evidence-only]` | Observed usage in `prod.U3`, `accp.U6` and `accp.X4`: an import or export read as evidence only. No file defines the tag. |
-| `[test-scope, evidence-only]` | Observed usage in `acc.U1`–`acc.U6`: an import through a test-scope Maven dependency, read as evidence only. No file defines the tag. |
+| `[evidence-only]` | Used in `prod.U3`, `accp.U6` and `accp.X4`: an import or export read as evidence only. [Reading conventions](theory.md#reading-conventions) defines the tag. |
+| `[test-scope, evidence-only]` | Used in `acc.U1`–`acc.U6`: an import through a test-scope Maven dependency, read as evidence only. [Reading conventions](theory.md#reading-conventions) defines the tag. |
 
 ## 9. A method for reading any formula
 

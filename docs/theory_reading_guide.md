@@ -54,7 +54,8 @@ the business vocabulary, and "Bridge definitions" links that vocabulary to the s
 
 ## Statement IDs
 
-Every line inside a fenced `text` block is a statement or a sub-line of one. Prose between blocks explains them.
+Every non-blank line inside a fenced `text` block is a statement or a sub-line of one. A blank line may separate two
+statements, but not a statement from its sub-lines. Prose between blocks explains them.
 
 A statement ID has the form `<ctx>.<kind><n>`, for example `core.A1`:
 
