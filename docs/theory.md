@@ -122,8 +122,8 @@ prod.V23  sort Capability
 prod.V23.gloss  a capability, identified by its capability name
 prod.V23.origin  docs/business_use_cases.md "all local and remote capabilities are registered"
 prod.V24  sort CapabilitiesJar
-prod.V24.gloss  a capabilities JAR
-prod.V24.origin  docs/business_use_cases.md "a capabilities JAR supplied to the microlith contributes no capability"
+prod.V24.gloss  a JAR supplied to a microlith; it may contribute capabilities, interceptors, both or neither; the symbol name awaits the docs/domain_spec.md term for such a JAR
+prod.V24.origin  docs/business_use_cases.md "a JAR supplied to the microlith"
 prod.V25  sort Execution
 prod.V25.gloss  a handler execution
 prod.V25.origin  docs/business_use_cases.md "in-flight handler executions"
@@ -155,14 +155,14 @@ prod.V34  pred CannotLoadOrCreate ⊆ Microlith × Capability
 prod.V34.gloss  c is a hosted capability of microlith m that cannot be loaded or created
 prod.V34.origin  docs/business_use_cases.md "a hosted capability cannot be loaded or created"
 prod.V35  pred JarSupplied ⊆ Microlith × CapabilitiesJar
-prod.V35.gloss  capabilities JAR j is supplied to microlith m
-prod.V35.origin  docs/business_use_cases.md "the microlith is supplied no capabilities JAR and no remote capability"; "a capabilities JAR supplied to the microlith"
+prod.V35.gloss  JAR j is supplied to microlith m
+prod.V35.origin  docs/business_use_cases.md "the microlith is supplied no JAR that contributes a capability and no remote capability"; "a JAR supplied to the microlith"
 prod.V36  pred RemoteSupplied ⊆ Microlith × Capability
 prod.V36.gloss  capability c is supplied to microlith m as a remote capability
-prod.V36.origin  docs/business_use_cases.md "the microlith is supplied no capabilities JAR and no remote capability"
+prod.V36.origin  docs/business_use_cases.md "the microlith is supplied no JAR that contributes a capability and no remote capability"
 prod.V37  pred JarContributes ⊆ Microlith × CapabilitiesJar × Capability
-prod.V37.gloss  in microlith m, capabilities JAR j contributes capability c
-prod.V37.origin  docs/business_use_cases.md "contributes no capability"
+prod.V37.gloss  in microlith m, JAR j contributes capability c
+prod.V37.origin  docs/business_use_cases.md "a JAR that contributes a capability"; "contributes neither a capability nor an interceptor"
 prod.V38  pred DuplicateNames ⊆ Microlith
 prod.V38.gloss  microlith m has duplicate capability names
 prod.V38.origin  docs/business_use_cases.md "one with duplicate capability names"
@@ -228,6 +228,196 @@ prod.V51.origin  method: abbreviation for the guard of a bridge whose symbols bo
 prod.V52  def ∀m,s. SpringFreshStart(m,s) ↔ ¬(∃c. Discovered[m](s,c)) ∧ ¬(∃h. Instantiated[m](s,h)) ∧ ¬(∃n,h. Bound[m](s,n,h)) ∧ ¬(∃l,j. CreatedFor[m](s,l,j)) ∧ ¬(∃l. Closed[m](s,l)) ∧ ¬(∃n,h. Registered[m](s,n,h)) ∧ ¬(∃e. InFlight[m](s,e)) ∧ ¬GraceElapsed[m](s) ∧ ¬RouterClosed[m](s) ∧ ¬LoaderClosed[m](s) ∧ ¬Aborted[m](s) ∧ ¬(∃n,h. Merged[m](s,n,h)) ∧ ¬RouterBuilt[m](s) ∧ ¬AssemblyAborted[m](s) ∧ ¬(∃e,r. HttpReplied[m](s,e,r))
 prod.V52.gloss  in s, microlith m holds no fact of any exported core or spring fluent; prod.V47 without its ServerStarted clause, a dw-only fluent (prod.M36); at a Dropwizard-hosted m the two coincide, since ¬RouterBuilt excludes ServerStarted (dw.A14); ShutdownInterrupted is not exported (core.X3) and stays free
 prod.V52.origin  method: a startup begins in a fresh run of the host process; docs/architecture.md §4 "The process starts"
+```
+
+### Business signature (Goals: interceptors)
+
+Every symbol below is uninterpreted in Goals; no bridge names it.
+
+```text
+prod.V53  sort Interceptor
+prod.V53.gloss  an interceptor contributed by a JAR
+prod.V53.origin  docs/business_use_cases.md "a JAR that contributes interceptors"
+prod.V54  sort InterceptorName
+prod.V54.gloss  an interceptor name
+prod.V54.origin  docs/business_use_cases.md "under its interceptor name"
+prod.V55  func iname : Interceptor → InterceptorName
+prod.V55.gloss  the interceptor name of interceptor i; two interceptors may share one
+prod.V55.origin  docs/business_use_cases.md "two contributed interceptors have the same interceptor name"
+prod.V56  pred JarContributesInterceptor ⊆ Microlith × CapabilitiesJar × Interceptor
+prod.V56.gloss  in microlith m, JAR j contributes interceptor i
+prod.V56.origin  docs/business_use_cases.md "contributes neither a capability nor an interceptor"; "a supplied JAR contributes an interceptor"
+prod.V57  def ∀m,i. HasInterceptor(m,i) ↔ ∃j. JarSupplied(m,j) ∧ JarContributesInterceptor(m,j,i)
+prod.V57.gloss  interceptor i is contributed by a JAR supplied to microlith m
+prod.V57.origin  docs/business_use_cases.md "an interceptor name that no supplied JAR contributes"; "two contributed interceptors have the same interceptor name"
+prod.V58  pred AbortsForNoCapability ⊆ Microlith × CapabilitiesJar
+prod.V58.gloss  the startup of microlith m aborts because JAR j contributes no capability; it names one reason, not whether startup aborts
+prod.V58.origin  docs/business_use_cases.md "startup does not abort because that JAR contributes no capability"
+prod.V59  pred AvailableUnder ⊆ Microlith × Interceptor × InterceptorName
+prod.V59.gloss  interceptor i is available to the aspects configuration of microlith m under name n
+prod.V59.origin  docs/business_use_cases.md "is available to the aspects configuration under its interceptor name"
+prod.V60  sort Dependency
+prod.V60.gloss  one copy of a library at one version, carried by a JAR or present in the host application
+prod.V60.origin  docs/business_use_cases.md "carries its own dependencies"
+prod.V61  pred Carries ⊆ CapabilitiesJar × Dependency
+prod.V61.gloss  JAR j carries dependency d
+prod.V61.origin  docs/business_use_cases.md "carries its own dependencies"
+prod.V62  pred OtherVersion ⊆ Dependency × Dependency
+prod.V62.gloss  d' is another version of the library of d
+prod.V62.origin  docs/business_use_cases.md "other versions of them"
+prod.V63  pred ResolvesTo ⊆ Microlith × Interceptor × Dependency
+prod.V63.gloss  in microlith m, interceptor i uses dependency d for the library of d
+prod.V63.origin  docs/business_use_cases.md "its interceptors use the dependencies it carries"
+prod.V64  pred VisibleToCapability ⊆ Microlith × Dependency × Capability
+prod.V64.gloss  in microlith m, dependency d is visible to capability c
+prod.V64.origin  docs/business_use_cases.md "its dependencies are not visible to the capabilities and interceptors of other JARs"
+prod.V65  pred VisibleToInterceptor ⊆ Microlith × Dependency × Interceptor
+prod.V65.gloss  in microlith m, dependency d is visible to interceptor i
+prod.V65.origin  docs/business_use_cases.md "its dependencies are not visible to the capabilities and interceptors of other JARs"; "theirs are not visible to its interceptors"
+prod.V66  pred AspectAt ⊆ Microlith × ℕ
+prod.V66.gloss  the aspects configuration of microlith m declares an aspect at position p; an aspect is identified by its position, so the declared order is < on ℕ, read as the standard naturals
+prod.V66.origin  docs/business_use_cases.md "the first aspect, in declared order"
+prod.V67  pred Matches ⊆ Microlith × ℕ × Capability
+prod.V67.gloss  in microlith m, the capability-name pattern of the aspect at position p matches the whole name of capability c; the capability version plays no part
+prod.V67.origin  docs/business_use_cases.md "whose capability-name pattern matches the capability's whole name"
+prod.V68  pred Lists ⊆ Microlith × ℕ × InterceptorName
+prod.V68.gloss  in microlith m, the aspect at position p lists interceptor name n
+prod.V68.origin  docs/business_use_cases.md "an aspect lists an interceptor name"
+prod.V69  pred ListedBefore ⊆ Microlith × ℕ × InterceptorName × InterceptorName
+prod.V69.gloss  in microlith m, the aspect at position p lists n1 before n2
+prod.V69.origin  docs/business_use_cases.md "act on the invocation in listed order"
+prod.V70  def ∀m,p,c. FirstMatching(m,p,c) ↔ AspectAt(m,p) ∧ Matches(m,p,c) ∧ ¬∃q. q < p ∧ AspectAt(m,q) ∧ Matches(m,q,c)
+prod.V70.gloss  the aspect at position p is the first aspect of microlith m, in declared order, whose capability-name pattern matches the whole name of c; at most one p satisfies it, and one does when some aspect matches c
+prod.V70.origin  docs/business_use_cases.md "the first aspect, in declared order, whose capability-name pattern matches the capability's whole name"
+prod.V71  def ∀m,p,i. AspectInterceptor(m,p,i) ↔ HasInterceptor(m,i) ∧ Lists(m,p,iname(i))
+prod.V71.gloss  interceptor i of microlith m is one of those listed by the aspect at position p
+prod.V71.origin  docs/business_use_cases.md "exactly those listed by the first aspect"
+prod.V72  pred Hosts ⊆ Microlith × Capability
+prod.V72.gloss  microlith m hosts capability c; the built-in healthcheck is a hosted capability
+prod.V72.origin  docs/business_use_cases.md "Given a capability the microlith hosts"
+prod.V73  sort Invocation
+prod.V73.gloss  one invocation of a hosted capability; a forwarding to a remote capability is not an invocation (prod.V89)
+prod.V73.origin  docs/business_use_cases.md "the interceptors that apply to that invocation"
+prod.V74  pred Invokes ⊆ Microlith × Invocation × Capability
+prod.V74.gloss  k is an invocation of capability c hosted by microlith m
+prod.V74.origin  docs/business_use_cases.md "when it is invoked"
+prod.V75  pred OverHttp ⊆ Invocation
+prod.V75.gloss  the event of invocation k is received over HTTP
+prod.V75.origin  docs/business_use_cases.md "invoked by an event received over HTTP"
+prod.V76  pred ByHostedCapability ⊆ Microlith × Invocation
+prod.V76.gloss  the event of invocation k is dispatched by another capability that microlith m hosts
+prod.V76.origin  docs/business_use_cases.md "dispatched to it by another hosted capability"
+prod.V77  pred Forwards ⊆ Microlith × Forwarding × Capability
+prod.V77.gloss  in forwarding f, microlith m forwards an event to remote capability c
+prod.V77.origin  docs/business_use_cases.md "when the microlith forwards an event to it"
+prod.V78  pred Applies ⊆ Microlith × Interceptor × Invocation
+prod.V78.gloss  in microlith m, interceptor i applies to invocation k: the aspects configuration selects it for k; whether i acts on k is prod.V90
+prod.V78.origin  docs/business_use_cases.md "the interceptors that apply to that invocation"; "no interceptor applies to that invocation"
+prod.V79  pred EventBefore ⊆ Microlith × Invocation × Interceptor × Interceptor
+prod.V79.gloss  in invocation k of microlith m, i1 acts on the event before i2
+prod.V79.origin  docs/business_use_cases.md "the first listed acts first on the event"
+prod.V80  pred ResultBefore ⊆ Microlith × Invocation × Interceptor × Interceptor
+prod.V80.gloss  in invocation k of microlith m, i1 acts on the result before i2
+prod.V80.origin  docs/business_use_cases.md "last on the result"
+prod.V81  pred ConfigEditedOnly ⊆ Microlith
+prod.V81.gloss  since the previous start of microlith m, its aspects configuration was edited and nothing else changed: no Java code, no JAR, no host application
+prod.V81.origin  docs/business_use_cases.md "whose aspects configuration was edited and nothing else was changed"
+prod.V82  pred AbortNames ⊆ Microlith × InterceptorName
+prod.V82.gloss  the startup of microlith m aborts with a message naming interceptor name n
+prod.V82.origin  docs/business_use_cases.md "startup aborts with a message naming that interceptor name"
+prod.V83  pred InterceptorCannotLoadOrCreate ⊆ Microlith × Interceptor
+prod.V83.gloss  interceptor i of microlith m cannot be loaded or created
+prod.V83.origin  docs/business_use_cases.md "an interceptor that cannot be loaded or created"
+prod.V84  pred WarnsNaming ⊆ Microlith × InterceptorName
+prod.V84.gloss  microlith m reports a warning naming interceptor name n
+prod.V84.origin  docs/business_use_cases.md "a warning naming its interceptor name is reported"
+prod.V85  pred AbortsForUnlisted ⊆ Microlith × Interceptor
+prod.V85.gloss  the startup of microlith m aborts because no aspect lists interceptor i; it names one reason, not whether startup aborts
+prod.V85.origin  docs/business_use_cases.md "startup does not abort because no aspect lists it"
+prod.V86  pred DropwizardBased ⊆ Microlith
+prod.V86.gloss  microlith m is Dropwizard-based
+prod.V86.origin  docs/business_use_cases.md "a Dropwizard-based"
+prod.V87  pred SpringBased ⊆ Microlith
+prod.V87.gloss  microlith m is Spring-based
+prod.V87.origin  docs/business_use_cases.md "a Spring-based microlith"
+prod.V88  pred SameJarsAndConfig ⊆ Microlith × Microlith
+prod.V88.gloss  microliths m and m' host the same unmodified JARs with the same aspects configuration
+prod.V88.origin  docs/business_use_cases.md "the same unmodified JARs and the same aspects configuration"
+prod.V89  sort Forwarding
+prod.V89.gloss  one forwarding of an event by a microlith to a remote capability
+prod.V89.origin  docs/business_use_cases.md "when the microlith forwards an event to it"
+prod.V90  pred ActsOn ⊆ Microlith × Interceptor × Invocation
+prod.V90.gloss  in microlith m, interceptor i acts on the event or on the result of invocation k
+prod.V90.origin  docs/business_use_cases.md "those interceptors act on the invocation in listed order"
+prod.V91  pred ActsOnForwarded ⊆ Microlith × Interceptor × Forwarding
+prod.V91.gloss  in microlith m, interceptor i acts on the event of forwarding f or on its result
+prod.V91.origin  docs/business_use_cases.md "acts on the forwarded event or on its result"
+prod.V92  pred Ends ⊆ Microlith × Interceptor × Invocation
+prod.V92.gloss  in microlith m, interceptor i ends invocation k without passing the event on
+prod.V92.origin  docs/business_use_cases.md "If one of them ends the invocation without passing the event on"
+prod.V93  pred CapabilityActs ⊆ Microlith × Invocation
+prod.V93.gloss  in microlith m, the invoked capability acts on invocation k
+prod.V93.origin  docs/business_use_cases.md "nor the capability acts on that invocation"; "when the capability acts on it"
+prod.V94  pred IsFailure ⊆ Result
+prod.V94.gloss  result r is a failure; a result that is not a failure is a success; no Goal uses it yet
+prod.V94.origin  docs/business_use_cases.md "a success or a failure"
+prod.V95  func reaching : Microlith × Invocation × Interceptor → Result
+prod.V95.gloss  the result, a success or a failure, as it reaches interceptor i in invocation k of microlith m; as a function it is one result per interceptor and invocation
+prod.V95.origin  docs/business_use_cases.md "each acts on the result as it reaches it"
+prod.V96  pred InterceptorFails ⊆ Microlith × Interceptor × Invocation
+prod.V96.gloss  in microlith m, interceptor i fails while acting on invocation k
+prod.V96.origin  docs/business_use_cases.md "when one of them fails"
+prod.V97  pred TreatedAsCapabilityFailure ⊆ Microlith × Invocation
+prod.V97.gloss  in microlith m, the failure of an interceptor acting on invocation k is treated as a capability failure would be
+prod.V97.origin  docs/business_use_cases.md "that failure is treated as a capability failure would be"
+prod.V98  pred ConfigSupplied ⊆ Microlith
+prod.V98.gloss  an aspects configuration is supplied to microlith m
+prod.V98.origin  docs/business_use_cases.md "a microlith supplied no aspects configuration"
+prod.V99  pred AbortsForNoConfig ⊆ Microlith
+prod.V99.gloss  the startup of microlith m aborts because no aspects configuration is supplied; it names one reason, not whether startup aborts
+prod.V99.origin  docs/business_use_cases.md "startup does not abort because no aspects configuration is supplied"
+prod.V100  pred ConfigUnreadable ⊆ Microlith
+prod.V100.gloss  the aspects configuration supplied to microlith m cannot be read
+prod.V100.origin  docs/business_use_cases.md "an aspects configuration that cannot be read"
+prod.V101  pred ConfigMalformed ⊆ Microlith
+prod.V101.gloss  the aspects configuration supplied to microlith m is malformed
+prod.V101.origin  docs/business_use_cases.md "is malformed"
+prod.V102  pred HasInvalidPattern ⊆ Microlith
+prod.V102.gloss  the aspects configuration supplied to microlith m has an invalid capability-name pattern
+prod.V102.origin  docs/business_use_cases.md "has an invalid capability-name pattern"
+prod.V103  pred AbortStatesReason ⊆ Microlith
+prod.V103.gloss  the startup of microlith m aborts with a message stating the reason
+prod.V103.origin  docs/business_use_cases.md "startup aborts with a message stating the reason"
+prod.V104  pred ListsTwice ⊆ Microlith × ℕ × InterceptorName
+prod.V104.gloss  in microlith m, the aspect at position p lists interceptor name n twice
+prod.V104.origin  docs/business_use_cases.md "an aspect lists the same interceptor name twice"
+prod.V105  pred FailsOnEvent ⊆ Microlith × Interceptor × Invocation
+prod.V105.gloss  in microlith m, interceptor i fails while acting on the event of invocation k, before the event reaches the interceptors listed after it or the capability
+prod.V105.origin  docs/business_use_cases.md "fails while acting on the event"
+prod.V106  func returns : Microlith × Invocation × Interceptor → Result
+prod.V106.gloss  the result interceptor i passes outward in invocation k of microlith m: the result of an i that ends k, the failure of an i that fails, the replacement of an i that replaces, else the result that reached it (prod.V107)
+prod.V106.origin  docs/business_use_cases.md "the result it returns"; "as it reaches each of them"
+prod.V107  def ∀m,i,k. Replaces(m,i,k) ↔ ActsOn(m,i,k) ∧ ¬Ends(m,i,k) ∧ ¬InterceptorFails(m,i,k) ∧ returns(m,k,i) ≠ reaching(m,k,i)
+prod.V107.gloss  acting interceptor i replaces the result it acts on in invocation k, a failure or a success: without ending k or failing, it passes outward a result other than the one that reached it; an interceptor that neither ends, fails nor replaces passes on the result that reached it
+prod.V107.origin  docs/business_use_cases.md "when one of them replaces the result it acts on, a failure or a success"
+prod.V108  pred CallerGetsInterceptedResult ⊆ Microlith × Invocation
+prod.V108.gloss  the caller of invocation k in microlith m receives the result as the intercepted capability returns it: the hosted capability together with the interceptors that apply to k
+prod.V108.origin  docs/business_use_cases.md "the caller receives the result as the intercepted capability returns it"
+prod.V109  sort Result
+prod.V109.gloss  a result of an invocation as it moves along the interceptors: a success or a failure
+prod.V109.origin  docs/business_use_cases.md "each acts on the result as it reaches it"
+prod.V110  func capabilityResult : Microlith × Invocation → Result
+prod.V110.gloss  the capability's result in invocation k of microlith m, a success or a failure, when the capability acts on k
+prod.V110.origin  docs/business_use_cases.md "the capability's result, a success or a failure, is the result those interceptors act on, as it reaches each of them"
+prod.V111  func failureOf : Microlith × Invocation × Interceptor → Result
+prod.V111.gloss  the failure of interceptor i in invocation k of microlith m
+prod.V111.origin  docs/business_use_cases.md "when one of them fails"; "that failure is treated as a capability failure would be"
+prod.V112  def ∀m,p,k,i',i. NextOuter(m,p,k,i',i) ↔ AspectInterceptor(m,p,i') ∧ AspectInterceptor(m,p,i) ∧ ActsOn(m,i',k) ∧ ActsOn(m,i,k) ∧ ListedBefore(m,p,iname(i'),iname(i)) ∧ ¬∃i2. AspectInterceptor(m,p,i2) ∧ ActsOn(m,i2,k) ∧ ListedBefore(m,p,iname(i'),iname(i2)) ∧ ListedBefore(m,p,iname(i2),iname(i))
+prod.V112.gloss  among the interceptors of aspect p acting on invocation k, i' is the nearest listed before i: the result i passes outward reaches i' next
+prod.V112.origin  docs/business_use_cases.md "as it reaches each of them"
+prod.V113  def ∀m,p,k,i. Innermost(m,p,k,i) ↔ AspectInterceptor(m,p,i) ∧ ActsOn(m,i,k) ∧ ¬∃i2. AspectInterceptor(m,p,i2) ∧ ActsOn(m,i2,k) ∧ ListedBefore(m,p,iname(i),iname(i2))
+prod.V113.gloss  i is the last listed interceptor of aspect p acting on invocation k, the first to act on the result
+prod.V113.origin  docs/business_use_cases.md "the first listed acts first on the event and last on the result"
 ```
 
 ## 3. Axioms
@@ -478,7 +668,7 @@ prod.M9  bridge  sort Capability ↦ Name
 prod.M9.gloss  A business AC names a capability by its name; the spec identity of a capability is its name and version (prod.V49, related to Declares by prod.M3).
 prod.M9.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "duplicate capability names across sources, including the healthcheck"
 prod.M10  bridge  sort CapabilitiesJar ↦ Jar
-prod.M10.gloss  A business capabilities JAR is a core capabilities JAR.
+prod.M10.gloss  A business JAR is a core Jar. No spec fixes whether a JAR that contributes only interceptors is supplied as a core Jar.
 prod.M10.origin  docs/architecture.md §4 "Use Case: Bootstrap Microlith"; "capabilities JARs are loaded and their capabilities created"
 prod.M11  bridge  sort Execution ↦ Event
 prod.M11.gloss  A handler execution is identified by the event it executes.
@@ -624,23 +814,27 @@ prod.G3  [FOL]  ∀m,x,y,c. x ≠ y ∧ SourceDeclares(m,x,c) ∧ SourceDeclares
 prod.G3.gloss  A microlith in which two handler sources declare the same capability aborts at startup.
 prod.G3.origin  docs/business_use_cases.md "Given two handler sources declare the same capability name, when the microlith starts, then the conflict is detected before the router is built and startup aborts."
 prod.G3.omits  "the conflict is detected before the router is built": detection and the router are mechanism
-prod.G4  [FOL]  ∀m. ¬(∃j. JarSupplied(m,j)) ∧ ¬(∃c. RemoteSupplied(m,c)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
-prod.G4.gloss  A microlith supplied no capabilities JAR and no remote capability aborts at startup and exits without accepting requests.
-prod.G4.origin  docs/business_use_cases.md "Given the microlith is supplied no capabilities JAR and no remote capability, when the microlith starts, then startup aborts and the process exits without accepting requests."
+prod.G4  [FOL]  ∀m. ¬(∃j,c. JarSupplied(m,j) ∧ JarContributes(m,j,c)) ∧ ¬(∃c. RemoteSupplied(m,c)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+prod.G4.gloss  A microlith supplied no JAR that contributes a capability, and no remote capability, aborts at startup and exits without accepting requests; this includes a microlith whose supplied JARs contribute only interceptors.
+prod.G4.origin  docs/business_use_cases.md "Given the microlith is supplied no JAR that contributes a capability and no remote capability, when the microlith starts, then startup aborts and the process exits without accepting requests."
 prod.G4.omits  none
-prod.G5  [FOL]  ∀m,j. JarSupplied(m,j) ∧ ¬(∃c. JarContributes(m,j,c)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
-prod.G5.gloss  A microlith supplied a capabilities JAR that contributes no capability aborts at startup and exits without accepting requests.
-prod.G5.origin  docs/business_use_cases.md "Given a capabilities JAR supplied to the microlith contributes no capability, when the microlith starts, then startup aborts and the process exits without accepting requests."
+prod.G5  [FOL]  ∀m,j. JarSupplied(m,j) ∧ ¬(∃c. JarContributes(m,j,c)) ∧ ¬(∃i. JarContributesInterceptor(m,j,i)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+prod.G5.gloss  A microlith supplied a JAR that contributes neither a capability nor an interceptor aborts at startup and exits without accepting requests.
+prod.G5.origin  docs/business_use_cases.md "Given a JAR supplied to the microlith contributes neither a capability nor an interceptor, when the microlith starts, then startup aborts and the process exits without accepting requests."
 prod.G5.omits  none
 prod.G6  [FOL]  ∀m. Running(m) ∧ StopSignal(m) → Stops(m) ∧ (∀x. InFlightAtStop(m,x) → GivenGrace(m,x))
 prod.G6.gloss  A running microlith that receives a stop signal stops, and gives each in-flight handler execution the shutdown grace period to complete first.
 prod.G6.origin  docs/business_use_cases.md "Given a running microlith, when it receives a stop signal, then in-flight handler executions are given the shutdown grace period to complete before the microlith stops."
 prod.G6.omits  none
+prod.G7  [FOL]  ∀m,j. JarSupplied(m,j) ∧ (∃i. JarContributesInterceptor(m,j,i)) ∧ ¬(∃c. JarContributes(m,j,c)) ∧ Starts(m) → ¬AbortsForNoCapability(m,j)
+prod.G7.gloss  A JAR that contributes interceptors and no capability gives startup no reason to abort for its lack of a capability. The Goal says nothing about other reasons: prod.G4 still aborts a microlith whose supplied JARs contribute only interceptors and that has no remote capability.
+prod.G7.origin  docs/business_use_cases.md "Given a JAR supplied to the microlith contributes interceptors and no capability, when the microlith starts, then startup does not abort because that JAR contributes no capability."
+prod.G7.omits  none
 prod.W1  Value: a misconfigured microlith fails fast at startup without accepting requests; capabilities become available or unavailable without half-initialized state; in-flight work gets the shutdown grace period when the microlith stops.
-prod.W1.origin  docs/business_use_cases.md "so that a misconfigured microlith — one supplied neither a capabilities JAR nor a remote capability, one supplied a capabilities JAR that contributes no capability, one with duplicate capability names, or one with a capability that cannot be loaded or created — fails fast at startup without accepting requests; capabilities become available/unavailable without half-initialized state; and in-flight work is given the shutdown grace period to complete when the microlith stops."
-prod.P1  [FOL]  ∀m. Starts(m) ∧ ((¬(∃j. JarSupplied(m,j)) ∧ ¬(∃c. RemoteSupplied(m,c))) ∨ (∃j. JarSupplied(m,j) ∧ ¬∃c. JarContributes(m,j,c)) ∨ DuplicateNames(m) ∨ (∃c. CannotLoadOrCreate(m,c))) → Aborts(m) ∧ ¬AcceptsRequests(m)
+prod.W1.origin  docs/business_use_cases.md "so that a misconfigured microlith — one supplied neither a JAR that contributes a capability nor a remote capability, one supplied a JAR that contributes neither a capability nor an interceptor, one with duplicate capability names, or one with a capability that cannot be loaded or created — fails fast at startup without accepting requests; capabilities become available/unavailable without half-initialized state; and in-flight work is given the shutdown grace period to complete when the microlith stops."
+prod.P1  [FOL]  ∀m. Starts(m) ∧ ((¬(∃j,c. JarSupplied(m,j) ∧ JarContributes(m,j,c)) ∧ ¬(∃c. RemoteSupplied(m,c))) ∨ (∃j. JarSupplied(m,j) ∧ ¬(∃c. JarContributes(m,j,c)) ∧ ¬(∃i. JarContributesInterceptor(m,j,i))) ∨ DuplicateNames(m) ∨ (∃c. CannotLoadOrCreate(m,c))) → Aborts(m) ∧ ¬AcceptsRequests(m)
 prod.P1.gloss  A microlith misconfigured in any of the four listed ways aborts at startup and never accepts requests. "Fails fast" reads as: fails at startup, before accepting requests; it promises no latency.
-prod.P1.origin  docs/business_use_cases.md "a misconfigured microlith — one supplied neither a capabilities JAR nor a remote capability, one supplied a capabilities JAR that contributes no capability, one with duplicate capability names, or one with a capability that cannot be loaded or created — fails fast at startup without accepting requests"
+prod.P1.origin  docs/business_use_cases.md "a misconfigured microlith — one supplied neither a JAR that contributes a capability nor a remote capability, one supplied a JAR that contributes neither a capability nor an interceptor, one with duplicate capability names, or one with a capability that cannot be loaded or created — fails fast at startup without accepting requests"
 prod.P2  INEXPRESSIBLE  "capabilities become available/unavailable without half-initialized state"
 prod.P2.gloss  The business signature has no state or time; a half-initialized state is an intermediate state, so no formula over the business signature names it.
 prod.P2.origin  docs/business_use_cases.md "capabilities become available/unavailable without half-initialized state"
@@ -650,4 +844,105 @@ prod.P3.origin  docs/business_use_cases.md "in-flight work is given the shutdown
 prod.P4  UNSOURCED  "eliminate chatty calls"
 prod.P4.gloss  Probe of the Compose use case Value, not a Goal; docs/business_use_cases.md gives no measure of when calls are chatty, so no business symbol for it has an origin.
 prod.P4.origin  docs/business_use_cases.md "Compose a capability that is actually hosted by another microlith, transparently"; "eliminate chatty calls"
+```
+
+### Attach interceptors to capabilities by configuration
+
+prod.K1 is its stakeholder. Each Goal has one microlith variable m; ψ_k(x) in prod.G18 is the matrix of Goal k with m := x.
+
+```text
+prod.G8  [FOL]  ∀m,j,i. JarSupplied(m,j) ∧ JarContributesInterceptor(m,j,i) ∧ Starts(m) → AvailableUnder(m,i,iname(i))
+prod.G8.gloss  When a microlith starts, each interceptor of each supplied JAR is available to its aspects configuration under its interceptor name. The Goal quantifies over every microlith, including one whose host application holds nothing for the interceptor; that carries "without any code, framework setup, or configuration … beyond the JAR's location".
+prod.G8.origin  docs/business_use_cases.md "Given a microlith supplied a JAR that contributes interceptors, when the microlith starts, then each of those interceptors is available to the aspects configuration under its interceptor name, without any code, framework setup, or configuration for it in the host application beyond the JAR's location."
+prod.G8.omits  none
+prod.G9  [FOL]  ∀m,j,i,d. JarSupplied(m,j) ∧ JarContributesInterceptor(m,j,i) ∧ Carries(j,d) → ResolvesTo(m,i,d) ∧ (∀d'. OtherVersion(d',d) → ¬ResolvesTo(m,i,d')) ∧ (∀j',c. j' ≠ j ∧ JarSupplied(m,j') ∧ JarContributes(m,j',c) → ¬VisibleToCapability(m,d,c)) ∧ (∀j',i'. j' ≠ j ∧ JarSupplied(m,j') ∧ JarContributesInterceptor(m,j',i') → ¬VisibleToInterceptor(m,d,i')) ∧ (∀j',d'. j' ≠ j ∧ JarSupplied(m,j') ∧ Carries(j',d') → ¬VisibleToInterceptor(m,d',i))
+prod.G9.gloss  An interceptor uses the dependencies its JAR carries and no other version of them; they are invisible to the capabilities and interceptors of every other supplied JAR, whose dependencies are invisible to it. The quantification over every microlith carries "even where the host application or another JAR has other versions of them".
+prod.G9.origin  docs/business_use_cases.md "Given a JAR that contributes interceptors and carries its own dependencies, when a microlith hosts it alongside other JARs, then its interceptors use the dependencies it carries, even where the host application or another JAR has other versions of them; its dependencies are not visible to the capabilities and interceptors of other JARs, and theirs are not visible to its interceptors."
+prod.G9.omits  "alongside other JARs": the formula does not require another JAR; without one, its isolation conjuncts hold vacuously
+prod.G10  [FOL]  ∀m,c,k. Hosts(m,c) ∧ Invokes(m,k,c) ∧ (OverHttp(k) ∨ ByHostedCapability(m,k)) → (∀p. FirstMatching(m,p,c) → ∀i. Applies(m,i,k) ↔ AspectInterceptor(m,p,i)) ∧ (¬(∃p. AspectAt(m,p) ∧ Matches(m,p,c)) → ∀i. ¬Applies(m,i,k)) ∧ (∀i. ActsOn(m,i,k) → Applies(m,i,k))
+prod.G10.gloss  The interceptors that apply to an invocation of a hosted capability, whose event is received over HTTP or dispatched by another hosted capability, are exactly those listed by the first aspect, in declared order, whose pattern matches the capability's whole name; none apply when no aspect's pattern matches it. Only interceptors that apply act on the invocation.
+prod.G10.origin  docs/business_use_cases.md "Given a capability the microlith hosts, when it is invoked by an event received over HTTP or dispatched to it by another hosted capability, then the interceptors that apply to that invocation are exactly those listed by the first aspect, in declared order, whose capability-name pattern matches the capability's whole name; when no aspect's capability-name pattern matches its whole name, no interceptor applies to that invocation. Only the interceptors that apply to that invocation act on it."
+prod.G10.omits  none
+prod.G11  [FOL]  ∀m,c,f,i. RemoteSupplied(m,c) ∧ Forwards(m,f,c) ∧ HasInterceptor(m,i) → ¬ActsOnForwarded(m,i,f)
+prod.G11.gloss  No interceptor of a microlith acts on an event it forwards to a remote capability, or on its result. The antecedent names no aspect, which carries "whether or not an aspect's capability-name pattern matches".
+prod.G11.origin  docs/business_use_cases.md "Given a remote capability, when the microlith forwards an event to it, then no interceptor of the forwarding microlith acts on the forwarded event or on its result, whether or not an aspect's capability-name pattern matches the remote capability's name."
+prod.G11.omits  none
+prod.G12  [FOL]  ∀m,c,k,p. ConfigEditedOnly(m) ∧ Starts(m) ∧ Hosts(m,c) ∧ Invokes(m,k,c) ∧ FirstMatching(m,p,c) → ∀i. Applies(m,i,k) ↔ AspectInterceptor(m,p,i)
+prod.G12.gloss  After an edit of the aspects configuration alone, the interceptors that apply to each invocation of a hosted capability are those listed by the first aspect of the edited configuration whose pattern matches the capability's whole name.
+prod.G12.origin  docs/business_use_cases.md "Given a microlith whose aspects configuration was edited and nothing else was changed (no Java code, no JAR, and no host application), when the microlith starts, then the interceptors that apply to each invocation of a hosted capability are those listed by the first aspect, in declared order, of the edited aspects configuration whose capability-name pattern matches the capability's whole name."
+prod.G12.omits  none
+prod.G13  [FOL]  ∀m,c,p,k. Hosts(m,c) ∧ FirstMatching(m,p,c) ∧ Invokes(m,k,c) → (∀i. AspectInterceptor(m,p,i) → (ActsOn(m,i,k) ↔ ¬∃i0. AspectInterceptor(m,p,i0) ∧ ListedBefore(m,p,iname(i0),iname(i)) ∧ (Ends(m,i0,k) ∨ FailsOnEvent(m,i0,k)))) ∧ (∀i1,i2. AspectInterceptor(m,p,i1) ∧ AspectInterceptor(m,p,i2) ∧ ListedBefore(m,p,iname(i1),iname(i2)) ∧ ActsOn(m,i1,k) ∧ ActsOn(m,i2,k) → EventBefore(m,k,i1,i2) ∧ ResultBefore(m,k,i2,i1)) ∧ ((∃i. AspectInterceptor(m,p,i) ∧ (Ends(m,i,k) ∨ FailsOnEvent(m,i,k))) → ¬CapabilityActs(m,k)) ∧ (∀i',i. NextOuter(m,p,k,i',i) → reaching(m,k,i') = returns(m,k,i))
+prod.G13.gloss  The interceptors listed by the first matching aspect act on an invocation in listed order: one listed earlier acts on the event earlier and on the result later. Each acts on one result, the one the next interceptor listed after it passes outward; so the result an ending interceptor returns reaches the interceptors listed before it as it reaches each of them. An interceptor that ends the invocation without passing the event on, or fails while acting on the event, stops every interceptor listed after it, and the capability, from acting on it.
+prod.G13.origin  docs/business_use_cases.md "Given a capability the microlith hosts, and the first aspect, in declared order, whose capability-name pattern matches its whole name lists interceptors, when the capability is invoked, then those interceptors act on the invocation in listed order: the first listed acts first on the event and last on the result, and each acts on the result as it reaches it. If one of them ends the invocation without passing the event on, neither the interceptors listed after it nor the capability acts on that invocation, and the result it returns is the result that the interceptors listed before it act on, as it reaches each of them. If one of them fails while acting on the event, neither the interceptors listed after it nor the capability acts on that invocation."
+prod.G13.omits  none
+prod.G14  [FOL]  ∀m,i1,i2. HasInterceptor(m,i1) ∧ HasInterceptor(m,i2) ∧ i1 ≠ i2 ∧ iname(i1) = iname(i2) ∧ Starts(m) → Aborts(m) ∧ AbortNames(m,iname(i1)) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+prod.G14.gloss  A microlith with two contributed interceptors of one interceptor name aborts at startup naming it, and exits without accepting requests.
+prod.G14.origin  docs/business_use_cases.md "Given two contributed interceptors have the same interceptor name, when the microlith starts, then startup aborts with a message naming that interceptor name, and the process exits without accepting requests."
+prod.G14.omits  none
+prod.G15  [FOL]  ∀m,p,n. AspectAt(m,p) ∧ Lists(m,p,n) ∧ ¬(∃i. HasInterceptor(m,i) ∧ iname(i) = n) ∧ Starts(m) → Aborts(m) ∧ AbortNames(m,n) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+prod.G15.gloss  A microlith with an aspect that lists an interceptor name no supplied JAR contributes aborts at startup naming it, and exits without accepting requests.
+prod.G15.origin  docs/business_use_cases.md "Given an aspect lists an interceptor name that no supplied JAR contributes, when the microlith starts, then startup aborts with a message naming that interceptor name, and the process exits without accepting requests."
+prod.G15.omits  none
+prod.G16  [FOL]  ∀m,i. HasInterceptor(m,i) ∧ InterceptorCannotLoadOrCreate(m,i) ∧ Starts(m) → Aborts(m) ∧ AbortStatesReason(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+prod.G16.gloss  A microlith with a contributed interceptor that cannot be loaded or created aborts at startup stating the reason, and exits without accepting requests.
+prod.G16.origin  docs/business_use_cases.md "Given a supplied JAR contributes an interceptor that cannot be loaded or created, when the microlith starts, then startup aborts with a message stating the reason, and the process exits without accepting requests."
+prod.G16.omits  none
+prod.G17  [FOL]  ∀m,i. HasInterceptor(m,i) ∧ ¬(∃p. AspectAt(m,p) ∧ Lists(m,p,iname(i))) ∧ Starts(m) → WarnsNaming(m,iname(i)) ∧ ¬AbortsForUnlisted(m,i)
+prod.G17.gloss  A contributed interceptor that no aspect lists is reported by a warning naming its interceptor name, and gives startup no reason to abort for being unlisted. The Goal says nothing about other reasons.
+prod.G17.origin  docs/business_use_cases.md "Given a supplied JAR contributes an interceptor that no aspect lists, when the microlith starts, then a warning naming its interceptor name is reported, and startup does not abort because no aspect lists it."
+prod.G17.omits  none
+prod.G18  [FOL]  ∀m,m'. SameJarsAndConfig(m,m') ∧ DropwizardBased(m) ∧ SpringBased(m') → ⋀_{k ∈ {8..17, 19..24}} (ψ_k(m) ∧ ψ_k(m'))
+prod.G18.gloss  Scheme reading: each of prod.G8–prod.G17 and prod.G19–prod.G24 holds at a Dropwizard-based and at a Spring-based microlith that host the same JARs and aspects configuration. Those Goals quantify over every microlith, so they entail this Goal; it adds the duty of evidence at both hosts.
+prod.G18.origin  docs/business_use_cases.md "Given the same unmodified JARs and the same aspects configuration, when they are hosted by a Dropwizard-based or by a Spring-based microlith, then each criterion above holds in both."
+prod.G18.omits  none
+prod.G19  [FOL]  ∀m,c,k,p,i. Hosts(m,c) ∧ Invokes(m,k,c) ∧ FirstMatching(m,p,c) ∧ CapabilityActs(m,k) ∧ Innermost(m,p,k,i) → reaching(m,k,i) = capabilityResult(m,k)
+prod.G19.gloss  When the capability acts on an invocation, its result, a success or a failure, is the result that reaches the first interceptor to act on the result; by the chain of prod.G13 it reaches each acting interceptor as passed on by the ones after it. "Those interceptors" are read as those of the first matching aspect, as in prod.G20.
+prod.G19.origin  docs/business_use_cases.md "Given interceptors that act on an invocation of a hosted capability, when the capability acts on it, then the capability's result, a success or a failure, is the result those interceptors act on, as it reaches each of them."
+prod.G19.omits  none
+prod.G20  [FOL]  ∀m,c,k,p,i. Hosts(m,c) ∧ Invokes(m,k,c) ∧ FirstMatching(m,p,c) ∧ AspectInterceptor(m,p,i) ∧ ActsOn(m,i,k) ∧ InterceptorFails(m,i,k) → TreatedAsCapabilityFailure(m,k) ∧ returns(m,k,i) = failureOf(m,k,i) ∧ (∀i'. NextOuter(m,p,k,i',i) → reaching(m,k,i') = failureOf(m,k,i))
+prod.G20.gloss  The failure of an acting interceptor is treated as a capability failure would be: it is the result the interceptor passes outward, so it reaches the nearest interceptor listed before it, and the others as it reaches each of them (prod.G13). "Listed before" is read in the first matching aspect, whose interceptors act by prod.G13.
+prod.G20.origin  docs/business_use_cases.md "Given interceptors that act on an invocation of a hosted capability, when one of them fails, then that failure is treated as a capability failure would be: it is the result that the interceptors listed before it act on, as it reaches each of them."
+prod.G20.omits  none
+prod.G21  [FOL]  ∀m. ¬ConfigSupplied(m) ∧ Starts(m) → ¬AbortsForNoConfig(m) ∧ ¬(∃p. AspectAt(m,p))
+prod.G21.gloss  A microlith supplied no aspects configuration gives startup no reason to abort for that, and has no aspect. Every other Goal reads the aspects configuration through AspectAt, so having no aspect is behaving as if supplied a configuration with no aspect.
+prod.G21.origin  docs/business_use_cases.md "Given a microlith supplied no aspects configuration, when the microlith starts, then startup does not abort because no aspects configuration is supplied, and the microlith behaves as if supplied an aspects configuration with no aspect."
+prod.G21.omits  none
+prod.G22  [FOL]  ∀m. (ConfigUnreadable(m) ∨ ConfigMalformed(m) ∨ HasInvalidPattern(m)) ∧ Starts(m) → Aborts(m) ∧ AbortStatesReason(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+prod.G22.gloss  A microlith whose aspects configuration cannot be read, is malformed or has an invalid capability-name pattern aborts at startup stating the reason, and exits without accepting requests.
+prod.G22.origin  docs/business_use_cases.md "Given an aspects configuration that cannot be read, is malformed, or has an invalid capability-name pattern, when the microlith starts, then startup aborts with a message stating the reason, and the process exits without accepting requests."
+prod.G22.omits  none
+prod.G23  [FOL]  ∀m,p,n. AspectAt(m,p) ∧ ListsTwice(m,p,n) ∧ Starts(m) → Aborts(m) ∧ AbortNames(m,n) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+prod.G23.gloss  A microlith with an aspect that lists one interceptor name twice aborts at startup naming it, and exits without accepting requests.
+prod.G23.origin  docs/business_use_cases.md "Given an aspect lists the same interceptor name twice, when the microlith starts, then startup aborts with a message naming that interceptor name, and the process exits without accepting requests."
+prod.G23.omits  none
+prod.G24  [FOL]  ∀m,c,k,p,i. Hosts(m,c) ∧ Invokes(m,k,c) ∧ FirstMatching(m,p,c) ∧ AspectInterceptor(m,p,i) ∧ Replaces(m,i,k) → (∀i'. NextOuter(m,p,k,i',i) → reaching(m,k,i') = returns(m,k,i)) ∧ CallerGetsInterceptedResult(m,k)
+prod.G24.gloss  When an acting interceptor replaces the result it acts on, a failure or a success, the replacement reaches the nearest interceptor listed before it, and the others as it reaches each of them (prod.G13); the caller receives the result as the intercepted capability returns it. "Listed before" is read in the first matching aspect, as in prod.G20.
+prod.G24.origin  docs/business_use_cases.md "Given interceptors that act on an invocation of a hosted capability, when one of them replaces the result it acts on, a failure or a success, then the replacement is the result that the interceptors listed before it act on, as it reaches each of them, and the caller receives the result as the intercepted capability returns it."
+prod.G24.omits  none
+prod.W2  Value: interceptors become available by supplying their JAR; the aspects configuration chooses which hosted capabilities they apply to and in which order, and once supplied an edit of it alone changes that choice at the next startup; they apply alike whether the event arrives over HTTP or from a hosted caller, never to forwarding; they use their own JAR's isolated dependencies; an unreadable, malformed or invalid aspects configuration, a duplicate, unknown or twice-listed interceptor name, or an unloadable interceptor fails startup fast; an unlisted interceptor is reported.
+prod.W2.origin  docs/business_use_cases.md "so that I can make interceptors available by supplying their JAR alone, and choose which hosted capabilities they apply to, and in which order, through the aspects configuration. Once an aspects configuration is supplied, editing it alone changes that choice at the next startup, with no change to Java code, to any JAR, or to the host application. Interceptors apply to a hosted capability whether its event arrives over HTTP or is dispatched to it by another hosted capability, so its interceptors do not depend on where its caller runs. Forwarding an event to a remote capability applies none of them. Interceptors use the dependencies their JAR carries, isolated from those of other JARs. Startup fails fast without accepting requests when the aspects configuration cannot be read, is malformed, or has an invalid capability-name pattern; when two interceptors share an interceptor name; when an aspect lists an unknown interceptor name or lists one twice; or when an interceptor cannot be loaded or created. An interceptor that no aspect lists is reported."
+prod.P5  [FOL]  ∀m,j,i. JarSupplied(m,j) ∧ JarContributesInterceptor(m,j,i) ∧ Starts(m) → AvailableUnder(m,i,iname(i))
+prod.P5.gloss  Supplying a JAR makes its interceptors available under their names when the microlith starts.
+prod.P5.origin  docs/business_use_cases.md "make interceptors available by supplying their JAR alone"
+prod.P6  [FOL]  ∀m,c,k. Hosts(m,c) ∧ Invokes(m,k,c) ∧ (OverHttp(k) ∨ ByHostedCapability(m,k)) → (∀p. FirstMatching(m,p,c) → (∀i. Applies(m,i,k) ↔ AspectInterceptor(m,p,i)) ∧ (∀i1,i2. AspectInterceptor(m,p,i1) ∧ AspectInterceptor(m,p,i2) ∧ ListedBefore(m,p,iname(i1),iname(i2)) ∧ ActsOn(m,i1,k) ∧ ActsOn(m,i2,k) → EventBefore(m,k,i1,i2) ∧ ResultBefore(m,k,i2,i1))) ∧ (¬(∃p. AspectAt(m,p) ∧ Matches(m,p,c)) → ∀i. ¬Applies(m,i,k)) ∧ (∀i. ActsOn(m,i,k) → Applies(m,i,k))
+prod.P6.gloss  The aspects configuration decides which interceptors apply to each hosted capability, only those act, and in which order they act. The invocations are those whose event is received over HTTP or dispatched by another hosted capability, the two the Value names.
+prod.P6.origin  docs/business_use_cases.md "choose which hosted capabilities they apply to, and in which order, through the aspects configuration"
+prod.P7  [FOL]  ∀m,c,k1,k2,i. Hosts(m,c) ∧ Invokes(m,k1,c) ∧ Invokes(m,k2,c) ∧ (OverHttp(k1) ∨ ByHostedCapability(m,k1)) ∧ (OverHttp(k2) ∨ ByHostedCapability(m,k2)) → (Applies(m,i,k1) ↔ Applies(m,i,k2))
+prod.P7.gloss  Two invocations of one hosted capability get the same interceptors, whether each event is received over HTTP or dispatched by another hosted capability.
+prod.P7.origin  docs/business_use_cases.md "Interceptors apply to a hosted capability whether its event arrives over HTTP or is dispatched to it by another hosted capability, so its interceptors do not depend on where its caller runs."
+prod.P8  [FOL]  ∀m,c,f,i. RemoteSupplied(m,c) ∧ Forwards(m,f,c) ∧ HasInterceptor(m,i) → ¬ActsOnForwarded(m,i,f)
+prod.P8.gloss  No interceptor of a microlith acts on a forwarding to a remote capability. A forwarding is not an invocation (prod.V73), so "applies none" reads as "none acts on it".
+prod.P8.origin  docs/business_use_cases.md "Forwarding an event to a remote capability applies none of them."
+prod.P9  [FOL]  ∀m,j,i,d. JarSupplied(m,j) ∧ JarContributesInterceptor(m,j,i) ∧ Carries(j,d) → ResolvesTo(m,i,d) ∧ (∀d'. OtherVersion(d',d) → ¬ResolvesTo(m,i,d')) ∧ (∀j',c. j' ≠ j ∧ JarSupplied(m,j') ∧ JarContributes(m,j',c) → ¬VisibleToCapability(m,d,c)) ∧ (∀j',i'. j' ≠ j ∧ JarSupplied(m,j') ∧ JarContributesInterceptor(m,j',i') → ¬VisibleToInterceptor(m,d,i')) ∧ (∀j',d'. j' ≠ j ∧ JarSupplied(m,j') ∧ Carries(j',d') → ¬VisibleToInterceptor(m,d',i))
+prod.P9.gloss  Interceptors use their own JAR's dependencies, isolated from the other JARs in both directions.
+prod.P9.origin  docs/business_use_cases.md "Interceptors use the dependencies their JAR carries, isolated from those of other JARs."
+prod.P10  [FOL]  ∀m. Starts(m) ∧ (ConfigUnreadable(m) ∨ ConfigMalformed(m) ∨ HasInvalidPattern(m) ∨ (∃i1,i2. HasInterceptor(m,i1) ∧ HasInterceptor(m,i2) ∧ i1 ≠ i2 ∧ iname(i1) = iname(i2)) ∨ (∃p,n. AspectAt(m,p) ∧ Lists(m,p,n) ∧ ¬∃i. HasInterceptor(m,i) ∧ iname(i) = n) ∨ (∃p,n. AspectAt(m,p) ∧ ListsTwice(m,p,n)) ∨ (∃i. HasInterceptor(m,i) ∧ InterceptorCannotLoadOrCreate(m,i))) → Aborts(m) ∧ ¬AcceptsRequests(m)
+prod.P10.gloss  Each listed aspects-configuration or interceptor fault aborts startup before any request is accepted. "Fails fast" reads as in prod.P1.
+prod.P10.origin  docs/business_use_cases.md "Startup fails fast without accepting requests when the aspects configuration cannot be read, is malformed, or has an invalid capability-name pattern; when two interceptors share an interceptor name; when an aspect lists an unknown interceptor name or lists one twice; or when an interceptor cannot be loaded or created."
+prod.P11  [FOL]  ∀m,i. HasInterceptor(m,i) ∧ ¬(∃p. AspectAt(m,p) ∧ Lists(m,p,iname(i))) ∧ Starts(m) → WarnsNaming(m,iname(i))
+prod.P11.gloss  An interceptor that no aspect lists is reported, by its interceptor name, when the microlith starts.
+prod.P11.origin  docs/business_use_cases.md "An interceptor that no aspect lists is reported."
+prod.P12  [FOL]  ∀m,c,k,p. ConfigSupplied(m) ∧ ConfigEditedOnly(m) ∧ Starts(m) ∧ Hosts(m,c) ∧ Invokes(m,k,c) ∧ FirstMatching(m,p,c) → ∀i. Applies(m,i,k) ↔ AspectInterceptor(m,p,i)
+prod.P12.gloss  Once an aspects configuration is supplied, an edit of it alone decides the interceptors that apply from the next startup on.
+prod.P12.origin  docs/business_use_cases.md "Once an aspects configuration is supplied, editing it alone changes that choice at the next startup, with no change to Java code, to any JAR, or to the host application."
 ```

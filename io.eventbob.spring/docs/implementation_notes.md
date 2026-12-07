@@ -19,7 +19,12 @@
   non-empty: the first statement of `eventBob(...)` throws
   `IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability")`. The check sits
   outside the load-failure wrapping, so its message matches the Dropwizard host's. It reads the inputs, not the
-  handler map, because `healthcheck` is always in the map.
+  handler map, because `healthcheck` is always in the map. "TODO: JARs that contribute only interceptors make the JAR
+  paths non-empty without supplying a capability, so this check must count the capabilities the JARs contribute, not
+  the supplied paths." "TODO: if the check moves after loading, it stays outside the `Handler loading failed:`
+  wrapping; inside it the message would become `Handler loading failed:No capabilities…`, which breaks the exact
+  `hasMessage` checks of `EventBobConfigTest#shouldAbortWhenBothSourcesAreNull` and
+  `#shouldAbortWhenBothSourcesAreEmpty` and parity with the Dropwizard host."
 
 - **Loader bean destroyed after EventBob**: `capabilitiesJarLoader()` is its own `@Bean(destroyMethod = "close")`. The
   `@Bean(destroyMethod = "close") eventBob(...)` factory method takes it as a parameter, so Spring records the
@@ -40,7 +45,8 @@
   map with `healthcheck`, then adds the capabilities JARs' and the remote capabilities. The first duplicate throws
   `IllegalStateException("Duplicate capability: <name> (<source>)")`. `eventBob(...)` wraps every load failure in
   `IllegalStateException("Handler loading failed:...")` with the original cause, which fails the context refresh and
-  prevents application startup.
+  prevents application startup. "TODO: `healthcheck` is a hosted capability that no JAR contributes, so an aspect
+  that matches `healthcheck` must apply its interceptors to the handler seeded here as well."
 
 ### 3 Coding problems
 
