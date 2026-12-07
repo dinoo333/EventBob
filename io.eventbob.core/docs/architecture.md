@@ -3,7 +3,8 @@
 ## 1. High Level Architectural Purpose
 
 This module is the innermost domain layer of EventBob. It defines the event routing abstractions and handler loading
-contracts that every other module depends on, and loads capabilities JARs. It carries no framework dependencies and
+contracts that every other module depends on, and loads capabilities JARs. It also defines the interceptor contract and
+the aspects configuration, and implements the intercepted capability. It carries no framework dependencies and
 establishes no outbound module references; all dependency arrows point inward toward this module.
 
 ---
@@ -25,9 +26,10 @@ graph TD
 
 ### Border: Domain Kernel
 
-The core module is isolated from all infrastructure. It exposes contracts — handler integration interfaces and
-capability declaration markers — and hides all implementations behind factory methods. Infrastructure modules and
-capabilities JARs both depend on this boundary; the boundary never depends on them.
+The core module is isolated from all infrastructure. It exposes contracts — handler integration interfaces, capability
+declaration markers, the interceptor contract and its interceptor-name marker, and the aspects configuration — and
+hides all implementations. Infrastructure modules and capabilities JARs both depend on this boundary; the boundary
+never depends on them.
 
 **Interactors:**
 
@@ -45,16 +47,17 @@ capabilities JARs both depend on this boundary; the boundary never depends on th
       the matching handler on a virtual thread.
     - Flow: an event is received; the router looks up the handler registered under the event's target capability name;
       if no registration exists an error path is taken and a fallback error event is produced; the matched handler is
-      executed on a virtual thread pool; any handler failure is passed to the error callback; the result is returned as
-      an asynchronous future.
+      executed on a virtual thread pool; any handler failure is passed to the error callback and an error event becomes
+      the result; the result is returned as an asynchronous future.
 
 - Interactor: Dispatch Event from Handler
     - Summary: Allows a running handler to send an outbound event to another capability, either asynchronously or
       synchronously.
     - Flow: the handler submits an outbound event through the dispatcher; the async path returns a future immediately;
       the sync path blocks until the future resolves or the timeout expires; interruption restores the interrupt flag
-      and surfaces as a handling failure; execution failure unwraps the underlying cause; timeout surfaces as a handling
-      failure.
+      and surfaces as a handling failure; a future that completes exceptionally surfaces as a handling failure carrying
+      its cause; timeout surfaces as a handling failure. Through the router, a failure of the called handler resolves
+      the future with an error event, so the sync path returns that event.
 
 ---
 
@@ -65,8 +68,10 @@ graph TD
     PublicContracts["Public Contracts"]
     Router["Router"]
     LoadingImplementations["Loading Implementations"]
+    Interception["Interception"]
     Router -->|depends on| PublicContracts
     LoadingImplementations -->|depends on| PublicContracts
+    Interception -->|depends on| PublicContracts
 ```
 
 ### Layer: Public Contracts
@@ -90,6 +95,11 @@ graph TD
 - Failure types: a hierarchy of typed failures covering handler errors and routing misses.
 - EventBuilder: a generic, route-keyed extension point invoked during event construction; handlers
   register callbacks per source/target route to customize outbound events for that route.
+- Interceptor contract: the single-method contract an interceptor satisfies; it receives the event, the event builder
+  and its next step, and no dispatcher. An interceptor is not a handler. Core implements the next step.
+- Interceptor-name marker: a non-repeatable declaration of an interceptor class's interceptor name.
+- Aspects configuration: the ordered aspects of a microlith; each aspect pairs a capability-name pattern with an ordered
+  list of interceptor names. It checks the aspects when created and performs aspect selection for a capability name.
 
 **Inbound dependencies:** none — this is the innermost layer.
 **Outbound dependencies:** JDK only.
@@ -107,6 +117,18 @@ directly; accessed via factory methods on the public contracts.
   platform; resolves every other class and resource from the JAR first, then from the host classpath.
 - Context class loader decorator: runs each capability with its JAR's class loader as the thread context class loader;
   restores the caller's while the capability dispatches.
+
+**Inbound dependencies:** Public Contracts layer.
+**Outbound dependencies:** JDK only.
+
+### Layer: Interception
+
+**Description:** A hidden implementation of the intercepted capability. Not reachable by external callers.
+
+**Components:**
+
+- Intercepted capability: a handler that wraps one handler with the interceptors that apply to it, in listed order, and
+  runs each interceptor with its own class loader as the thread context class loader.
 
 **Inbound dependencies:** Public Contracts layer.
 **Outbound dependencies:** JDK only.
@@ -134,9 +156,13 @@ graph LR
     RouteInboundEvent["Route Inbound Event"]
     DelegateToCapability["Delegate to Capability"]
     ShutdownMicrolith["Shut Down Microlith"]
+    SelectAspect["Select Aspect"]
+    InterceptInvocation["Intercept Invocation"]
     StartMicrolith --> RouteInboundEvent
     RouteInboundEvent --> DelegateToCapability
     ShutdownMicrolith
+    SelectAspect
+    InterceptInvocation
 ```
 
 ### Use Case: Start Microlith
@@ -176,7 +202,53 @@ handler.
 - Scenario: async dispatch → outbound event submitted to dispatcher; future returned immediately; caller controls
   timeout via the future.
 - Alternate: sync dispatch → outbound event submitted; caller blocks until result or timeout; handling failure raised on
-  timeout, interruption, or handler failure.
+  timeout, interruption, or when the future completes exceptionally.
+- Alternate: sync dispatch to a failing handler → the called handler fails, or no handler is registered for the target;
+  the router applies the caller's error callback; the caller receives the error event; no handling failure is raised.
+
+### Use Case: Select Aspect
+
+**Description:** The aspects configuration checks a microlith's aspects and performs aspect selection for a capability
+name.
+
+**Scenarios:**
+
+- Scenario: matching aspect → the first aspect, in declared order, whose capability-name pattern matches the whole
+  capability name is selected; its interceptor names apply, in listed order. A pattern is a Java regular expression,
+  case-sensitive unless the pattern sets its own flags; a match of part of the name does not count.
+- Alternate: the selected aspect lists no interceptor name → no interceptor applies; later aspects are not consulted.
+- Alternate: no aspect matches, or there is no aspect → no aspect is selected; no interceptor applies.
+- Alternate: invalid aspect → creating the aspects configuration fails at the first fault, naming the aspect by its
+  1-based position: `Aspect <n> is null`; `Invalid capability-name pattern in aspect <n>: <pattern>` for a missing,
+  blank or invalid pattern; `Aspect <n> has no interceptor-name list`; `Aspect <n> lists a blank interceptor name` for
+  a missing or blank name; `Aspect <n> lists interceptor name twice: <name>`. Two aspects may list the same
+  interceptor name.
+
+### Use Case: Intercept Invocation
+
+**Description:** An intercepted capability is a handler that wraps one handler and runs the interceptors that apply to
+it, in listed order. One intercepted capability serves concurrent invocations.
+
+**Scenarios:**
+
+- Scenario: every interceptor passes the event on to its next step → the interceptors act on the event in listed
+  order; the handler acts on the same event with the same event builder and dispatcher; the interceptors act on the
+  result in reverse order, each on the one result that reaches it; the caller receives the result as the interceptors
+  leave it.
+- Alternate: an interceptor ends the invocation → it returns without passing the event on; the interceptors listed
+  after it and the handler do not act; its result reaches the interceptors listed before it.
+- Alternate: an interceptor fails on the event → it throws before passing the event on; the interceptors listed after
+  it and the handler do not act; its failure reaches the interceptors listed before it.
+- Alternate: the handler or an interceptor fails → the failure, of any kind, reaches each interceptor listed before it
+  and then the caller as the same instance; the intercepted capability never catches or wraps it. To the router it is a
+  handler failure.
+- Alternate: an interceptor replaces the result it acts on → it returns another event or throws; the replacement is
+  the result that the interceptors listed before it act on.
+- Alternate: an interceptor uses its next step twice, or after it returned or threw → that call fails with
+  `Interceptor <name> called next twice or after its intercept method completed`; the failure is the interceptor's own.
+- Alternate: class loading → each interceptor runs with its own class loader as the thread context class loader; the
+  next step is entered with the one the invocation started with, so the handler runs with it; each is restored
+  afterwards, on failure too.
 
 ### Use Case: Shut Down Microlith
 
@@ -198,9 +270,10 @@ loaders are released.
   permitted.
 - Inward dependency direction only: no type in this module may import from io.eventbob.spring or any other module. All
   dependency arrows point into this module.
-- Public API minimal and stable: only handler contracts, capability markers, and value objects are public. The loader
-  implementation, its class loaders, and the context class loader decorator are hidden; the loader is reachable only
-  through the factory.
+- Public API minimal and stable: only handler contracts, capability markers, the interceptor contract, the
+  interceptor-name marker, the aspects configuration, and value objects are public. The loader implementation, its
+  class loaders, and the context class loader decorator are hidden; the loader is reachable only through the factory.
+  The intercepted capability implementation is hidden.
 - Immutable routing envelopes: event instances are immutable after construction. Copy-on-write via a builder is the only
   mutation path.
 - Blocking close contract: the router's close operation awaits in-flight handlers that finish within the shutdown grace

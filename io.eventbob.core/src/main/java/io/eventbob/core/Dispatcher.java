@@ -27,11 +27,17 @@ public interface Dispatcher {
    * wants to
    * avoid waiting indefinitely.
    *
+   * <p>Through the router, a failure of the called handler does not raise here: the router applies
+   * {@code onError}, and this method returns the resulting error event.
+   * </p>
+   *
    * @param event         The event to send.
    * @param timeoutMillis The maximum time to wait for a response, in milliseconds.
    * @return The result of processing the event.
-   * @throws EventHandlingException If an error occurs during event handling or if the timeout is
-   *         reached.
+   * @throws EventHandlingException If the timeout is reached, with the {@code TimeoutException} as
+   *         cause; if the waiting thread is interrupted, with the {@code InterruptedException} as
+   *         cause; or if the future completes exceptionally, with that failure as cause, as
+   *         through the router when {@code onError} itself throws.
    */
   default Event send(Event event, BiFunction<Throwable, Event, Event> onError, long timeoutMillis) {
     try {

@@ -14,9 +14,9 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
 
 - **Virtual-thread executor**: `EventBob` creates `Executors.newVirtualThreadPerTaskExecutor()` at construction time.
   All handler invocations run on virtual threads, providing high concurrency without explicit pool tuning. Errors are
-  caught via `CompletableFuture.exceptionally()` and converted to error events. "TODO: interceptors run inside this
-  conversion, so they see a capability's failure as thrown, and a failure an interceptor throws reaches the same
-  conversion as a capability's failure."
+  caught via `CompletableFuture.exceptionally()` and converted to error events. `InterceptedCapability` runs inside
+  this conversion, so its interceptors see a capability's failure as thrown, and a failure an interceptor throws
+  reaches the same conversion as a capability's failure.
 
 - **Blocking close with interrupt preservation**: `EventBob.close()` calls `shutdown()` then
   `awaitTermination(30, TimeUnit.SECONDS)`. `InterruptedException` restores the interrupt flag via
@@ -27,12 +27,30 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
   that wraps the async `send(Event, BiFunction)`. Each of the three checked exception types (`InterruptedException`,
   `ExecutionException`, `TimeoutException`) is handled distinctly: interrupt restores the flag, execution exception
   unwraps the cause to avoid double-wrapping, timeout carries a timeout-specific message. No catch-all `Exception` block
-  is used. "TODO: through the router, a failure of the called capability, intercepted or not, applies the error
-  callback and returns the error event, because `processEvent` converts it in `exceptionally()`; a handling failure is
-  raised on timeout or interruption, not on that failure. The `@throws` javadoc of this method overstates the router
-  path and must be corrected when the interceptor slice lands.
+  is used. Through the router, a failure of the called handler, including one thrown inside `InterceptedCapability`,
+  applies the error callback and returns the error event, because `processEvent` converts it in `exceptionally()`.
+  A handling failure is raised on timeout, on interruption, or when the future completes exceptionally, as when the
+  error callback itself throws.
+  `EventBobTest#syncDispatchToFailingHandler_appliesErrorCallbackAndReturnsErrorEvent` and
+  `#syncDispatchWhenErrorCallbackThrows_raisesHandlingFailure` exercise the router path;
   `DispatcherTest#sendWithTimeoutHandlesEventHandlingExceptionFromHandler` and
-  `#sendWithTimeoutUnwrapsCauseFromExecutionException` use stub dispatchers and do not exercise the router path."
+  `#sendWithTimeoutUnwrapsCauseFromExecutionException` use stub dispatchers.
+
+- **Interceptor chain as nested steps with a single-use continuation**: `InterceptedCapability` (package-private)
+  calls interceptor i with a fresh `Interceptor.Next` whose `proceed()` calls step i+1, the last step being the
+  capability. Per-invocation state lives in that `Next` and an `Invocation` record, so one instance serves concurrent
+  invocations. One `AtomicBoolean` per `Next` guards it: `proceed()` uses `getAndSet(true)` and throws
+  `IllegalStateException` naming the interceptor on a second call; a `finally` around `intercept` sets it, so a call
+  after `intercept` returned or threw fails the same way. `proceed()` saves the current thread's context class loader,
+  not the one `intercept` started with, so restoring stays correct when an interceptor proceeds on another thread.
+  There is no `catch`. `InterceptedCapabilityTest#proceedOnAnotherThreadRestoresThatThreadsClassLoader` and
+  `#racingProceedCallsRunTheNextStepOnce` pin the cross-thread restore and the guard under a race.
+
+- **Aspect selection returns `Optional<List<String>>`**: `AspectsConfiguration.interceptorNamesFor` returns empty when
+  no aspect matches and a possibly empty list when one does, so "not intercepted" and "selected with no interceptor"
+  stay distinct without a null. The `Aspect` record only copies its list (tolerating nulls); the configuration
+  constructor checks each aspect, so its messages can name the aspect's 1-based position, and compiles each pattern
+  once.
 
 - **Two-phase, all-or-nothing JAR loading**: `JarHandlerLoader.loadHandlers()` first scans every JAR, loads and checks
   every capability class, and rejects duplicate capability names across all JARs. Only then does it create the
@@ -103,6 +121,9 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
 
 ### 4 Release notes
 
+- 2026-12-06 / dino: Added the `Interceptor` contract with `Interceptor.Next`, `@InterceptorName`,
+  `AspectsConfiguration` with its `Aspect` record, and the package-private `InterceptedCapability` chain. Nothing
+  loads or applies interceptors yet. Corrected the `@throws` javadoc of `Dispatcher.send(Event, BiFunction, long)`.
 - 2026-12-03 / dino: Capabilities JARs are self-contained. Each JAR gets a child-first `CapabilitiesJarClassLoader`,
   held open until `close()`. Capability classes are found by a class-file scan and created with their no-arg
   constructors under the JAR's thread context class loader. Every load, creation or duplicate failure aborts loading,
@@ -142,5 +163,9 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
   lazy class loads and resource reads of in-flight capabilities fail once their JAR's class loader is closed.
 - `EventBob.dispatcher` is a method reference (`this::processEvent`) created at construction; it is safe to share across
   threads because `processEvent` is stateless with respect to the dispatcher reference.
+- `InterceptedCapability` must not catch, wrap or unwrap: a test asserts each failure by identity (`isSameAs`), so
+  the same instance reaches every outer interceptor and the router.
+- `AspectsConfiguration` matches with `Matcher.matches()`, never `find()`: a pattern must match the whole capability
+  name. `AspectsConfigurationTest#patternMatchesWholeNameOnly` fails on `find()`.
 - Test stubs for `EventHandler` should record the received `Event` and `Dispatcher` rather than using mocking
   frameworks; state-recording stubs are simpler and reveal exactly what the router passed.

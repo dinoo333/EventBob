@@ -20,6 +20,12 @@ sequenceDiagram
         R ->> HB: Delegate to Capability
         HB -->> R: Event (response), or timeout elapses
         R -->> HA: Event, or EventHandlingException on timeout/interruption
+    else sync dispatch, called handler fails
+        HA ->> R: dispatcher.send(event, target = Handler B, onError, timeout)
+        R ->> HB: Delegate to Capability
+        HB -->> R: failure (thrown)
+        R ->> R: apply onError(failure, event)
+        R -->> HA: error event (no EventHandlingException)
     end
     HA -->> R: composed Event
     R -->> E: Event

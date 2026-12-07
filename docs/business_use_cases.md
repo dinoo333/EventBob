@@ -395,8 +395,15 @@ client making multiple calls.
 **Code:** `io.eventbob.core.Dispatcher` (`send` async/sync variants), `io.eventbob.core.EventBob`
 (dispatcher exposure).
 
-**Existing test coverage:** `DispatcherTest`, `EventBobTest` (`io.eventbob.core`, handler-level
-unit tests). `EchoCapabilityAcceptanceTest` (`io.eventbob.acceptance`, with a Dropwizard and a
+**Existing test coverage:** `EventBobTest` (`io.eventbob.core`, handler-level unit tests),
+including `#syncDispatchToFailingHandler_appliesErrorCallbackAndReturnsErrorEvent` for the
+failure branch of synchronous dispatch: through the router, a hosted capability dispatches
+synchronously to another that fails and has no interceptor; the error callback receives the
+failure as its cause, and the calling capability receives the callback's error event.
+`DispatcherTest#sendWithTimeoutThrowsEventHandlingExceptionOnTimeout` and
+`#sendWithTimeoutRestoresInterruptFlagOnInterruptedException` (`io.eventbob.core`) cover the
+timeout and interruption branches against a stub dispatcher.
+`EchoCapabilityAcceptanceTest` (`io.eventbob.acceptance`, with a Dropwizard and a
 Spring subclass) — see "Compose a capability hosted by another microlith" above; the same test
 exercises this use case's local "lower" dispatch as part of the same real code path. See "As a
 Developer" below.
@@ -465,8 +472,9 @@ top-level system use cases, collectively.
   it).
 - Given "Invoke a capability over HTTP" (Process Inbound Event), when checked for
   Dropwizard-realized acceptance proof, then it is proven by `InvertCapabilityAcceptanceTest`
-  (`io.eventbob.acceptance`), covering known-capability, unknown-capability, and
-  handler-failure cases in both frameworks. Closed.
+  (`io.eventbob.acceptance`), covering the known-capability, unknown-capability, and
+  "intercepted capability fails" cases in both frameworks; in every case, no capability has an
+  interceptor. Closed.
 - Given "Compose a capability hosted by another microlith" (Forward Event to Remote
   Capability), when checked for Dropwizard-realized acceptance proof, then the happy-path
   scenario (successful forward, response converted back) is proven by
@@ -488,22 +496,26 @@ top-level system use cases, collectively.
   checked for Dropwizard-realized acceptance proof, then the happy-path local "lower" dispatch
   leg is proven by the same `EchoCapabilityAcceptanceTest`'s second `@Test` method, asserting on
   the local-dispatch half of the same combined-response request (see "Existing test coverage"
-  below for why one test covers both use cases). **Closed:** this business use case's two
-  acceptance criteria are now proven at acceptance and unit level. The sync-dispatch-timeout
-  criterion is proven by `RemoteCapabilityFailureAcceptanceTest`'s
+  below for why one test covers both use cases). Of this business use case's two acceptance
+  criteria, the success and timeout branches of the synchronous-dispatch criterion are proven
+  at acceptance level; the rest is proven at unit level. The timeout branch is proven by
+  `RemoteCapabilityFailureAcceptanceTest`'s
   `syncDispatchTimeoutExpires_wholeResponseIsErrorShaped` test, using the same decoy process
   configured to delay its response past `EchoService`'s 1000ms dispatch timeout — asserting the
   whole "echo" response (not just the "upper" half) resolves as a top-level error event, since
   the timeout is thrown directly out of `EchoService#processEcho`'s uncaught outer
   `dispatcher.send(...)` call rather than being caught and concatenated like the HTTP-error
-  cases above. The async-dispatch-returns-a-future-immediately criterion is proven at unit
-  level by a new `EventBobTest` test exercising the real `EventBob#processEvent` with a
-  `CountDownLatch`-blocked handler, asserting the returned future is not done immediately after
-  the call returns.
+  cases above. The branch where the called intercepted capability fails is proven by
+  `EventBobTest#syncDispatchToFailingHandler_appliesErrorCallbackAndReturnsErrorEvent`, where
+  the failing capability has no interceptor. The async-dispatch-returns-a-future-immediately
+  criterion is proven at unit level by
+  `EventBobTest#processEventReturnsImmediatelyWithoutWaitingForHandlerToComplete`, exercising
+  the real `EventBob#processEvent` with a `CountDownLatch`-blocked handler and asserting the
+  returned future is not done immediately after the call returns.
 - Given "Check that the microlith is alive" (Process Inbound Event), when checked for
   Dropwizard-realized acceptance proof, then it is proven by `HealthcheckAcceptanceTest`
   (`io.eventbob.acceptance`), covering payload-omitted and explicit-null-payload cases in both
-  frameworks. Closed.
+  frameworks; in both cases, the healthcheck capability has no interceptor. Closed.
 
 **Sequence diagram:** none new. The business-level sequence for each of the 5 use cases above
 is realization-agnostic by design (location transparency and mutual exclusivity of
