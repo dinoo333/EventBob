@@ -35,10 +35,12 @@ import org.slf4j.LoggerFactory;
  *   <li><b>Remote handlers</b> — capabilities delegated to remote microliths via HTTP.</li>
  * </ul>
  *
- * <p>The JAR loader returns the healthcheck with the JAR capabilities. A duplicate capability name
- * across these sources, including {@code healthcheck}, aborts startup. On stop, EventBob is closed
- * first, so in-flight events complete; the JARs' class loaders are closed afterwards. The bundle
- * is single-use.
+ * <p>The aspects configuration is read once, at startup, from the location the application
+ * supplies; without a location no aspect is configured. The JAR loader returns the healthcheck
+ * with the JAR capabilities, each with the interceptors its name selects; remote capabilities are
+ * never intercepted. A duplicate capability name across these sources, including
+ * {@code healthcheck}, aborts startup. On stop, EventBob is closed first, so in-flight events
+ * complete; the JARs' class loaders are closed afterwards. The bundle is single-use.
  * </p>
  */
 public class EventBobBundle implements ConfiguredBundle<Configuration> {
@@ -49,22 +51,40 @@ public class EventBobBundle implements ConfiguredBundle<Configuration> {
 
   private final List<Path> handlerJarPaths;
   private final List<RemoteCapability> remoteCapabilities;
+  private final Path aspectsLocation;
   private HandlerLoader capabilitiesJarLoader;
 
   /**
-   * Create EventBob bundle with specified handler sources.
+   * Create EventBob bundle with specified handler sources and no aspects configuration.
    *
-   * <p>Each source may be {@code null} or empty, but the JARs must contribute a capability or a
-   * remote capability must be supplied, or {@link #eventBob(HealthcheckHandler, HttpClient)}
-   * aborts startup.
+   * <p>Same as {@link #EventBobBundle(List, List, Path)} with a {@code null} aspects location.
    * </p>
    *
    * @param handlerJarPaths    paths to the JARs to load (may be null or empty)
    * @param remoteCapabilities remote capability endpoints (may be null or empty)
    */
   public EventBobBundle(List<Path> handlerJarPaths, List<RemoteCapability> remoteCapabilities) {
+    this(handlerJarPaths, remoteCapabilities, null);
+  }
+
+  /**
+   * Create EventBob bundle with specified handler sources and aspects configuration location.
+   *
+   * <p>Each source may be {@code null} or empty, but the JARs must contribute a capability or a
+   * remote capability must be supplied, or {@link #eventBob(HealthcheckHandler, HttpClient)}
+   * aborts startup. A {@code null} or blank aspects location means no aspects configuration: no
+   * capability is intercepted.
+   * </p>
+   *
+   * @param handlerJarPaths    paths to the JARs to load (may be null or empty)
+   * @param remoteCapabilities remote capability endpoints (may be null or empty)
+   * @param aspectsLocation    file path of the aspects configuration (may be null or blank)
+   */
+  public EventBobBundle(List<Path> handlerJarPaths, List<RemoteCapability> remoteCapabilities,
+                        Path aspectsLocation) {
     this.handlerJarPaths = handlerJarPaths != null ? handlerJarPaths : List.of();
     this.remoteCapabilities = remoteCapabilities != null ? remoteCapabilities : List.of();
+    this.aspectsLocation = aspectsLocation;
   }
 
   /**
@@ -91,27 +111,30 @@ public class EventBobBundle implements ConfiguredBundle<Configuration> {
   /**
    * Create the EventBob instance with all registered handlers.
    *
-   * <p>Loads the JARs, which also return the healthcheck, a built-in capability, checks that a
-   * capability is supplied, loads the remote handlers, rejects duplicate capability names, and
-   * registers everything with EventBob. No aspect is configured, so no capability is intercepted.
-   * The bundle keeps the JAR loader open until stop; if loading fails, the loader is closed before
-   * the failure is rethrown.
+   * <p>Reads the aspects configuration, if a location is supplied, then loads the JARs, which also
+   * return the healthcheck, a built-in capability, each with the interceptors its name selects.
+   * It checks that a capability is supplied, loads the remote handlers, rejects duplicate
+   * capability names, and registers everything with EventBob. The bundle keeps the JAR loader open
+   * until stop; if loading fails, the loader is closed before the failure is rethrown.
    * </p>
    *
    * @param healthcheckHandler the healthcheck handler
    * @param httpClient         the HTTP client for remote handlers
    * @return configured EventBob instance ready to process events
-   * @throws IllegalStateException if the JARs contribute no capability and no remote capability
-   *                               is supplied
-   * @throws Exception             if handler loading fails
+   * @throws IllegalStateException    if the aspects configuration cannot be read or is malformed,
+   *                                  or the JARs contribute no capability and no remote
+   *                                  capability is supplied
+   * @throws IllegalArgumentException if the aspects configuration has an invalid aspect
+   * @throws Exception                if handler loading fails
    */
   public EventBob eventBob(HealthcheckHandler healthcheckHandler, HttpClient httpClient)
       throws Exception {
     if (capabilitiesJarLoader != null) {
       throw new IllegalStateException("EventBobBundle is single-use: EventBob already created");
     }
-    HandlerLoader jarLoader = HandlerLoader.jarLoader(handlerJarPaths,
-        AspectsConfiguration.empty(), Map.of(HEALTHCHECK, healthcheckHandler));
+    AspectsConfiguration aspects = readAspects();
+    HandlerLoader jarLoader = HandlerLoader.jarLoader(handlerJarPaths, aspects,
+        Map.of(HEALTHCHECK, healthcheckHandler));
     capabilitiesJarLoader = jarLoader;
     try {
       EventBob.Builder builder = EventBob.builder();
@@ -132,6 +155,16 @@ public class EventBobBundle implements ConfiguredBundle<Configuration> {
       }
       throw failure;
     }
+  }
+
+  /**
+   * Reads the aspects configuration once; a {@code null} or blank location means none.
+   */
+  private AspectsConfiguration readAspects() {
+    if (aspectsLocation == null || aspectsLocation.toString().isBlank()) {
+      return AspectsConfiguration.empty();
+    }
+    return AspectsConfigurationReader.read(aspectsLocation);
   }
 
   private Map<String, EventHandler> loadAllHandlers(HandlerLoader jarLoader,

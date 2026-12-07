@@ -16,7 +16,7 @@ dw.I3.origin  io.eventbob.dropwizard/docs/domain_spec.md §3 "Context: HTTP Inte
 ## 1. Imports
 
 ```text
-dw.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
+dw.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X37, under the Mappings of §7
 dw.U1.origin  io.eventbob.dropwizard/pom.xml <dependency> io.eventbob.core, compile scope
 ```
 
@@ -124,7 +124,7 @@ dw.V25.gloss  frame abbreviations for dw posts and for core Steps run inside dw
 dw.V25.origin  method: frame abbreviation for §4 posts
 
 dw.V26  def [TC]  ∀s,s'. AssembleMicrolith(s,s') ↔ ∃t1,t2,t3,t4. StartMicrolith(s,t1) ∧ KeepsDw(s,t1) ∧ RegisterJarCapabilities(t1,t2) ∧ RegisterRemoteCapabilities(t2,t3) ∧ BuildRouter(t3,t4) ∧ StartServer(t4,s')
-dw.V26.gloss  the successful startup: JAR loading, which returns the healthcheck with the JAR capabilities, then their registration, remote registration, router, server
+dw.V26.gloss  the successful startup: JAR loading, which returns the healthcheck with the JAR capabilities, each intercepted as the aspects configuration read before it selects (dw.A23), then their registration, remote registration, router, server
 dw.V26.origin  io.eventbob.dropwizard/docs/architecture.md §4 "loads all handler sources and registers a ready EventBob router with Jersey"
 
 dw.V27  def [TC]  ∀s,s',e,r. ProcessInboundHttpEvent(s,s',e,r) ↔ ServerStarted(s) ∧ ∃t. RouteInbound(s,t,e,r) ∧ KeepsDw(s,t) ∧ ReplyOverHttp(t,s',e,r)
@@ -134,6 +134,25 @@ dw.V27.origin  io.eventbob.dropwizard/docs/architecture.md §4 "EventResource ro
 dw.V28  def DuplicateRemote ↔ ∃rc1,rc2. rc1 ≠ rc2 ∧ SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ remoteName(rc1) = remoteName(rc2)
 dw.V28.gloss  two distinct supplied remote capability declarations carry the same capability name
 dw.V28.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "The remote loader rejects a name repeated within its remote capability declarations"
+dw.V29  pred LocationGiven
+dw.V29.gloss  nullary: the wiring configuration is given an aspects configuration location that is neither null nor blank
+dw.V29.origin  io.eventbob.dropwizard/docs/architecture.md §1 "It may also take the location of an aspects configuration as a third constructor argument"; §4 "the location is null or blank, or the two-argument constructor is used"
+
+dw.V30  pred AspectsUnreadable
+dw.V30.gloss  nullary: the file at the given aspects configuration location cannot be read
+dw.V30.origin  io.eventbob.dropwizard/docs/architecture.md §3 "A file that cannot be read fails with"
+
+dw.V31  pred AspectsMalformed
+dw.V31.gloss  nullary: the file at the given location is read, but it is not one YAML document whose single key aspects holds a list of entries, each with exactly the keys capabilityNamePattern and interceptorNames, of string values
+dw.V31.origin  io.eventbob.dropwizard/docs/architecture.md §3 "The file is one YAML document with the single key `aspects`"; "a document of any other shape"
+
+dw.V32  const gd : AspectsDecl
+dw.V32.gloss  the aspects the reader builds from a well-formed file, in declared order, before core checks them; core.V53
+dw.V32.origin  io.eventbob.dropwizard/docs/architecture.md §3 "and builds core's aspects configuration from it"
+
+dw.V33  def ReadFails ↔ LocationGiven ∧ (AspectsUnreadable ∨ AspectsMalformed ∨ ∃p. Faulty(gd,p))
+dw.V33.gloss  the aspects configuration at the given location fails: it cannot be read, is malformed, or core rejects one of its aspects (core.V64, core.A31)
+dw.V33.origin  io.eventbob.dropwizard/docs/architecture.md §4 "Alternate: aspects configuration unreadable or malformed"; "Alternate: invalid aspect"
 ```
 
 ## 3. Axioms
@@ -267,9 +286,15 @@ dw.T8.post  ShutdownMicrolith(s,s') ∧ KeepsDw(s,s')
 dw.T8.gloss  The registered Managed instance closes the router, then the capabilities JAR loader.
 dw.T8.origin  io.eventbob.dropwizard/docs/architecture.md §4 "closes the router, then the capabilities JAR loader"
 
-dw.A19  [FOL][closed-world]  ∀s,s'. StepDw(s,s') ↔ (((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ ¬(∃n,h. Merged(s,n,h)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ KeepsDw(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsDw(s,s')) ∨ RegisterJarCapabilities(s,s') ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortAssembly(s,s') ∨ StartServer(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
-dw.A19.gloss  A dw transition is a guarded core loading or routing Step, or one of the seven dw Transformations, and nothing else. Core loading runs before the registry holds any entry.
-dw.A19.origin  io.eventbob.dropwizard/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, dw.T2–dw.T6; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → dw.T8
+dw.T9  AbortReadingAspects(s,s') ↔ pre ∧ post
+dw.T9.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ReadFails ∧ ¬(∃l,j. CreatedFor(s,l,j))
+dw.T9.post  AssemblyAborted(s') ∧ Keeps∖{AssemblyAborted}(s,s')
+dw.T9.gloss  The aspects configuration fails to be read or created: eventBob throws before the JAR loader exists, so no class loader is opened or closed, the bundle is not used up, and Dropwizard exits before the server starts.
+dw.T9.origin  io.eventbob.dropwizard/docs/architecture.md §4 "Alternate: aspects configuration unreadable or malformed"; "Alternate: invalid aspect"; §2 "a failure to read the aspects configuration comes first and does not use it up"
+
+dw.A19  [FOL][closed-world]  ∀s,s'. StepDw(s,s') ↔ (¬ReadFails ∧ ((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ ¬(∃n,h. Merged(s,n,h)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ KeepsDw(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsDw(s,s')) ∨ (¬ReadFails ∧ (RegisterJarCapabilities(s,s') ∨ AbortAssembly(s,s'))) ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortReadingAspects(s,s') ∨ StartServer(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
+dw.A19.gloss  A dw transition is a guarded core loading or routing Step, or one of the eight dw Transformations, and nothing else. Core loading runs before the registry holds any entry. When the aspects configuration fails (dw.V33), eventBob stops before the loader exists: no core loading, registration of JAR capabilities or AbortAssembly step occurs, and AbortReadingAspects (dw.T9) aborts.
+dw.A19.origin  io.eventbob.dropwizard/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, dw.T2–dw.T6, dw.T9; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, dw.T7; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → dw.T8
 
 dw.A20  [FOL]  ∀s. InvalidJars → ¬RouterBuilt(s)
 dw.A20.gloss  If loading fails on an invalid set of supplied JARs (core.V43), including a JAR that contributes neither a capability nor an interceptor and a JAR capability named healthcheck (dw.A22), the router is never built; InvalidJars is read under dw.M2.
@@ -280,8 +305,15 @@ dw.A21.gloss  If two remote capability declarations share a name, the router is 
 dw.A21.origin  io.eventbob.dropwizard/docs/domain_spec.md §5 "No two capability declarations may carry the same capability name, whether they come from one handler source"; "The remote loader rejects a name repeated within its remote capability declarations"
 
 dw.A22  [FOL]  ∀n,h. BuiltIn(n,h) ↔ n = healthcheck ∧ h = hc
-dw.A22.gloss  The wiring configuration creates the JAR loader with one built-in capability, the healthcheck, so the loader returns it with the JAR capabilities.
-dw.A22.origin  io.eventbob.dropwizard/docs/architecture.md §2 "with an empty aspects configuration and the built-in healthcheck"; io.eventbob.dropwizard/docs/domain_spec.md §2 "The wiring configuration passes it to the JAR loader, which returns it with the JAR capabilities"
+dw.A22.gloss  The wiring configuration creates the JAR loader with one built-in capability, the healthcheck, so the loader returns it with the JAR capabilities, intercepted like them; the aspects configuration given with it is dw.A23.
+dw.A22.origin  io.eventbob.dropwizard/docs/architecture.md §2 "with that aspects configuration and the built-in healthcheck"; io.eventbob.dropwizard/docs/domain_spec.md §2 "The wiring configuration passes it to the JAR loader, which returns it with the JAR capabilities"
+dw.A23  [FOL]  (∀p. ¬LocationGiven → ¬AspectAt(ga,p)) ∧ (LocationGiven ∧ ¬ReadFails → CreatedFrom(ga,gd))
+dw.A23.gloss  The wiring configuration gives the JAR loader the aspects configuration created from the file at its location, and, without a location, an aspects configuration with no aspect.
+dw.A23.origin  io.eventbob.dropwizard/docs/architecture.md §2 "reads the aspects configuration from that location (empty when the location is null or blank)"; §4 "the loader receives an aspects configuration without aspects"; §3 "and builds core's aspects configuration from it"
+
+dw.A24  [FOL]  ∀s. ReadFails → ¬RouterBuilt(s)
+dw.A24.gloss  If the aspects configuration fails, the router is never built.
+dw.A24.origin  io.eventbob.dropwizard/docs/architecture.md §4 "before any loader exists"; "Dropwizard exits before the server starts"
 ```
 
 ## 5. Observations
@@ -306,9 +338,9 @@ dw.O2.gloss  eventBob throws when an earlier call has already created a loader (
 dw.O3  [∀ code-read]  ∀n,h. BuiltIn(n,h) ↔ n = healthcheck ∧ h = hc
 dw.O3.subject  io.eventbob.dropwizard.EventBobBundle#eventBob
 dw.O3.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
-dw.O3.token  AspectsConfiguration.empty(), Map.of(HEALTHCHECK, healthcheckHandler));
+dw.O3.token  Map.of(HEALTHCHECK, healthcheckHandler));
 dw.O3.check  code-read
-dw.O3.gloss  eventBob creates the JAR loader with HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(), Map.of("healthcheck", healthcheckHandler)); the bundle registers the loader's map as it is (new HashMap<>(jarHandlers)) and never puts the healthcheck itself. The empty aspects configuration has no aspect, so no capability is intercepted; no dw symbol carries it.
+dw.O3.gloss  eventBob creates the JAR loader with HandlerLoader.jarLoader(handlerJarPaths, aspects, Map.of("healthcheck", healthcheckHandler)), where aspects is what readAspects returns (dw.O14); the bundle registers the loader's map as it is (new HashMap<>(jarHandlers)) and never puts the healthcheck itself, so the healthcheck reaches the router intercepted like the JAR capabilities.
 
 dw.O4  [ground]  ¬Implements(EventBobBundle, Managed)
 dw.O4.subject  io.eventbob.dropwizard.EventBobBundle#run
@@ -371,7 +403,7 @@ dw.O12.subject  io.eventbob.dropwizard.EventBobBundle#eventBob
 dw.O12.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
 dw.O12.token  capabilitiesJarLoader = jarLoader;
 dw.O12.check  code-read
-dw.O12.gloss  After the single-use guard, eventBob creates the JAR loader before its try block; the catch closes that loader before it rethrows any failure, the no-capability failure (dw.O13) included. A second call throws at the guard, before a loader exists, and closes nothing; it fails from a state with RouterBuilt or AssemblyAborted (dw.O2), and when the first call aborted, LoaderClosed already holds.
+dw.O12.gloss  After the single-use guard, eventBob reads the aspects configuration (dw.O15), then creates the JAR loader before its try block; the catch closes that loader before it rethrows any failure, the no-capability failure (dw.O13) included. A second call throws at the guard, before a loader exists, and closes nothing; it fails from a state with RouterBuilt or AssemblyAborted (dw.O2), and when the first call aborted, LoaderClosed already holds.
 
 dw.O13  [∀ code-read]  ∀s. ¬(∃x. Supplied(x)) → ¬RouterBuilt(s)
 dw.O13.subject  io.eventbob.dropwizard.EventBobBundle#loadAllHandlers
@@ -379,6 +411,19 @@ dw.O13.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBo
 dw.O13.token  if (jarCapabilities == 0 && remoteCapabilities.isEmpty()) {
 dw.O13.check  test EventBobBundleTest#shouldThrowWhenOnlyInterceptorJarsAndNoRemote
 dw.O13.gloss  After jarLoader.loadHandlers() returns, loadAllHandlers counts the names of its map other than healthcheck, which are the JAR capabilities, since the loader rejects a JAR capability named healthcheck (core.O24); with none and an empty remote list it throws IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability") before registering anything. A JAR that contributes only interceptors adds no name. EventBobBundleTest#shouldAbortWhenBothSourcesAreEmpty covers the case without a JAR.
+dw.O14  [∀ code-read]  ∀p. (¬LocationGiven → ¬AspectAt(ga,p)) ∧ (LocationGiven ∧ ¬ReadFails → CreatedFrom(ga,gd))
+dw.O14.subject  io.eventbob.dropwizard.EventBobBundle#readAspects
+dw.O14.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
+dw.O14.token  return AspectsConfigurationReader.read(aspectsLocation);
+dw.O14.check  test EventBobBundleTest#shouldStartWithoutAspectsConfiguration
+dw.O14.gloss  readAspects returns AspectsConfiguration.empty(), which has no aspect, for a null or blank location, and otherwise AspectsConfigurationReader.read(location), which reads the file once, maps the document to its aspects in declared order (gd) and returns new AspectsConfiguration(aspects); the result is the aspects configuration given to HandlerLoader.jarLoader (ga, core.O26).
+
+dw.O15  [∀ code-read]  ∀s. ReadFails → ¬RouterBuilt(s)
+dw.O15.subject  io.eventbob.dropwizard.EventBobBundle#eventBob
+dw.O15.file  io.eventbob.dropwizard/src/main/java/io/eventbob/dropwizard/EventBobBundle.java
+dw.O15.token  AspectsConfiguration aspects = readAspects();
+dw.O15.check  test EventBobBundleTest#shouldThrowWhenAspectsConfigurationCannotBeRead
+dw.O15.gloss  eventBob calls readAspects after the single-use guard and before HandlerLoader.jarLoader: AspectsConfigurationReader.read throws IllegalStateException "Cannot read aspects configuration: P" or "Malformed aspects configuration: P: R", and the AspectsConfiguration constructor it calls throws IllegalArgumentException for a faulty aspect (core.O13); each leaves eventBob before a loader exists and before the try block, so no router is built and capabilitiesJarLoader stays null. EventBobBundleTest#shouldThrowWhenAspectsConfigurationIsMalformed and #shouldThrowWhenAspectsConfigurationHasInvalidPattern cover the other two cases.
 ```
 
 ## 6. Export
@@ -388,13 +433,13 @@ dw.X1  sorts RemoteCapability, Source, Type
 
 dw.X2  funcs remoteName, adapterOf, sourceOf
 
-dw.X3  consts jarSource, healthcheck, hc, EventBobBundle, Managed
+dw.X3  consts jarSource, healthcheck, hc, gd, EventBobBundle, Managed
 
-dw.X4  preds SuppliedJar, SuppliedRemote, Implements, Merged, RouterBuilt, AssemblyAborted, ServerStarted, HttpReplied, StepDw
+dw.X4  preds SuppliedJar, SuppliedRemote, Implements, Merged, RouterBuilt, AssemblyAborted, ServerStarted, HttpReplied, StepDw, LocationGiven, AspectsUnreadable, AspectsMalformed
 
-dw.X5  defs Offers (dw.V20), Supplied (dw.V21), DuplicateAcrossSources (dw.V22), DuplicateRemote (dw.V28), JarsLoaded (dw.V23), F_dw and KeepsDw (dw.V25)
+dw.X5  defs Offers (dw.V20), Supplied (dw.V21), DuplicateAcrossSources (dw.V22), DuplicateRemote (dw.V28), JarsLoaded (dw.V23), F_dw and KeepsDw (dw.V25), ReadFails (dw.V33)
 
-dw.X6  Steps RegisterJarCapabilities (dw.T2), RegisterRemoteCapabilities (dw.T3), BuildRouter (dw.T4), AbortAssembly (dw.T5), StartServer (dw.T6), ReplyOverHttp (dw.T7), StopLibrary (dw.T8)
+dw.X6  Steps RegisterJarCapabilities (dw.T2), RegisterRemoteCapabilities (dw.T3), BuildRouter (dw.T4), AbortAssembly (dw.T5), StartServer (dw.T6), ReplyOverHttp (dw.T7), StopLibrary (dw.T8), AbortReadingAspects (dw.T9)
 
 dw.X7  composites AssembleMicrolith (dw.V26), ProcessInboundHttpEvent (dw.V27)
 
@@ -435,20 +480,24 @@ dw.X24  sentence dw.A20
 dw.X25  sentence dw.A21
 
 dw.X26  sentence dw.A22
+
+dw.X27  sentence dw.A23
+
+dw.X28  sentence dw.A24
 ```
 
 ## 7. Mappings
 
 ```text
-dw.M1  core sorts State, Class, Name, Handler, ClassLoader, Event, IName ↦ the same-named sorts
+dw.M1  core sorts State, Class, Name, Handler, ClassLoader, Event, IName, AspectsConfig, AspectsDecl, Invocation, Result ↦ the same-named sorts
 
 dw.M2  core sort Jar ↦ {j : Jar | SuppliedJar(j)}; every core quantifier over Jar is relativized to SuppliedJar
 
-dw.M3  core funcs, preds and defs of core.X2–core.X4 ↦ the same-named symbols
+dw.M3  core funcs, the const ga, preds and defs of core.X2–core.X4 ↦ the same-named symbols
 
 dw.M4  core Steps and composites of core.X5–core.X6 ↦ the same-named relations; core Step ↦ core Step, not StepDw
 
-dw.M5  core sentences of core.X7–core.X18 ↦ their images under dw.M1–dw.M4
+dw.M5  core sentences of core.X7–core.X37 ↦ their images under dw.M1–dw.M4
 
 dw.M6  unmapped: none
 ```

@@ -4,6 +4,7 @@ import io.eventbob.core.Event;
 import io.eventbob.core.EventBob;
 import io.eventbob.spring.adapter.EventDto;
 import java.util.concurrent.CompletableFuture;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Exposes a single POST /events endpoint that accepts an Event as JSON,
  * processes it through EventBob, and returns the result Event as JSON.
+ * It consumes and produces JSON only, as the Dropwizard host does, so another
+ * registered message converter (YAML, for example) is never used for this endpoint.
  * Spring MVC handles the async suspension of the CompletableFuture return type,
  * making the endpoint non-blocking.
  *
@@ -44,7 +47,10 @@ public class EventController {
    * @param eventDto The input event DTO to process.
    * @return CompletableFuture containing the result event DTO from the handler.
    */
-  @PostMapping("/events")
+  @PostMapping(
+      value = "/events",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
   public CompletableFuture<EventDto> processEvent(@RequestBody EventDto eventDto) {
     Event event = eventDto.toEvent();
     return eventBob

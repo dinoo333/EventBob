@@ -1,5 +1,12 @@
 package io.eventbob.spring;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static io.eventbob.core.TestCapabilitiesJars.capabilitiesJar;
 import static io.eventbob.core.TestCapabilitiesJars.handlerSource;
 import static io.eventbob.core.TestCapabilitiesJars.interceptorSource;
@@ -8,12 +15,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.eventbob.core.Event;
 import io.eventbob.core.EventBob;
 import io.eventbob.spring.adapter.RemoteCapability;
 import io.eventbob.spring.handlers.HealthcheckHandler;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -23,14 +35,22 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.ResolvableType;
+import org.springframework.core.env.MapPropertySource;
 
 class EventBobConfigTest {
   private static final String NO_CAPABILITIES_SUPPLIED =
       "No capabilities supplied: no capabilities JAR and no remote capability";
+
+  @RegisterExtension
+  static WireMockExtension wireMock = WireMockExtension
+      .newInstance()
+      .options(wireMockConfig().dynamicPort())
+      .build();
 
   @TempDir
   Path tempDir;
@@ -41,7 +61,7 @@ class EventBobConfigTest {
     List<RemoteCapability> remoteCapabilities = List.of(
         new RemoteCapability("remote-upper", URI.create("http://localhost:8080"))
     );
-    EventBobConfig config = new EventBobConfig(List.of(jar), remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(List.of(jar), remoteCapabilities, null);
 
     EventBob eventBob = eventBob(config);
 
@@ -52,7 +72,7 @@ class EventBobConfigTest {
 
   @Test
   void shouldAbortWhenBothSourcesAreNull() {
-    EventBobConfig config = new EventBobConfig(null, null);
+    EventBobConfig config = new EventBobConfig(null, null, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -61,7 +81,7 @@ class EventBobConfigTest {
 
   @Test
   void shouldCreateHttpClientBean() {
-    EventBobConfig config = new EventBobConfig(null, null);
+    EventBobConfig config = new EventBobConfig(null, null, null);
 
     HttpClient httpClient = config.httpClient();
 
@@ -71,14 +91,14 @@ class EventBobConfigTest {
 
   @Test
   void shouldCreateHealthcheckHandlerBean() {
-    EventBobConfig config = new EventBobConfig(null, null);
+    EventBobConfig config = new EventBobConfig(null, null, null);
 
     assertThat(config.healthcheckHandler()).isNotNull();
   }
 
   @Test
   void shouldAbortWhenBothSourcesAreEmpty() {
-    EventBobConfig config = new EventBobConfig(List.of(), List.of());
+    EventBobConfig config = new EventBobConfig(List.of(), List.of(), null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -91,7 +111,7 @@ class EventBobConfigTest {
     List<RemoteCapability> remoteCapabilities = List.of(
         new RemoteCapability("remote-echo", URI.create("http://localhost:9000"))
     );
-    EventBobConfig config = new EventBobConfig(List.of(emptyJar), remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(List.of(emptyJar), remoteCapabilities, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -103,7 +123,7 @@ class EventBobConfigTest {
   void shouldStartWithInterceptorOnlyJarBesideCapabilityJar() throws Exception {
     Path interceptorJar = interceptorOnlyJar();
     Path jar = capabilityJar("jar-echo", "\"jar:\" + event.getPayload()");
-    EventBobConfig config = new EventBobConfig(List.of(interceptorJar, jar), null);
+    EventBobConfig config = new EventBobConfig(List.of(interceptorJar, jar), null, null);
 
     EventBob eventBob = eventBob(config);
 
@@ -114,7 +134,7 @@ class EventBobConfigTest {
 
   @Test
   void shouldThrowWhenOnlyInterceptorJarsAndNoRemote() {
-    EventBobConfig config = new EventBobConfig(List.of(interceptorOnlyJar()), null);
+    EventBobConfig config = new EventBobConfig(List.of(interceptorOnlyJar()), null, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -127,7 +147,7 @@ class EventBobConfigTest {
         new RemoteCapability("remote-echo", URI.create("http://localhost:9000")),
         new RemoteCapability("remote-upper", URI.create("http://localhost:9001"))
     );
-    EventBobConfig config = new EventBobConfig(null, remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(null, remoteCapabilities, null);
 
     EventBob eventBob = eventBob(config);
 
@@ -140,7 +160,7 @@ class EventBobConfigTest {
     List<RemoteCapability> remoteCapabilities = List.of(
         new RemoteCapability("dup", URI.create("http://localhost:9000"))
     );
-    EventBobConfig config = new EventBobConfig(List.of(jar), remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(List.of(jar), remoteCapabilities, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -150,7 +170,7 @@ class EventBobConfigTest {
   @Test
   void shouldThrowWhenJarDeclaresHealthcheck() {
     Path jar = capabilityJar("healthcheck", "\"jar\"");
-    EventBobConfig config = new EventBobConfig(List.of(jar), null);
+    EventBobConfig config = new EventBobConfig(List.of(jar), null, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -162,7 +182,7 @@ class EventBobConfigTest {
     List<RemoteCapability> remoteCapabilities = List.of(
         new RemoteCapability("healthcheck", URI.create("http://localhost:9000"))
     );
-    EventBobConfig config = new EventBobConfig(null, remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(null, remoteCapabilities, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -175,7 +195,7 @@ class EventBobConfigTest {
         new RemoteCapability("dup", URI.create("http://localhost:9000")),
         new RemoteCapability("dup", URI.create("http://localhost:9001"))
     );
-    EventBobConfig config = new EventBobConfig(null, remoteCapabilities);
+    EventBobConfig config = new EventBobConfig(null, remoteCapabilities, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
@@ -189,12 +209,244 @@ class EventBobConfigTest {
             "@io.eventbob.core.Capability(\"failing\")",
             "  public Failing() { throw new RuntimeException(\"Simulated failure\"); }",
             "\"never\"")));
-    EventBobConfig config = new EventBobConfig(List.of(jar), null);
+    EventBobConfig config = new EventBobConfig(List.of(jar), null, null);
 
     assertThatThrownBy(() -> eventBob(config))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("Cannot create capability class fxspfail.Failing")
         .hasRootCauseMessage("Simulated failure");
+  }
+
+  @Test
+  void shouldInterceptHostedCapabilityMatchedByAspect() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark, other]
+        """);
+    EventBobConfig config = new EventBobConfig(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()")),
+        null, aspects.toString());
+
+    EventBob eventBob = eventBob(config);
+
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("mark:other:jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldNotApplyInterceptorsOfAnotherAspect() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-other
+            interceptorNames: [other]
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark]
+        """);
+    EventBobConfig config = new EventBobConfig(List.of(interceptorsJar(),
+        capabilityJar("jar-echo", "\"jar:\" + event.getPayload()"),
+        capabilityJar("jar-other", "\"jar:\" + event.getPayload()")), null, aspects.toString());
+
+    EventBob eventBob = eventBob(config);
+
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+    assertThat(process(eventBob, "jar-other", "hi")).isEqualTo("other:jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldNotInterceptRemoteCapabilityMatchedByAspect() throws Exception {
+    wireMock.stubFor(post(urlEqualTo("/events")).willReturn(okJson(
+        "{\"source\":\"remote-echo\",\"target\":\"test\",\"parameters\":{},"
+            + "\"metadata\":{},\"payload\":\"remote:hi\"}")));
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: ".*-echo"
+            interceptorNames: [mark]
+        """);
+    List<RemoteCapability> remoteCapabilities = List.of(new RemoteCapability(
+        "remote-echo", URI.create("http://localhost:" + wireMock.getPort())));
+    EventBobConfig config = new EventBobConfig(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()")),
+        remoteCapabilities, aspects.toString());
+
+    EventBob eventBob = eventBob(config);
+
+    assertThat(process(eventBob, "remote-echo", "hi")).isEqualTo("remote:hi");
+    wireMock.verify(1, postRequestedFor(urlEqualTo("/events"))
+        .withRequestBody(matchingJsonPath("$.target", equalTo("remote-echo")))
+        .withRequestBody(matchingJsonPath("$.payload", equalTo("hi"))));
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldApplyEditedAspectsConfigurationAtNextStart() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark]
+        """);
+    List<Path> jars = List.of(
+        interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()"));
+    EventBob first = eventBob(new EventBobConfig(jars, null, aspects.toString()));
+    assertThat(process(first, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+
+    aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [other]
+        """);
+
+    assertThat(process(first, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+    EventBob second = eventBob(new EventBobConfig(jars, null, aspects.toString()));
+    assertThat(process(second, "jar-echo", "hi")).isEqualTo("other:jar:hi");
+    first.close();
+    second.close();
+  }
+
+  @Test
+  void shouldStartWithoutAspectsConfiguration() throws Exception {
+    List<Path> jars = List.of(
+        interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()"));
+
+    for (String noLocation : Arrays.asList(null, "", "  ")) {
+      EventBob eventBob = eventBob(new EventBobConfig(jars, null, noLocation));
+
+      assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+      assertThat(process(eventBob, "healthcheck", null)).isEqualTo(true);
+      eventBob.close();
+    }
+  }
+
+  @Test
+  void shouldThrowWhenAspectsConfigurationCannotBeRead() {
+    Path missing = tempDir.resolve("missing.yml");
+    List<Path> jars = List.of(capabilityJar("jar-echo", "\"jar\""));
+
+    assertThatThrownBy(() -> eventBob(new EventBobConfig(jars, null, missing.toString())))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot read aspects configuration: " + missing);
+    assertThatThrownBy(() -> eventBob(new EventBobConfig(jars, null, "bad\u0000path")))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot read aspects configuration: bad\u0000path");
+  }
+
+  @Test
+  void shouldThrowWhenAspectsConfigurationIsMalformed() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - pattern: jar-echo
+            capabilityNamePattern: jar-echo
+            interceptorNames: [mark]
+        """);
+    EventBobConfig config = new EventBobConfig(
+        List.of(capabilityJar("jar-echo", "\"jar\"")), null, aspects.toString());
+
+    assertThatThrownBy(() -> eventBob(config))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageStartingWith("Malformed aspects configuration: " + aspects + ": ")
+        .hasMessageContaining("Unrecognized field \"pattern\"");
+  }
+
+  @Test
+  void shouldThrowWhenAspectsConfigurationHasInvalidPattern() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: "("
+            interceptorNames: [mark]
+        """);
+    EventBobConfig config = new EventBobConfig(
+        List.of(capabilityJar("jar-echo", "\"jar\"")), null, aspects.toString());
+
+    assertThatThrownBy(() -> eventBob(config))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Invalid capability-name pattern in aspect 1: (");
+  }
+
+  @Test
+  void shouldThrowWhenAspectListsUnknownInterceptorName() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark, nope]
+        """);
+    EventBobConfig config = new EventBobConfig(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar\"")), null,
+        aspects.toString());
+
+    assertThatThrownBy(() -> eventBob(config))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Handler loading failed:Aspect 1 lists unknown interceptor name: nope");
+  }
+
+  @Test
+  void shouldThrowWhenAspectListsInterceptorNameTwice() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark, mark]
+        """);
+    EventBobConfig config = new EventBobConfig(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar\"")), null,
+        aspects.toString());
+
+    assertThatThrownBy(() -> eventBob(config))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Aspect 1 lists interceptor name twice: mark");
+  }
+
+  @Test
+  void shouldInterceptHealthcheck() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: healthcheck
+            interceptorNames: [mark]
+        """);
+    EventBobConfig config = new EventBobConfig(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()")),
+        null, aspects.toString());
+
+    EventBob eventBob = eventBob(config);
+
+    assertThat(process(eventBob, "healthcheck", null)).isEqualTo("mark:true");
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldNotTreatAspectsLocationAsHandlerJarPath() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark]
+        """);
+    List<Path> jars = List.of(
+        interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()"));
+    try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+      context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test",
+          Map.of("eventbob.aspects.location", aspects.toString())));
+      RootBeanDefinition jarPaths = new RootBeanDefinition(List.class, () -> jars);
+      jarPaths.setTargetType(ResolvableType.forClassWithGenerics(List.class, Path.class));
+      context.registerBeanDefinition("handlerJarPaths", jarPaths);
+      context.register(EventBobConfig.class);
+      context.refresh();
+
+      assertThat(context.getBeansOfType(Path.class)).isEmpty();
+      assertThat(process(context.getBean(EventBob.class), "jar-echo", "hi"))
+          .isEqualTo("mark:jar:hi");
+    }
   }
 
   @Test
@@ -259,6 +511,31 @@ class EventBobConfigTest {
         "fxspi.Mark", interceptorSource("fxspi.Mark",
             "@io.eventbob.core.InterceptorName(\"mark\")", "",
             "\"mark:\" + next.proceed().getPayload()")));
+  }
+
+  /**
+   * A JAR that contributes the interceptors "mark" and "other" and no capability; each prefixes
+   * the next step's payload with its name.
+   */
+  private Path interceptorsJar() {
+    return capabilitiesJar(tempDir, "marks.jar", Map.of(
+        "fxspm.Mark", interceptorSource("fxspm.Mark",
+            "@io.eventbob.core.InterceptorName(\"mark\")", "",
+            "\"mark:\" + next.proceed().getPayload()"),
+        "fxspm.Other", interceptorSource("fxspm.Other",
+            "@io.eventbob.core.InterceptorName(\"other\")", "",
+            "\"other:\" + next.proceed().getPayload()")));
+  }
+
+  /**
+   * Writes the aspects configuration file, replacing an earlier one.
+   */
+  private Path aspectsFile(String yaml) {
+    try {
+      return Files.writeString(tempDir.resolve("aspects.yml"), yaml, StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   /**

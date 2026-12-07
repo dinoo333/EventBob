@@ -8,7 +8,8 @@ remote-capability delegation, a Spring-aware wiring configuration that aggregate
 built-in healthcheck capability. It is a reusable library — it ships no entry point and hard-codes no configuration.
 Concrete microlith applications import it and supply two handler sources as injectable beans: JAR paths and
 remote capability declarations. Each may be absent or empty, but the JARs must contribute a capability or a remote
-capability must be supplied, or startup aborts.
+capability must be supplied, or startup aborts. They may also supply the location of an aspects configuration, as a
+property; this module reads it once at startup and hands it to core, which applies the interceptors.
 
 ---
 
@@ -41,8 +42,10 @@ occurs at this layer's boundary via a dedicated transfer object.
     - Summary: Collects the JARs and remote capability declarations, detects duplicates, and produces a
       fully configured router instance.
     - Flow: the wiring configuration receives JAR paths and remote capability declarations via constructor
-      injection; the capabilities JAR loader is its own bean, obtained from the core loader factory with an empty
-      aspects configuration and the built-in healthcheck; the router bean depends on it; building the router loads the
+      injection, and the aspects configuration location as the property `eventbob.aspects.location`; the capabilities
+      JAR loader is its own bean, obtained from the core loader factory with the aspects configuration read from that
+      location (empty when the property is absent or blank) and the built-in healthcheck; the router bean depends on
+      it; building the router loads the
       capabilities from the JARs, the healthcheck among them, and aborts startup if they hold no capability other than
       the healthcheck and no remote capability is supplied; then the capabilities from the JARs are merged, then one
       HTTP adapter per remote capability declaration, and the remote loader causes a hard failure on a name repeated
@@ -55,7 +58,8 @@ occurs at this layer's boundary via a dedicated transfer object.
     - Flow: an HTTP POST arrives at the events endpoint; the wire-format body is deserialised; the wire representation
       is converted to a domain event; the router processes the event asynchronously; the framework suspends the
       response; when the future completes the domain event is converted back to wire format; the wire-format body is
-      sent to the caller.
+      sent to the caller; the endpoint consumes and produces JSON only, so a request or an `Accept` header of another
+      media type is rejected.
 
 - Interactor: Delegate to Remote Capability
     - Summary: Wraps a remote microlith's events endpoint as a handler so the router treats it identically to a local
@@ -70,7 +74,8 @@ occurs at this layer's boundary via a dedicated transfer object.
     - Summary: Built-in handler registered under the "healthcheck" capability, returning system health status.
     - Flow: an event targeting the healthcheck capability arrives; the built-in handler builds a reply event via
       EventBuilder, with source set to the handler's own capability ("healthcheck") and target set to the original
-      caller (the inbound event's source), and payload set to `true`; the result is returned to the caller.
+      caller (the inbound event's source), and payload set to `true`; the result is returned to the caller; core wraps
+      the handler with the interceptors an aspect selects for "healthcheck", as for any hosted capability.
 
 ---
 
@@ -100,10 +105,19 @@ microlith applications interact with through the framework's dependency injectio
 
 **Components:**
 
-- Wiring configuration: accepts the two handler sources via constructor injection, loads them, requires a capability
-  from the JARs or a remote capability, rejects a capability name repeated across them or equal to the healthcheck's,
-  wires the router, and declares the router and the capabilities JAR loader as beans closed on context close, the
-  router first.
+- Wiring configuration: accepts the two handler sources via constructor injection and the aspects configuration
+  location as the property `eventbob.aspects.location` (also settable as the environment variable
+  `EVENTBOB_ASPECTS_LOCATION`), loads them, requires a capability from the JARs or a remote capability, rejects a
+  capability name repeated across them or equal to the healthcheck's, wires the router, and declares the router and the
+  capabilities JAR loader as beans closed on context close, the router first. The location is never a `Path` bean,
+  which would be collected as a JAR path.
+- Aspects configuration reader: reads the file at the location once, before the capabilities JAR loader is created,
+  and builds core's aspects configuration from it. The file is one YAML document with the single key `aspects`: a
+  list, possibly empty, of entries in declared order, each with exactly the keys `capabilityNamePattern` (a string,
+  matched against the whole capability name) and `interceptorNames` (a list of strings, possibly empty). A file that
+  cannot be read fails with `Cannot read aspects configuration: <path>`; a document of any other shape (empty, a key
+  missing, unknown or duplicated, a null value or list element, a non-string scalar, a second document) fails with
+  `Malformed aspects configuration: <path>: <reason>`. Core's checks of the aspects pass through unchanged.
 
 **Inbound dependencies:** Spring Boot dependency injection; beans from the importing microlith application.
 **Outbound dependencies:** io.eventbob.core (router, handler loader contract), Client Adapter layer, Built-in Handlers
@@ -115,8 +129,8 @@ layer.
 
 **Components:**
 
-- Inbound endpoint: exposes the HTTP events endpoint; delegates to the router and returns the result asynchronously;
-  contains no business logic.
+- Inbound endpoint: exposes the HTTP events endpoint, which consumes and produces JSON only; delegates to the router
+  and returns the result asynchronously; contains no business logic.
 - Wire transfer object: the anti-corruption DTO for the HTTP boundary; carries serialisation metadata; translates to and
   from the domain routing envelope; never crosses into the core.
 
@@ -152,8 +166,8 @@ handling failure type).
 
 - Healthcheck handler: implements the handler integration contract under the "healthcheck" capability; returns health
   status; a built-in capability that the wiring configuration hands to the capabilities JAR loader, which returns it
-  with the JAR capabilities; registered unconditionally, so a JAR or remote capability named "healthcheck" is a
-  duplicate.
+  with the JAR capabilities, intercepted like them; registered unconditionally, so a JAR or remote capability named
+  "healthcheck" is a duplicate.
 
 **Inbound dependencies:** none beyond core contracts.
 **Outbound dependencies:** io.eventbob.core (handler integration contract, routing envelope).
@@ -189,6 +203,20 @@ router instance.
 - Alternate: both sources → wiring configuration merges both maps in the JAR → remote registration order and causes a
   hard failure on a remote capability name already registered, including the healthcheck, which the JAR map holds; a
   name repeated within one source, including a JAR capability named healthcheck, is already rejected by its loader.
+- Alternate: aspects configuration → the property names a file; the wiring configuration reads it once, before the
+  capabilities JAR loader is created, and hands it to the loader, which returns each capability, the healthcheck
+  included, with the interceptors its name selects; a remote capability is not intercepted; editing the file takes
+  effect at the next start only.
+- Alternate: no aspects configuration → the property is absent or blank; the loader receives an aspects configuration
+  without aspects; no capability is intercepted.
+- Alternate: aspects configuration unreadable or malformed → the loader bean fails with `Cannot read aspects
+  configuration: <path>` (including a location that is not a valid path) or `Malformed aspects configuration: <path>:
+  <reason>`, outside the `Handler loading failed:` prefix; the context refresh fails; the process exits.
+- Alternate: invalid aspect → core rejects the aspects with `Invalid capability-name pattern in aspect <n>:
+  <pattern>` or `Aspect <n> lists interceptor name twice: <name>`; the loader bean fails with that message unwrapped;
+  the process exits.
+- Alternate: unknown interceptor name → the loader aborts with `Aspect <n> lists unknown interceptor name: <name>`,
+  prefixed by `Handler loading failed:`; the framework closes the loader bean; the process exits.
 - Alternate: no capability supplied → the JARs contribute no capability and no remote capability is supplied; building
   the router fails after loading the JARs; the context refresh fails; the framework closes the loader bean; the process
   exits.
@@ -206,6 +234,7 @@ and returns the response.
   future; framework suspends; handler completes; result converted to wire format; HTTP 200 response sent.
 - Alternate: handler not found → router returns an error event; error wrapped in wire format; HTTP 200 with error
   payload returned to caller.
+- Alternate: request or `Accept` of another media type, such as YAML → rejected before the router (HTTP 415 or 406).
 
 ### Use Case: Forward Event to Remote Capability
 
@@ -251,5 +280,9 @@ router is closed, then the capabilities JAR loader.
   the built-in healthcheck's before building the router.
 - JARs are loaded only by core: the loader bean comes from the core loader factory, which receives the built-in
   healthcheck; this module creates no class loader of its own.
+- Interception belongs to core: this module only reads the aspects configuration, once at startup, from a file outside
+  every JAR, and hands it to core; it selects, wraps and registers no interceptor.
+- The aspects location is a property, never a `Path` bean, so it is never taken for a JAR path.
+- The inbound endpoint consumes and produces JSON only, whatever other message converters are registered.
 - Shutdown ordering: the router bean depends on the capabilities JAR loader bean, so the framework closes the router
   first.

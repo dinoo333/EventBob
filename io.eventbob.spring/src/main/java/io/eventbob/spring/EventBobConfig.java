@@ -9,6 +9,7 @@ import io.eventbob.spring.adapter.RemoteCapability;
 import io.eventbob.spring.handlers.HealthcheckHandler;
 import io.eventbob.spring.loader.RemoteHandlerLoader;
 import java.net.http.HttpClient;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -35,10 +37,14 @@ import org.springframework.context.annotation.Configuration;
  *       HTTP</li>
  * </ul>
  *
- * <p>The JAR loader returns the healthcheck with the JAR capabilities. A duplicate capability name
- * across these sources, including {@code healthcheck}, aborts startup. The EventBob bean depends
- * on the JAR loader bean, so on context close Spring closes EventBob first (in-flight events
- * complete) and the loader afterwards.
+ * <p>The aspects configuration is read once, at startup, from the file at the
+ * {@code eventbob.aspects.location} property (for example, the {@code EVENTBOB_ASPECTS_LOCATION}
+ * environment variable); without it no aspect is configured. The JAR loader returns the
+ * healthcheck with the JAR capabilities, each with the interceptors its name selects; remote
+ * capabilities are never intercepted. A duplicate capability name across these sources, including
+ * {@code healthcheck}, aborts startup. The EventBob bean depends on the JAR loader bean, so on
+ * context close Spring closes EventBob first (in-flight events complete) and the loader
+ * afterwards.
  * </p>
  */
 @Configuration
@@ -50,22 +56,31 @@ public class EventBobConfig {
 
   private final List<Path> handlerJarPaths;
   private final List<RemoteCapability> remoteCapabilities;
+  private final String aspectsLocation;
 
   /**
-   * Create EventBob configuration with specified handler sources.
+   * Create EventBob configuration with specified handler sources and aspects configuration
+   * location.
    *
    * <p>Each source may be {@code null} (bean omitted) or empty, but the JARs must contribute a
-   * capability or a remote capability must be supplied, or the EventBob bean aborts startup.
+   * capability or a remote capability must be supplied, or the EventBob bean aborts startup. The
+   * aspects location is a property, never a {@code Path} bean, so it is never taken for a JAR
+   * path. A {@code null} or blank location means no aspects configuration: no capability is
+   * intercepted.
    * </p>
    *
    * @param handlerJarPaths    paths to the JARs to load (may be null or empty)
    * @param remoteCapabilities remote capability endpoints (may be null or empty)
+   * @param aspectsLocation    file path of the aspects configuration, from the
+   *                           {@code eventbob.aspects.location} property (may be null or blank)
    */
   public EventBobConfig(
       @Autowired(required = false) List<Path> handlerJarPaths,
-      @Autowired(required = false) List<RemoteCapability> remoteCapabilities) {
+      @Autowired(required = false) List<RemoteCapability> remoteCapabilities,
+      @Value("${eventbob.aspects.location:}") String aspectsLocation) {
     this.handlerJarPaths = handlerJarPaths != null ? handlerJarPaths : List.of();
     this.remoteCapabilities = remoteCapabilities != null ? remoteCapabilities : List.of();
+    this.aspectsLocation = aspectsLocation;
   }
 
   /**
@@ -94,19 +109,38 @@ public class EventBobConfig {
   /**
    * Create the loader of the JARs.
    *
-   * <p>It returns the healthcheck, a built-in capability, with the capabilities the JARs
-   * contribute. No aspect is configured, so no capability is intercepted. Its class loaders stay
-   * open until Spring closes this bean, which happens after the EventBob bean that depends on it
-   * is closed.
+   * <p>It reads the aspects configuration, if a location is supplied, and returns the
+   * healthcheck, a built-in capability, with the capabilities the JARs contribute, each with the
+   * interceptors its name selects. A failure to read or check the aspects configuration fails this
+   * bean unwrapped. Its class loaders stay open until Spring closes this bean, which happens after
+   * the EventBob bean that depends on it is closed.
    * </p>
    *
    * @param healthcheckHandler the healthcheck handler bean
    * @return the JAR loader
+   * @throws IllegalStateException    if the aspects configuration cannot be read or is malformed
+   * @throws IllegalArgumentException if the aspects configuration has an invalid aspect
    */
   @Bean(destroyMethod = "close")
   public HandlerLoader capabilitiesJarLoader(HealthcheckHandler healthcheckHandler) {
-    return HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(),
+    return HandlerLoader.jarLoader(handlerJarPaths, readAspects(),
         Map.of(HEALTHCHECK, healthcheckHandler));
+  }
+
+  /**
+   * Reads the aspects configuration once; a {@code null} or blank location means none.
+   */
+  private AspectsConfiguration readAspects() {
+    if (aspectsLocation == null || aspectsLocation.isBlank()) {
+      return AspectsConfiguration.empty();
+    }
+    Path location;
+    try {
+      location = Path.of(aspectsLocation);
+    } catch (InvalidPathException e) {
+      throw new IllegalStateException("Cannot read aspects configuration: " + aspectsLocation, e);
+    }
+    return AspectsConfigurationReader.read(location);
   }
 
   /**

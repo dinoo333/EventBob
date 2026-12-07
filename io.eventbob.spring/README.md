@@ -72,6 +72,11 @@ interceptor name or a blank one, a class declares both a capability and an inter
 name, or two capabilities share a name, including the built-in `healthcheck`. Startup also fails when the JARs contribute no
 capability and no remote capability is supplied.
 
+To apply interceptors, set the `eventbob.aspects.location` property (or the `EVENTBOB_ASPECTS_LOCATION` environment
+variable) to the file path of the aspects configuration (see the root README). It is read once at startup. Startup
+fails if the file cannot be read or is malformed, a capability-name pattern is invalid, or an aspect lists an unknown
+interceptor name or one name twice.
+
 The application imports `EventBobConfig` and component-scans `io.eventbob.spring`, where `EventController` lives. This
 module brings Spring JDBC and Flyway onto the classpath, so the application excludes `DataSourceAutoConfiguration` and
 `FlywayAutoConfiguration` (see the example microliths' `application.properties`).
@@ -249,8 +254,10 @@ This module is named `io.eventbob.spring` because:
 
 Spring configuration that:
 
+- Reads the aspects configuration from the `eventbob.aspects.location` property, if set
 - Loads capabilities and interceptors from JARs via `HandlerLoader.jarLoader`, exposed as the `capabilitiesJarLoader`
-  bean; the loader also returns the built-in `HealthcheckHandler` for system monitoring
+  bean; the loader also returns the built-in `HealthcheckHandler` for system monitoring, and applies the interceptors
+  the aspects select to each hosted capability
 - Loads remote handlers via `RemoteHandlerLoader`
 - Registers all handlers with `EventBob` by capability name and rejects duplicate names
 - On context close, closes `EventBob` first, so in-flight events complete, then the JARs' class loaders
@@ -260,7 +267,7 @@ Spring configuration that:
 Spring REST controller that:
 
 - Exposes `POST /events` endpoint
-- Accepts `EventDto` JSON in request body
+- Accepts `EventDto` JSON in request body; consumes and produces JSON only
 - Routes events through `EventBob` to appropriate handlers
 - Returns result as `EventDto` JSON
 - Non-blocking via `CompletableFuture`

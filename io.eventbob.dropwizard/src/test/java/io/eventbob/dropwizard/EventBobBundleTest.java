@@ -1,5 +1,12 @@
 package io.eventbob.dropwizard;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static io.eventbob.core.TestCapabilitiesJars.capabilitiesJar;
 import static io.eventbob.core.TestCapabilitiesJars.handlerSource;
 import static io.eventbob.core.TestCapabilitiesJars.interceptorSource;
@@ -8,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.dropwizard.core.Configuration;
 import io.dropwizard.core.setup.Environment;
 import io.dropwizard.jersey.DropwizardResourceConfig;
@@ -20,8 +28,12 @@ import io.eventbob.core.EventBob;
 import io.eventbob.dropwizard.adapter.EventDto;
 import io.eventbob.dropwizard.adapter.RemoteCapability;
 import io.eventbob.dropwizard.handlers.HealthcheckHandler;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,11 +45,18 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.jetty.util.component.LifeCycle;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 class EventBobBundleTest {
   private static final String NO_CAPABILITIES_SUPPLIED =
       "No capabilities supplied: no capabilities JAR and no remote capability";
+
+  @RegisterExtension
+  static WireMockExtension wireMock = WireMockExtension
+      .newInstance()
+      .options(wireMockConfig().dynamicPort())
+      .build();
 
   @TempDir
   Path tempDir;
@@ -207,6 +226,230 @@ class EventBobBundleTest {
   }
 
   @Test
+  void shouldReportSingleUseAfterNoCapabilityAbort() {
+    EventBobBundle bundle = new EventBobBundle(null, null);
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(NO_CAPABILITIES_SUPPLIED);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("EventBobBundle is single-use: EventBob already created");
+  }
+
+  @Test
+  void shouldInterceptHostedCapabilityMatchedByAspect() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark, other]
+        """);
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()")),
+        null, aspects);
+
+    EventBob eventBob = bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient());
+
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("mark:other:jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldNotApplyInterceptorsOfAnotherAspect() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-other
+            interceptorNames: [other]
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark]
+        """);
+    EventBobBundle bundle = new EventBobBundle(List.of(interceptorsJar(),
+        capabilityJar("jar-echo", "\"jar:\" + event.getPayload()"),
+        capabilityJar("jar-other", "\"jar:\" + event.getPayload()")), null, aspects);
+
+    EventBob eventBob = bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient());
+
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+    assertThat(process(eventBob, "jar-other", "hi")).isEqualTo("other:jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldNotInterceptRemoteCapabilityMatchedByAspect() throws Exception {
+    wireMock.stubFor(post(urlEqualTo("/events")).willReturn(okJson(
+        "{\"source\":\"remote-echo\",\"target\":\"test\",\"parameters\":{},"
+            + "\"metadata\":{},\"payload\":\"remote:hi\"}")));
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: ".*-echo"
+            interceptorNames: [mark]
+        """);
+    List<RemoteCapability> remoteCapabilities = List.of(new RemoteCapability(
+        "remote-echo", URI.create("http://localhost:" + wireMock.getPort())));
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()")),
+        remoteCapabilities, aspects);
+
+    EventBob eventBob = bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient());
+
+    assertThat(process(eventBob, "remote-echo", "hi")).isEqualTo("remote:hi");
+    wireMock.verify(1, postRequestedFor(urlEqualTo("/events"))
+        .withRequestBody(matchingJsonPath("$.target", equalTo("remote-echo")))
+        .withRequestBody(matchingJsonPath("$.payload", equalTo("hi"))));
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldApplyEditedAspectsConfigurationAtNextStart() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark]
+        """);
+    List<Path> jars = List.of(
+        interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()"));
+    EventBobBundle firstBundle = new EventBobBundle(jars, null, aspects);
+    EventBob first = firstBundle.eventBob(firstBundle.healthcheckHandler(),
+        firstBundle.httpClient());
+    assertThat(process(first, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+
+    aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [other]
+        """);
+
+    assertThat(process(first, "jar-echo", "hi")).isEqualTo("mark:jar:hi");
+    EventBobBundle secondBundle = new EventBobBundle(jars, null, aspects);
+    EventBob second = secondBundle.eventBob(secondBundle.healthcheckHandler(),
+        secondBundle.httpClient());
+    assertThat(process(second, "jar-echo", "hi")).isEqualTo("other:jar:hi");
+    first.close();
+    second.close();
+  }
+
+  @Test
+  void shouldStartWithoutAspectsConfiguration() throws Exception {
+    List<Path> jars = List.of(
+        interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()"));
+
+    for (Path noLocation : Arrays.asList(null, Path.of(""), Path.of("  "))) {
+      EventBobBundle bundle = new EventBobBundle(jars, null, noLocation);
+      EventBob eventBob = bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient());
+
+      assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+      assertThat(process(eventBob, "healthcheck", null)).isEqualTo(true);
+      eventBob.close();
+    }
+    EventBobBundle twoArgs = new EventBobBundle(jars, null);
+    EventBob eventBob = twoArgs.eventBob(twoArgs.healthcheckHandler(), twoArgs.httpClient());
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+    eventBob.close();
+  }
+
+  @Test
+  void shouldThrowWhenAspectsConfigurationCannotBeRead() {
+    Path missing = tempDir.resolve("missing.yml");
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(capabilityJar("jar-echo", "\"jar\"")), null, missing);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Cannot read aspects configuration: " + missing);
+  }
+
+  @Test
+  void shouldThrowWhenAspectsConfigurationIsMalformed() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - pattern: jar-echo
+            capabilityNamePattern: jar-echo
+            interceptorNames: [mark]
+        """);
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(capabilityJar("jar-echo", "\"jar\"")), null, aspects);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageStartingWith("Malformed aspects configuration: " + aspects + ": ")
+        .hasMessageContaining("Unrecognized field \"pattern\"");
+  }
+
+  @Test
+  void shouldThrowWhenAspectsConfigurationHasInvalidPattern() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: "("
+            interceptorNames: [mark]
+        """);
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(capabilityJar("jar-echo", "\"jar\"")), null, aspects);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Invalid capability-name pattern in aspect 1: (");
+  }
+
+  @Test
+  void shouldThrowWhenAspectListsUnknownInterceptorName() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark, nope]
+        """);
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar\"")), null, aspects);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("Aspect 1 lists unknown interceptor name: nope");
+  }
+
+  @Test
+  void shouldThrowWhenAspectListsInterceptorNameTwice() {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: jar-echo
+            interceptorNames: [mark, mark]
+        """);
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar\"")), null, aspects);
+
+    assertThatThrownBy(() -> bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Aspect 1 lists interceptor name twice: mark");
+  }
+
+  @Test
+  void shouldInterceptHealthcheck() throws Exception {
+    Path aspects = aspectsFile(
+        """
+        aspects:
+          - capabilityNamePattern: healthcheck
+            interceptorNames: [mark]
+        """);
+    EventBobBundle bundle = new EventBobBundle(
+        List.of(interceptorsJar(), capabilityJar("jar-echo", "\"jar:\" + event.getPayload()")),
+        null, aspects);
+
+    EventBob eventBob = bundle.eventBob(bundle.healthcheckHandler(), bundle.httpClient());
+
+    assertThat(process(eventBob, "healthcheck", null)).isEqualTo("mark:true");
+    assertThat(process(eventBob, "jar-echo", "hi")).isEqualTo("jar:hi");
+    eventBob.close();
+  }
+
+  @Test
   void stop_closesEventBobBeforeTheCapabilitiesJarLoader() throws Exception {
     EventBobBundle bundle = new EventBobBundle(List.of(blockingJar()), null);
     List<Object> registered = new ArrayList<>();
@@ -276,6 +519,31 @@ class EventBobBundleTest {
         "fxdwi.Mark", interceptorSource("fxdwi.Mark",
             "@io.eventbob.core.InterceptorName(\"mark\")", "",
             "\"mark:\" + next.proceed().getPayload()")));
+  }
+
+  /**
+   * A JAR that contributes the interceptors "mark" and "other" and no capability; each prefixes
+   * the next step's payload with its name.
+   */
+  private Path interceptorsJar() {
+    return capabilitiesJar(tempDir, "marks.jar", Map.of(
+        "fxdwm.Mark", interceptorSource("fxdwm.Mark",
+            "@io.eventbob.core.InterceptorName(\"mark\")", "",
+            "\"mark:\" + next.proceed().getPayload()"),
+        "fxdwm.Other", interceptorSource("fxdwm.Other",
+            "@io.eventbob.core.InterceptorName(\"other\")", "",
+            "\"other:\" + next.proceed().getPayload()")));
+  }
+
+  /**
+   * Writes the aspects configuration file, replacing an earlier one.
+   */
+  private Path aspectsFile(String yaml) {
+    try {
+      return Files.writeString(tempDir.resolve("aspects.yml"), yaml, StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   /**

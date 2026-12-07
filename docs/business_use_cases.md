@@ -68,10 +68,14 @@ refined per-realization as Assemble Microlith / Shut Down Library in
 aborts on a JAR that contributes neither a capability nor an interceptor, a capability that
 cannot be loaded or created, or a duplicate capability across the JARs and the built-in
 capabilities), `io.eventbob.core.EventBob` (build; `close` awaits in-flight executions),
-`io.eventbob.dropwizard.EventBobBundle` / `io.eventbob.spring.EventBobConfig` (pass the
+`io.eventbob.dropwizard.EventBobBundle` / `io.eventbob.spring.EventBobConfig` (read the aspects
+configuration before the JAR loader is created, and abort when it cannot be read; pass the
 healthcheck to the JAR loader as a built-in capability; after loading, abort when the JARs
 contribute no capability and no remote capability is supplied; source aggregation, duplicate
-detection across sources; on stop, `EventBob` is closed before the JAR loader).
+detection across sources; on stop, `EventBob` is closed before the JAR loader),
+`io.eventbob.dropwizard.AspectsConfigurationReader` /
+`io.eventbob.spring.AspectsConfigurationReader` (read and validate the aspects configuration
+file).
 
 **Existing test coverage:** `BootstrapMicrolithAcceptanceTest`, `ShutDownMicrolithAcceptanceTest`,
 `InvertCapabilityAcceptanceTest` and `EchoCapabilityAcceptanceTest` (`io.eventbob.acceptance`)
@@ -79,7 +83,8 @@ are real-Docker Testcontainers acceptance tests, each run by a Dropwizard and a 
 Their good images run the `io.eventbob.example.microlith.dw.echo` / `.spring.echo` microlith,
 which hosts the echo and lower capabilities JARs. The abort and in-flight scenarios run a
 test-only "broken" image with the same production `EventBobBundle` / `EventBobConfig` code; its
-`BROKEN_MODE` environment variable selects the JARs it hosts. Each abort scenario
+`BROKEN_MODE` environment variable selects the JARs it hosts, and the scenarios that need one
+supply it an aspects configuration. Each abort scenario
 asserts a non-zero exit code, the abort reason in the logs, and the absence of the host's
 server-started log line.
 - Handler sources available: `BootstrapMicrolithAcceptanceTest#normalStartup_acceptsRequests`
@@ -136,6 +141,8 @@ server-started log line.
   (beside a capabilities JAR, the microlith starts and its capability answers an event);
   `EventBobBundleTest` and `EventBobConfigTest`, each
   `#shouldStartWithInterceptorOnlyJarBesideCapabilityJar`.
+- Aspects configuration aborts: covered by the "Attach interceptors to capabilities by
+  configuration" coverage.
 - Stop signal: `ShutDownMicrolithAcceptanceTest#inFlightWork_completesWithinShutdownGracePeriod`
   (a request in flight when SIGTERM arrives returns its capability's result, and the process
   exits without being killed) and `#stopSignal_shutsDownCleanly` (the process exits on SIGTERM
@@ -298,24 +305,48 @@ loaded or created. An interceptor that no aspect lists is reported.
 - Given the same unmodified JARs and the same aspects configuration, when they are hosted by a
   Dropwizard-based or by a Spring-based microlith, then each criterion above holds in both.
 
-**Sequence diagram:** Not yet built.
+**Sequence diagram:** [AttachInterceptorsByConfiguration.mermaid](../diagrams/businessUseCases/AttachInterceptorsByConfiguration.mermaid)
 
 **Code:** `io.eventbob.core.HandlerLoader#jarLoader` and `io.eventbob.core.JarHandlerLoader`
 (interceptor loading: finds and creates the interceptors each JAR contributes, with that JAR's
-own class loader; aborts on a duplicate interceptor name or an interceptor that cannot be
-loaded or created; warns of each interceptor no aspect lists),
+own class loader; aborts on a duplicate interceptor name, an interceptor that cannot be
+loaded or created, or an aspect that lists an unknown or a repeated interceptor name; wraps each
+hosted capability, built-in capabilities included, with the interceptors of its aspect; warns of
+each interceptor no aspect lists), `io.eventbob.core.AspectsConfiguration` (the aspects, first
+whole-name match, invalid-pattern and repeated-name checks), `io.eventbob.core.InterceptedCapability`
+(applies the interceptors in listed order on the event and in reverse on the result),
 `io.eventbob.core.CapabilitiesJarClassLoader` (resolves classes from its JAR before the host
 classpath, and EventBob's contracts from the host), `io.eventbob.core.Interceptor` and
 `io.eventbob.core.InterceptorName` (the contract an interceptor implements and the annotation
-that declares its interceptor name).
+that declares its interceptor name),
+`io.eventbob.dropwizard.AspectsConfigurationReader` /
+`io.eventbob.spring.AspectsConfigurationReader` (read the aspects configuration file once at
+startup; abort when it cannot be read or is malformed),
+`io.eventbob.dropwizard.EventBobBundle` (the third constructor argument is the aspects
+configuration location) / `io.eventbob.spring.EventBobConfig` (the `eventbob.aspects.location`
+property, or the `EVENTBOB_ASPECTS_LOCATION` environment variable; no location means no
+aspect).
 
 **Existing test coverage:** `JarHandlerLoaderTest` (`io.eventbob.core`) tests the JAR loader
-both hosts use. `BootstrapMicrolithAcceptanceTest` (`io.eventbob.acceptance`) is a real-Docker
-Testcontainers acceptance test run by `DropwizardBootstrapMicrolithAcceptanceTest` and
-`SpringBootstrapMicrolithAcceptanceTest`. Its scenarios run the test-only "broken" image of
-each host, which hosts the JARs its `BROKEN_MODE` environment variable selects and is supplied
-no aspects configuration. Each abort scenario asserts a non-zero exit code, the abort reason in
-the logs, and the absence of the host's server-started log line.
+both hosts use. `EventBobBundleTest` (`io.eventbob.dropwizard`) and `EventBobConfigTest`
+(`io.eventbob.spring`) build each host's microlith from compiled JARs and an aspects
+configuration file; `AspectsConfigurationReaderTest` in each host tests its reader.
+`BootstrapMicrolithAcceptanceTest` and `InterceptCapabilityAcceptanceTest`
+(`io.eventbob.acceptance`) are real-Docker Testcontainers acceptance tests, each run by a
+Dropwizard and a Spring subclass (`DropwizardBootstrapMicrolithAcceptanceTest` /
+`SpringBootstrapMicrolithAcceptanceTest`, `DropwizardInterceptCapabilityAcceptanceTest` /
+`SpringInterceptCapabilityAcceptanceTest`). Their scenarios run the test-only "broken" image of
+each host, which hosts the JARs its `BROKEN_MODE` environment variable selects and reads the
+aspects configuration the scenario copies into the container. Each abort scenario asserts a
+non-zero exit code, the abort reason in the logs, and the absence of the host's server-started
+log line. In the list below, each host test is cited as `EventBobBundleTest` and
+`EventBobConfigTest` with one method name, and each acceptance test runs in both subclasses.
+- Interceptors available under their interceptor names:
+  `EventBobBundleTest` and `EventBobConfigTest`, each
+  `#shouldInterceptHostedCapabilityMatchedByAspect` (an interceptor from a compiled interceptor
+  JAR acts on a hosted capability from another JAR); `InterceptCapabilityAcceptanceTest#interceptorsActInListedOrderOverHttp`
+  (the interceptors of the `probe-interceptors` JAR act on a capability of the `probe` JAR over
+  HTTP, with no code in the host application beyond the JAR locations).
 - Carries its own dependencies:
   `JarHandlerLoaderTest#loadHandlers_interceptorUsesItsOwnLibraryVersion` (an interceptor JAR, a
   capabilities JAR and the host classpath each carry their own version of one library class;
@@ -326,12 +357,82 @@ the logs, and the absence of the host's server-started log line.
   (two interceptor JARs cannot load each other's classes). Both hosts load JARs through this
   same loader, and `support.Images` copies the same built interceptor JAR files into both hosts'
   broken images.
+- Selection by the first aspect whose pattern matches the whole name:
+  `EventBobBundleTest` and `EventBobConfigTest`, each
+  `#shouldInterceptHostedCapabilityMatchedByAspect` and `#shouldNotApplyInterceptorsOfAnotherAspect`
+  (the other aspect's interceptor is active on its own capability and does not act on this one);
+  `InterceptCapabilityAcceptanceTest#interceptorsActOnDispatchedInvocation` (a capability invoked
+  by another hosted capability is intercepted), `#firstWholeNameMatchingAspectApplies` (a pattern
+  matching only part of the name does not apply; the first of two matching aspects applies) and
+  `#interceptorOfAnotherAspectDoesNotAct`; `JarHandlerLoaderTest#loadHandlers_withAspectListingNoInterceptor_registersHandlerUnchanged`
+  (an aspect listing no interceptor shadows a later matching aspect, and its capability is
+  registered unchanged); `AspectsConfigurationReaderTest#readsAspectsInDeclaredOrder` and
+  `#emptyAspectListIsNoAspect` (in each host).
+- Remote capability never intercepted:
+  `EventBobBundleTest` and `EventBobConfigTest`, each
+  `#shouldNotInterceptRemoteCapabilityMatchedByAspect` (an aspect matches both a remote
+  capability served by WireMock and a local capability; the remote result is WireMock's payload
+  unchanged, WireMock received exactly one request with the target and payload unchanged, and the
+  local capability's result is marked by the interceptor).
+- Edited aspects configuration applies at the next startup:
+  `EventBobBundleTest` and `EventBobConfigTest`, each `#shouldApplyEditedAspectsConfigurationAtNextStart`
+  (the file is rewritten between two builds; the running instance keeps the old aspects and the
+  next build applies the new ones);
+  `InterceptCapabilityAcceptanceTest#editedAspectsConfigurationAppliesAtNextStart` (an edit in
+  the running container has no effect; after the same container is restarted, it applies).
+- Order, ending an invocation, failing on the event:
+  `InterceptCapabilityAcceptanceTest#interceptorsActInListedOrderOverHttp` (the result nests in
+  listed order, and the logs show event, event, capability, then the results in reverse),
+  `#endingInterceptorStopsCapability` and `#interceptorFailingOnEventStopsCapability` (each puts
+  an interceptor before and one after the ending or failing interceptor; the one after and the
+  capability do not act); `EventBobBundleTest` and `EventBobConfigTest`, each
+  `#shouldInterceptHostedCapabilityMatchedByAspect` (host order).
+- The capability's result, a success or a failure, reaches the interceptors:
+  `InterceptCapabilityAcceptanceTest#interceptorsActInListedOrderOverHttp` (a success) and
+  `#capabilityFailureReachesInterceptors` (a failing capability's failure reaches the
+  interceptors listed before it).
+- An interceptor's failure acts as a capability failure would:
+  `InterceptCapabilityAcceptanceTest#interceptorFailingOnResultReturnsErrorEvent` (the caller
+  receives an error event, and the interceptor listed before the failing one acts on the
+  failure); `#syncDispatchToFailingInterceptedCapabilityReturnsErrorEvent` (a capability that
+  dispatches synchronously to an intercepted capability with a failing interceptor has the error
+  callback applied).
+- An interceptor replaces the result:
+  `InterceptCapabilityAcceptanceTest#capabilityFailureReachesInterceptors` (a failure replaced by
+  a success reaches the interceptor listed before it and the caller) and
+  `#interceptorFailingOnResultReturnsErrorEvent` (a success replaced by a failure).
+- No aspects configuration supplied:
+  `EventBobBundleTest` and `EventBobConfigTest`, each `#shouldStartWithoutAspectsConfiguration`
+  (no or a blank location; the microlith starts without an aspect);
+  `AspectsConfigurationReaderTest#emptyAspectListIsNoAspect` (in each host);
+  `InterceptCapabilityAcceptanceTest#noAspectsConfigurationWarnsForEveryInterceptor` (the
+  microlith starts and every interceptor is warned of).
+- Aspects configuration cannot be read, is malformed, or has an invalid capability-name pattern:
+  `AspectsConfigurationReaderTest` (in each host) `#missingFileCannotBeRead`,
+  `#directoryCannotBeRead`, `#emptyDocumentIsMalformed`, `#nullDocumentIsMalformed`,
+  `#missingKeyIsMalformed`, `#unknownKeyIsMalformed`, `#duplicateKeyIsMalformed`,
+  `#secondDocumentIsMalformed`, `#nullAspectIsMalformed`, `#nullInterceptorNameIsMalformed`,
+  `#nullAspectsIsMalformed`, `#nullPatternIsMalformed`, `#nullInterceptorNamesIsMalformed`,
+  `#nonTextScalarIsMalformed` and `#invalidPatternReportsAspect`; `EventBobBundleTest` and
+  `EventBobConfigTest`, each `#shouldThrowWhenAspectsConfigurationCannotBeRead`,
+  `#shouldThrowWhenAspectsConfigurationIsMalformed` and
+  `#shouldThrowWhenAspectsConfigurationHasInvalidPattern`;
+  `BootstrapMicrolithAcceptanceTest#unreadableAspectsConfiguration_abortsStartup`,
+  `#malformedAspectsConfiguration_abortsStartup` and `#invalidCapabilityNamePattern_abortsStartup`.
 - Two interceptors share an interceptor name:
   `DropwizardBootstrapMicrolithAcceptanceTest` and `SpringBootstrapMicrolithAcceptanceTest`
-  (`#duplicateInterceptorName_abortsStartup`; two paths to the same interceptors JAR; the
-  logged reason names both JARs);
+  (`#duplicateInterceptorName_abortsStartup`; a JAR that contributes only interceptors and a copy of it; the
+  logged reason names the interceptor name and both JARs);
   `JarHandlerLoaderTest#loadHandlers_withDuplicateInterceptorName_throws` (the message names the
   interceptor name and both JARs, for a duplicate within one JAR and across two JARs).
+- An aspect lists an unknown interceptor name:
+  `JarHandlerLoaderTest#loadHandlers_withAspectListingUnknownInterceptorName_throws`;
+  `EventBobBundleTest` and `EventBobConfigTest`, each `#shouldThrowWhenAspectListsUnknownInterceptorName`;
+  `BootstrapMicrolithAcceptanceTest#unknownInterceptorName_abortsStartup`.
+- An aspect lists an interceptor name twice:
+  `AspectsConfigurationTest#rejectsNameListedTwiceInOneAspect` (`io.eventbob.core`);
+  `EventBobBundleTest` and `EventBobConfigTest`, each `#shouldThrowWhenAspectListsInterceptorNameTwice`;
+  `BootstrapMicrolithAcceptanceTest#interceptorNameListedTwice_abortsStartup`.
 - Interceptor cannot be loaded or created:
   `DropwizardBootstrapMicrolithAcceptanceTest` and `SpringBootstrapMicrolithAcceptanceTest`
   (`#interceptorFailingAtCreation_abortsStartup`, its constructor throws, and
@@ -348,9 +449,14 @@ the logs, and the absence of the host's server-started log line.
   `DropwizardBootstrapMicrolithAcceptanceTest` and `SpringBootstrapMicrolithAcceptanceTest`
   (`#interceptorOnlyJarBesideCapabilityJar_startsAndWarnsForEveryInterceptor`; the microlith
   starts, its capability answers an event, and the logs name each interceptor);
+  `InterceptCapabilityAcceptanceTest#noAspectsConfigurationWarnsForEveryInterceptor` (all six
+  interceptors of the `probe-interceptors` JAR are warned of);
   `JarHandlerLoaderTest#loadHandlers_withUnlistedInterceptor_logsWarningNamingIt` (exactly one
   warning, naming the unlisted interceptor and its JAR, and none for the listed one).
-- Every other criterion: not yet tested.
+- Same behavior in both hosts: every `InterceptCapabilityAcceptanceTest` and
+  `BootstrapMicrolithAcceptanceTest` method above runs in a Dropwizard and a Spring subclass
+  against images that receive the same built JAR files; the host tests, the readers and their
+  tests are the same in both hosts; both hosts load JARs through the same core loader.
 
 ---
 
@@ -380,14 +486,23 @@ realized as Process Inbound HTTP Event in
 **Sequence diagram:** [InvokeCapabilityOverHttp.mermaid](../diagrams/businessUseCases/InvokeCapabilityOverHttp.mermaid)
 
 **Code:** `io.eventbob.core.EventBob#processEvent`, `io.eventbob.dropwizard.EventResource` /
-`io.eventbob.spring` inbound controller, `EventDto`.
+`io.eventbob.spring` inbound controller, `EventDto`; the intercepted capability it routes to:
+`io.eventbob.core.InterceptedCapability` (the interception chain), created by
+`io.eventbob.core.HandlerLoader#jarLoader` for each hosted capability.
 
 **Existing test coverage:** `EventBobTest` (`io.eventbob.core`, handler-level unit tests).
 `InvertCapabilityAcceptanceTest` (`io.eventbob.acceptance`, with a Dropwizard and a Spring
 subclass) — real-Docker Testcontainers acceptance test against the "invert" capability,
 covering known-capability, unknown-capability, and handler-failure cases, against real
 container images in which the `io.eventbob.example.microlith.dw.echo` / `.spring.echo`
-microlith hosts the echo and lower capabilities JARs. See "As a Developer" below.
+microlith hosts the echo and lower capabilities JARs. When the capability has interceptors,
+`InterceptCapabilityAcceptanceTest#interceptorsActInListedOrderOverHttp` (the result the caller
+receives is the capability's result as the interceptors return it),
+`#capabilityFailureReachesInterceptors` and `#interceptorFailingOnResultReturnsErrorEvent` (the
+error event the caller receives when an interceptor fails) cover the intercepted-result and
+intercepted-failure cases, and `EventBobBundleTest` and `EventBobConfigTest`, each
+`#shouldInterceptHostedCapabilityMatchedByAspect`, cover them in the hosts. See "As a
+Developer" below.
 
 ---
 
@@ -450,7 +565,8 @@ client making multiple calls.
 **Sequence diagram:** [DispatchBetweenLocalCapabilities.mermaid](../diagrams/businessUseCases/DispatchBetweenLocalCapabilities.mermaid)
 
 **Code:** `io.eventbob.core.Dispatcher` (`send` async/sync variants), `io.eventbob.core.EventBob`
-(dispatcher exposure).
+(dispatcher exposure); `io.eventbob.core.InterceptedCapability` (the interception chain applied to
+the called capability, as for an event received over HTTP).
 
 **Existing test coverage:** `EventBobTest` (`io.eventbob.core`, handler-level unit tests),
 including `#syncDispatchToFailingHandler_appliesErrorCallbackAndReturnsErrorEvent` for the
@@ -460,6 +576,12 @@ failure as its cause, and the calling capability receives the callback's error e
 `DispatcherTest#sendWithTimeoutThrowsEventHandlingExceptionOnTimeout` and
 `#sendWithTimeoutRestoresInterruptFlagOnInterruptedException` (`io.eventbob.core`) cover the
 timeout and interruption branches against a stub dispatcher.
+`InterceptCapabilityAcceptanceTest#interceptorsActOnDispatchedInvocation` and
+`#syncDispatchToFailingInterceptedCapabilityReturnsErrorEvent` (`io.eventbob.acceptance`, with a
+Dropwizard and a Spring subclass) cover the intercepted capability: a hosted capability
+dispatches to another that has interceptors, and, for the failure branch, synchronously to one
+whose interceptor fails, so that the error callback is applied and the calling capability
+receives its error event.
 `EchoCapabilityAcceptanceTest` (`io.eventbob.acceptance`, with a Dropwizard and a
 Spring subclass) — see "Compose a capability hosted by another microlith" above; the same test
 exercises this use case's local "lower" dispatch as part of the same real code path. See "As a
@@ -488,14 +610,21 @@ claim, realized as the "Provide Healthcheck" interactor documented under
 **Sequence diagram:** [CheckMicrolithAlive.mermaid](../diagrams/businessUseCases/CheckMicrolithAlive.mermaid)
 
 **Code:** `io.eventbob.dropwizard.handlers.HealthcheckHandler` /
-`io.eventbob.spring.handlers.HealthcheckHandler`.
+`io.eventbob.spring.handlers.HealthcheckHandler`, which each host passes to
+`io.eventbob.core.HandlerLoader#jarLoader` as a built-in capability, so that the loader
+wraps it in the interception chain (`io.eventbob.core.InterceptedCapability`) like any hosted
+capability.
 
 **Existing test coverage:** `HealthcheckHandlerTest` (both `io.eventbob.dropwizard` and
 `io.eventbob.spring`, handler-level unit tests). `HealthcheckAcceptanceTest`
 (`io.eventbob.acceptance`, with a Dropwizard and a Spring subclass) — real-Docker
 Testcontainers acceptance test against a running echo microlith container of each realization,
 covering both payload-omitted and explicit-null-payload cases per the acceptance criteria
-above. See "As a Developer" below.
+above. The intercepted healthcheck is covered by
+`InterceptCapabilityAcceptanceTest#healthcheckIsIntercepted` (`io.eventbob.acceptance`, with a
+Dropwizard and a Spring subclass; an interceptor wraps the healthcheck's result) and by
+`EventBobBundleTest` and `EventBobConfigTest`, each `#shouldInterceptHealthcheck`. See "As a
+Developer" below.
 
 ---
 

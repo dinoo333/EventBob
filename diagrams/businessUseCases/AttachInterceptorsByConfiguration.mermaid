@@ -1,0 +1,55 @@
+sequenceDiagram
+    autonumber
+    actor Op as Operator
+    participant P as Microlith Process
+    participant A as Aspects Configuration (file outside every JAR)
+    participant L as HandlerLoader
+    participant R as Router
+    actor C as HTTP Client
+    participant I as Interceptors (selected aspect, listed order)
+    participant H as Capability
+    Op ->> P: start (aspects configuration location, JAR locations)
+    Note over P,L: Bootstrap Microlith
+    alt the aspects configuration is read and every check passes
+        P ->> A: read once
+        A -->> P: aspects, in declared order
+        P ->> L: load JARs (with the aspects and the built-in healthcheck)
+        L -->> P: each hosted capability, the healthcheck included, wrapped by the interceptors of the first aspect whose pattern matches its whole name
+        Note over L: a contributed interceptor listed by no aspect is reported with a warning, startup continues
+        P ->> R: register hosted capabilities, and remote capabilities unwrapped
+        P -->> Op: accepting requests
+    else no aspects configuration location is supplied
+        P ->> L: load JARs (with no aspect)
+        L -->> P: capabilities, none intercepted, every contributed interceptor reported with a warning
+        P -->> Op: accepting requests
+    else the aspects configuration cannot be read, is malformed or has an invalid capability-name pattern or an aspect that lists an interceptor name twice
+        P ->> A: read once
+        A -->> P: error
+        P -->> Op: startup aborted with a message stating the reason, process exits
+    else an interceptor is unknown, duplicated, or cannot be loaded or created
+        P ->> L: load JARs (with the aspects)
+        L -->> P: startup error naming the interceptor
+        P -->> Op: startup aborted, process exits
+    end
+    C ->> R: POST /events (target = hosted capability)
+    alt the event passes every interceptor
+        R ->> I: Event, acted on in listed order
+        I ->> H: Event passed on
+        H -->> I: result, a success or a failure
+        I -->> R: result, acted on in reverse order, each on the result as it reaches it
+        R -->> C: result as the intercepted capability returns it
+    else an interceptor ends the invocation, or fails on the event
+        R ->> I: Event
+        I -->> R: result or failure (later interceptors and the capability do not act)
+        R -->> C: result, or error event for a failure
+    else an interceptor fails or replaces the result it acts on
+        R ->> I: Event
+        I ->> H: Event passed on
+        H -->> I: result
+        I -->> R: replacement, which the earlier interceptors act on
+        R -->> C: result as the intercepted capability returns it
+    end
+    Op ->> A: edit
+    Note over P,A: no effect until the next start
+    Note over P,H: Code: io.eventbob.core.HandlerLoader#jarLoader, JarHandlerLoader, AspectsConfiguration, Interceptor, InterceptorName, InterceptedCapability, io.eventbob.spring.AspectsConfigurationReader, io.eventbob.dropwizard.AspectsConfigurationReader
+    Note over P,H: Tests: InterceptCapabilityAcceptanceTest, BootstrapMicrolithAcceptanceTest, AspectsConfigurationReaderTest, InterceptedCapabilityTest, JarHandlerLoaderTest, EventBobConfigTest, EventBobBundleTest

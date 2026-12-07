@@ -16,7 +16,7 @@ spring.I3.origin  io.eventbob.spring/docs/domain_spec.md §3 "Context: HTTP Inte
 ## 1. Imports
 
 ```text
-spring.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7
+spring.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X37, under the Mappings of §7
 spring.U1.origin  io.eventbob.spring/pom.xml <dependency> io.eventbob.core, compile scope
 ```
 
@@ -104,7 +104,7 @@ spring.V20.gloss  frame abbreviations for spring posts and for core Steps run in
 spring.V20.origin  method: frame abbreviation for §4 posts
 
 spring.V21  def [TC]  ∀s,s'. AssembleMicrolith(s,s') ↔ ∃t1,t2,t3. StartMicrolith(s,t1) ∧ KeepsSpring(s,t1) ∧ RegisterJarCapabilities(t1,t2) ∧ RegisterRemoteCapabilities(t2,t3) ∧ BuildRouter(t3,s')
-spring.V21.gloss  the successful startup: JAR loading, which returns the healthcheck with the JAR capabilities, then their registration, remote registration, then the router
+spring.V21.gloss  the successful startup: JAR loading, which returns the healthcheck with the JAR capabilities, each intercepted as the aspects configuration read before it selects (spring.A20), then their registration, remote registration, then the router
 spring.V21.origin  io.eventbob.spring/docs/domain_spec.md §2 "load the JARs with the built-in healthcheck, which the JAR loader returns with the JAR"; "load the remote capability map; detect duplicates; and build the router"
 
 spring.V22  def [TC]  ∀s,s',e,r. ProcessInboundHttpEvent(s,s',e,r) ↔ RouterBuilt(s) ∧ ∃t. RouteInbound(s,t,e,r) ∧ KeepsSpring(s,t) ∧ ReplyOverHttp(t,s',e,r)
@@ -114,6 +114,25 @@ spring.V22.origin  io.eventbob.spring/docs/architecture.md §4 "the inbound endp
 spring.V23  def DuplicateRemote ↔ ∃rc1,rc2. rc1 ≠ rc2 ∧ SuppliedRemote(rc1) ∧ SuppliedRemote(rc2) ∧ remoteName(rc1) = remoteName(rc2)
 spring.V23.gloss  two distinct supplied remote capability declarations carry the same capability name
 spring.V23.origin  io.eventbob.spring/docs/domain_spec.md §5 "The remote loader rejects a name repeated within its remote capability declarations"
+spring.V24  pred LocationGiven
+spring.V24.gloss  nullary: the wiring configuration is given an aspects configuration location that is neither null nor blank
+spring.V24.origin  io.eventbob.spring/docs/architecture.md §2 "and the aspects configuration location as the property `eventbob.aspects.location`"; §4 "the property is absent or blank"
+
+spring.V25  pred AspectsUnreadable
+spring.V25.gloss  nullary: the file at the given aspects configuration location cannot be read; a location that is not a valid path, which Path.of rejects, counts as unreadable (spring.O16)
+spring.V25.origin  io.eventbob.spring/docs/architecture.md §3 "A file that cannot be read fails with"; §4 "including a location that is not a valid path"
+
+spring.V26  pred AspectsMalformed
+spring.V26.gloss  nullary: the file at the given location is read, but it is not one YAML document whose single key aspects holds a list of entries, each with exactly the keys capabilityNamePattern and interceptorNames, of string values
+spring.V26.origin  io.eventbob.spring/docs/architecture.md §3 "The file is one YAML document with the single key `aspects`"; "a document of any other shape"
+
+spring.V27  const gd : AspectsDecl
+spring.V27.gloss  the aspects the reader builds from a well-formed file, in declared order, before core checks them; core.V53
+spring.V27.origin  io.eventbob.spring/docs/architecture.md §3 "and builds core's aspects configuration from it"
+
+spring.V28  def ReadFails ↔ LocationGiven ∧ (AspectsUnreadable ∨ AspectsMalformed ∨ ∃p. Faulty(gd,p))
+spring.V28.gloss  the aspects configuration at the given location fails: it cannot be read, is malformed, or core rejects one of its aspects (core.V64, core.A31)
+spring.V28.origin  io.eventbob.spring/docs/architecture.md §4 "Alternate: aspects configuration unreadable or malformed"; "Alternate: invalid aspect"
 ```
 
 ## 3. Axioms
@@ -229,9 +248,15 @@ spring.T7.post  ShutdownMicrolith(s,s') ∧ KeepsSpring(s,s')
 spring.T7.gloss  The context close destroys the router bean, then the capabilities JAR loader bean it depends on.
 spring.T7.origin  io.eventbob.spring/docs/architecture.md §4 "the framework destroys the router bean first, because it depends on the loader bean"
 
-spring.A16  [FOL][closed-world]  ∀s,s'. StepSpring(s,s') ↔ (((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ ¬(∃n,h. Merged(s,n,h)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ KeepsSpring(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsSpring(s,s')) ∨ RegisterJarCapabilities(s,s') ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortAssembly(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
-spring.A16.gloss  A spring transition is a guarded core loading or routing Step, or one of the six spring Transformations, and nothing else. Core loading runs before the registry holds any entry.
-spring.A16.origin  io.eventbob.spring/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, spring.T2–spring.T5; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, spring.T6; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → spring.T7
+spring.T8  AbortReadingAspects(s,s') ↔ pre ∧ post
+spring.T8.pre  ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ ReadFails ∧ ¬(∃l,j. CreatedFor(s,l,j))
+spring.T8.post  AssemblyAborted(s') ∧ Keeps∖{AssemblyAborted}(s,s')
+spring.T8.gloss  The aspects configuration fails to be read or created: the loader bean fails before it exists, so no class loader is opened or closed, the context refresh fails and the process exits.
+spring.T8.origin  io.eventbob.spring/docs/architecture.md §4 "Alternate: aspects configuration unreadable or malformed"; "Alternate: invalid aspect"
+
+spring.A16  [FOL][closed-world]  ∀s,s'. StepSpring(s,s') ↔ (¬ReadFails ∧ ((∃j. ScanJarForHandlers(s,s',j)) ∨ (∃c,h. InstantiateHandler(s,s',c,h)) ∨ AbortStartup(s,s')) ∧ ¬(∃n,h. Merged(s,n,h)) ∧ ¬RouterBuilt(s) ∧ ¬AssemblyAborted(s) ∧ KeepsSpring(s,s')) ∨ (RouterBuilt(s) ∧ ((∃e. RouteEvent.begin(s,s',e)) ∨ (∃e,r. RouteEvent.end(s,s',e,r)) ∨ (∃e,r. ProduceErrorEnvelope(s,s',e,r))) ∧ KeepsSpring(s,s')) ∨ (¬ReadFails ∧ (RegisterJarCapabilities(s,s') ∨ AbortAssembly(s,s'))) ∨ RegisterRemoteCapabilities(s,s') ∨ BuildRouter(s,s') ∨ AbortReadingAspects(s,s') ∨ (∃e,r. ReplyOverHttp(s,s',e,r)) ∨ StopLibrary(s,s')
+spring.A16.gloss  A spring transition is a guarded core loading or routing Step, or one of the seven spring Transformations, and nothing else. Core loading runs before the registry holds any entry. When the aspects configuration fails (spring.V28), the loader bean fails before it exists: no core loading, registration of JAR capabilities or AbortAssembly step occurs, and AbortReadingAspects (spring.T8) aborts.
+spring.A16.origin  io.eventbob.spring/docs/architecture.md §4 "Use Case: Assemble Microlith" → core.T1, core.T2, core.T7, spring.T2–spring.T5, spring.T8; "Use Case: Process Inbound HTTP Event" → core.T3, core.T4, core.T5, spring.T6; "Use Case: Forward Event to Remote Capability" → core.T4, core.T5 for an event whose target is registered to adapterOf(rc); "Use Case: Shut Down Library" → spring.T7
 
 spring.A17  [FOL]  ∀s. InvalidJars → ¬RouterBuilt(s)
 spring.A17.gloss  If loading fails on an invalid set of supplied JARs (core.V43), including a JAR that contributes neither a capability nor an interceptor and a JAR capability named healthcheck (spring.A19), the router is never built; InvalidJars is read under spring.M2.
@@ -242,8 +267,15 @@ spring.A18.gloss  If two remote capability declarations share a name, the router
 spring.A18.origin  io.eventbob.spring/docs/domain_spec.md §5 "No two capability declarations may carry the same capability name, whether they come from one handler source"; "The remote loader rejects a name repeated within its remote capability declarations"
 
 spring.A19  [FOL]  ∀n,h. BuiltIn(n,h) ↔ n = healthcheck ∧ h = hc
-spring.A19.gloss  The wiring configuration creates the JAR loader bean with one built-in capability, the healthcheck, so the loader returns it with the JAR capabilities.
-spring.A19.origin  io.eventbob.spring/docs/architecture.md §2 "obtained from the core loader factory with an empty aspects configuration and the built-in healthcheck"; io.eventbob.spring/docs/domain_spec.md §2 "The wiring configuration passes it to the JAR loader, which returns it with the JAR capabilities"
+spring.A19.gloss  The wiring configuration creates the JAR loader bean with one built-in capability, the healthcheck, so the loader returns it with the JAR capabilities, intercepted like them; the aspects configuration given with it is spring.A20.
+spring.A19.origin  io.eventbob.spring/docs/architecture.md §2 "obtained from the core loader factory with the aspects configuration read from that location"; io.eventbob.spring/docs/domain_spec.md §2 "The wiring configuration passes it to the JAR loader, which returns it with the JAR capabilities"
+spring.A20  [FOL]  (∀p. ¬LocationGiven → ¬AspectAt(ga,p)) ∧ (LocationGiven ∧ ¬ReadFails → CreatedFrom(ga,gd))
+spring.A20.gloss  The wiring configuration gives the JAR loader the aspects configuration created from the file at its location, and, without a location, an aspects configuration with no aspect.
+spring.A20.origin  io.eventbob.spring/docs/architecture.md §2 "(empty when the property is absent or blank)"; §4 "the loader receives an aspects configuration without aspects"; §3 "and builds core's aspects configuration from it"
+
+spring.A21  [FOL]  ∀s. ReadFails → ¬RouterBuilt(s)
+spring.A21.gloss  If the aspects configuration fails, the router is never built.
+spring.A21.origin  io.eventbob.spring/docs/architecture.md §4 "outside the `Handler loading failed:` prefix; the context refresh fails"; "the loader bean fails with that message unwrapped"
 ```
 
 ## 5. Observations
@@ -270,7 +302,7 @@ spring.O3.subject  io.eventbob.spring.EventBobConfig#capabilitiesJarLoader
 spring.O3.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
 spring.O3.token  Map.of(HEALTHCHECK, healthcheckHandler));
 spring.O3.check  code-read
-spring.O3.gloss  The capabilitiesJarLoader bean is HandlerLoader.jarLoader(handlerJarPaths, AspectsConfiguration.empty(), Map.of("healthcheck", healthcheckHandler)), with the healthcheckHandler bean as its parameter; loadAllHandlers registers the loader's map as it is (new HashMap<>(jarHandlers)) and never puts the healthcheck itself. The empty aspects configuration has no aspect, so no capability is intercepted; no spring symbol carries it.
+spring.O3.gloss  The capabilitiesJarLoader bean is HandlerLoader.jarLoader(handlerJarPaths, readAspects(), Map.of("healthcheck", healthcheckHandler)), with the healthcheckHandler bean as its parameter (spring.O15); loadAllHandlers registers the loader's map as it is (new HashMap<>(jarHandlers)) and never puts the healthcheck itself, so the healthcheck reaches the router intercepted like the JAR capabilities.
 
 spring.O4  [∀ code-read]  ∀s,e,r. HttpReplied(s,e,r) → ∃t. Routes(t,e,r) ∧ ¬∃x. CallbackReturns(t,e,x)
 spring.O4.subject  io.eventbob.spring.EventController#processEvent
@@ -348,6 +380,19 @@ spring.O14.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobCon
 spring.O14.token  if (jarCapabilities == 0 && remoteCapabilities.isEmpty()) {
 spring.O14.check  test EventBobConfigTest#shouldThrowWhenOnlyInterceptorJarsAndNoRemote
 spring.O14.gloss  After the JAR loader's loadHandlers returns, loadAllHandlers counts the names of its map other than healthcheck, which are the JAR capabilities, since the loader rejects a JAR capability named healthcheck (core.O24); with none and an empty remote list it throws IllegalStateException("No capabilities supplied: no capabilities JAR and no remote capability"), outside the wrapLoadFailure wrapping, before registering anything. A JAR that contributes only interceptors adds no name. EventBobConfigTest#shouldAbortWhenBothSourcesAreEmpty covers the case without a JAR.
+spring.O15  [∀ code-read]  ∀p. (¬LocationGiven → ¬AspectAt(ga,p)) ∧ (LocationGiven ∧ ¬ReadFails → CreatedFrom(ga,gd))
+spring.O15.subject  io.eventbob.spring.EventBobConfig#readAspects
+spring.O15.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
+spring.O15.token  return AspectsConfigurationReader.read(location);
+spring.O15.check  test EventBobConfigTest#shouldStartWithoutAspectsConfiguration
+spring.O15.gloss  readAspects returns AspectsConfiguration.empty(), which has no aspect, for a null or blank location, and otherwise AspectsConfigurationReader.read(location), which reads the file once, maps the document to its aspects in declared order (gd) and returns new AspectsConfiguration(aspects); the result is the aspects configuration given to HandlerLoader.jarLoader (ga, core.O26).
+
+spring.O16  [∀ code-read]  ∀s. ReadFails → ¬RouterBuilt(s)
+spring.O16.subject  io.eventbob.spring.EventBobConfig#readAspects
+spring.O16.file  io.eventbob.spring/src/main/java/io/eventbob/spring/EventBobConfig.java
+spring.O16.token  throw new IllegalStateException("Cannot read aspects configuration: " + aspectsLocation, e);
+spring.O16.check  test EventBobConfigTest#shouldThrowWhenAspectsConfigurationCannotBeRead
+spring.O16.gloss  capabilitiesJarLoader calls readAspects before HandlerLoader.jarLoader, outside wrapLoadFailure: a location Path.of rejects throws "Cannot read aspects configuration: L", AspectsConfigurationReader.read throws IllegalStateException "Cannot read aspects configuration: P" or "Malformed aspects configuration: P: R", and the AspectsConfiguration constructor it calls throws IllegalArgumentException for a faulty aspect (core.O13); each fails the loader bean before it exists, so the EventBob bean, which depends on it, is never created. EventBobConfigTest#shouldThrowWhenAspectsConfigurationIsMalformed and #shouldThrowWhenAspectsConfigurationHasInvalidPattern cover the other two cases.
 ```
 
 ## 6. Export
@@ -357,13 +402,13 @@ spring.X1  sorts RemoteCapability, Source
 
 spring.X2  funcs remoteName, adapterOf, sourceOf
 
-spring.X3  consts jarSource, healthcheck, hc
+spring.X3  consts jarSource, healthcheck, hc, gd
 
-spring.X4  preds SuppliedJar, SuppliedRemote, Merged, RouterBuilt, AssemblyAborted, HttpReplied, StepSpring
+spring.X4  preds SuppliedJar, SuppliedRemote, Merged, RouterBuilt, AssemblyAborted, HttpReplied, StepSpring, LocationGiven, AspectsUnreadable, AspectsMalformed
 
-spring.X5  defs Offers (spring.V15), Supplied (spring.V16), DuplicateAcrossSources (spring.V17), DuplicateRemote (spring.V23), JarsLoaded (spring.V18), F_spring and KeepsSpring (spring.V20)
+spring.X5  defs Offers (spring.V15), Supplied (spring.V16), DuplicateAcrossSources (spring.V17), DuplicateRemote (spring.V23), JarsLoaded (spring.V18), F_spring and KeepsSpring (spring.V20), ReadFails (spring.V28)
 
-spring.X6  Steps RegisterJarCapabilities (spring.T2), RegisterRemoteCapabilities (spring.T3), BuildRouter (spring.T4), AbortAssembly (spring.T5), ReplyOverHttp (spring.T6), StopLibrary (spring.T7)
+spring.X6  Steps RegisterJarCapabilities (spring.T2), RegisterRemoteCapabilities (spring.T3), BuildRouter (spring.T4), AbortAssembly (spring.T5), ReplyOverHttp (spring.T6), StopLibrary (spring.T7), AbortReadingAspects (spring.T8)
 
 spring.X7  composites AssembleMicrolith (spring.V21), ProcessInboundHttpEvent (spring.V22)
 
@@ -398,20 +443,24 @@ spring.X21  sentence spring.A17
 spring.X22  sentence spring.A18
 
 spring.X23  sentence spring.A19
+
+spring.X24  sentence spring.A20
+
+spring.X25  sentence spring.A21
 ```
 
 ## 7. Mappings
 
 ```text
-spring.M1  core sorts State, Class, Name, Handler, ClassLoader, Event, IName ↦ the same-named sorts
+spring.M1  core sorts State, Class, Name, Handler, ClassLoader, Event, IName, AspectsConfig, AspectsDecl, Invocation, Result ↦ the same-named sorts
 
 spring.M2  core sort Jar ↦ {j : Jar | SuppliedJar(j)}; every core quantifier over Jar is relativized to SuppliedJar
 
-spring.M3  core funcs, preds and defs of core.X2–core.X4 ↦ the same-named symbols
+spring.M3  core funcs, the const ga, preds and defs of core.X2–core.X4 ↦ the same-named symbols
 
 spring.M4  core Steps and composites of core.X5–core.X6 ↦ the same-named relations; core Step ↦ core Step, not StepSpring
 
-spring.M5  core sentences of core.X7–core.X18 ↦ their images under spring.M1–spring.M4
+spring.M5  core sentences of core.X7–core.X37 ↦ their images under spring.M1–spring.M4
 
 spring.M6  unmapped: none
 ```

@@ -4,7 +4,7 @@ sequenceDiagram
     participant E as Inbound HTTP Endpoint
     participant R as Router
     participant HA as Handler A
-    participant HB as Handler B
+    participant HB as Handler B (intercepted capability when an aspect selects interceptors)
     C ->> E: POST /events (target = Handler A)
     Note over E,R: Process Inbound Event
     E ->> R: handle(Event)
@@ -23,12 +23,12 @@ sequenceDiagram
     else sync dispatch, called handler fails
         HA ->> R: dispatcher.send(event, target = Handler B, onError, timeout)
         R ->> HB: Delegate to Capability
-        HB -->> R: failure (thrown)
+        HB -->> R: failure (thrown), the failure of an interceptor of B included
         R ->> R: apply onError(failure, event)
         R -->> HA: error event (no EventHandlingException)
     end
     HA -->> R: composed Event
     R -->> E: Event
     E -->> C: HTTP response
-    Note over HA,HB: Code: io.eventbob.core.Dispatcher, EventBob
-    Note over HA,HB: Tests: DispatcherTest, EventBobTest
+    Note over HA,HB: Code: io.eventbob.core.Dispatcher, EventBob, InterceptedCapability
+    Note over HA,HB: Tests: DispatcherTest, EventBobTest, InterceptCapabilityAcceptanceTest

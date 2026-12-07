@@ -86,7 +86,7 @@ statement.
 | `pred P ⊆ A` | "P is a yes/no fact about an A" | `boolean p(A a)` | `prod.V27  pred Starts ⊆ Microlith` |
 | `func f : A → B` | "f gives a B for each A" | `B f(A a)` that always returns | `core.V8  func classOf : Handler → Class` |
 | `func f : A × B → C` | "f gives a C for each A and B" | `C f(A a, B b)` | `prod.V95  func reaching : Microlith × Invocation × Interceptor → Result` |
-| `def …` | "this name means, by definition, …" | a helper method | `core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x))` |
+| `def …` | "this name means, by definition, …" | a helper method | `core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x)) ∧ ¬MarkedNameless(c)` |
 
 A `func` gives exactly one result for each input. A `def` adds no new fact: it names a longer formula.
 
@@ -190,11 +190,11 @@ Made up: `∀o. Late(o) ↔ Shipped(o) ∧ ¬OnTime(o)` reads "an order is late 
 Real:
 
 ```text
-core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x))
+core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x)) ∧ ¬MarkedNameless(c)
 ```
 
-Read: "A class c is skipped exactly when there is no capability name n that c declares and no interceptor name x that c
-declares."
+Read: "A class c is skipped exactly when there is no capability name n that c declares, no interceptor name x that c
+declares, and c does not carry the interceptor-name marker without a usable name."
 
 **Misreading.** `↔` is stronger than `→`. `A ↔ B` says both `A → B` and `B → A`.
 
@@ -497,7 +497,7 @@ Goals through `ψ_k` (§6.3).
   symbols without a twin. Between statement IDs in such a Mapping, `↔` means paired, not if-and-only-if.
   [Reading conventions](theory.md#reading-conventions) in `docs/theory.md` states both.
 - `:=` reads "is defined as". It appears in prose, such as the header of `docs/theory_conclusions.md`.
-- `–` (en dash) is a range of statement IDs: `core.X7–core.X18`.
+- `–` (en dash) is a range of statement IDs: `core.X7–core.X37`.
 
 Made up: "`Shop ⊢ every paid order ships`" says the shop's rules prove it. "`Tuesday ⊨ order 42 shipped`" says it
 happened on Tuesday.
@@ -649,10 +649,10 @@ s'."
 **`φ[m]` in Mappings.**
 
 ```text
-prod.M2  core sentences core.X7–core.X18 ↦ ∀m. φ[m]
+prod.M2  core sentences core.X7–core.X37 ↦ ∀m. φ[m]
 ```
 
-Read: "Each core sentence φ exported as `core.X7` to `core.X18` maps to: for every microlith m, φ holds at m." The
+Read: "Each core sentence φ exported as `core.X7` to `core.X37` maps to: for every microlith m, φ holds at m." The
 line stands for twelve formulas, one per exported axiom: `core.A7`, `core.A10`, `core.A13`–`core.A19` and
 `core.A25`–`core.A27`. Other core axioms do not reach the product through this Mapping.
 
@@ -784,11 +784,11 @@ core.T2.post  (∀x. Instantiated(s',x) ↔ Instantiated(s,x) ∨ x = h) ∧ (�
 ### 10.4 Mapping: prod.M2
 
 ```text
-prod.M2  core sentences core.X7–core.X18 ↦ ∀m. φ[m]
+prod.M2  core sentences core.X7–core.X37 ↦ ∀m. φ[m]
 ```
 
-- Word by word: each core sentence φ among the exports `core.X7` to `core.X18` maps to "for every microlith m, φ at m".
-- Sentence: each core rule exported as `core.X7` to `core.X18` holds in every microlith. §6.3 lists these axioms.
+- Word by word: each core sentence φ among the exports `core.X7` to `core.X37` maps to "for every microlith m, φ at m".
+- Sentence: each core rule exported as `core.X7` to `core.X37` holds in every microlith. §6.3 explains this scheme.
 - Code: every microlith runs the same core module.
 
 ### 10.5 Bridge: prod.M14

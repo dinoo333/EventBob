@@ -77,7 +77,7 @@ A statement ID has the form `<ctx>.<kind><n>`, for example `core.A1`:
 | Kind | Meaning | Example |
 |---|---|---|
 | `I` | Identity fact | `prod.I1  artifactId = io.eventbob.parent` |
-| `U` | Import of another theory | `prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, …` |
+| `U` | Import of another theory | `prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X37, …` |
 | `V` | Signature symbol: `sort`, `const`, `pred`, `func` or `def` | `prod.V56  pred JarContributesInterceptor ⊆ Microlith × JAR × Interceptor` |
 | `A` | Axiom | `core.A1  [FOL]  ∀s,n,h. Bound(s,n,h) → ∃n2. Declares(classOf(h),n2)` |
 | `T` | Transformation (a step) | `core.T1  ScanJarForHandlers(s,s',j) ↔ pre ∧ post` |
@@ -336,7 +336,7 @@ pred, def and Step of `core.X2–core.X6` "has the image P[m]", its copy at micr
 
 **Import.** A `U` statement: another theory's Export that this theory uses. Imports follow the Maven dependencies, or
 the module list of an aggregator. An import through a test-scope dependency is evidence only. Example:
-`prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X18, under the Mappings of §7`.
+`prod.U1  core: io.eventbob.core/docs/theory.md, Export core.X1–core.X37, under the Mappings of §7`.
 
 **Interchangeable pair.** A Dropwizard symbol and a Spring symbol that `prod.M8` pairs because they name the same
 ubiquitous-language term. A parity Conclusion proves that a pair behaves alike. `prod.M35` pairs further symbols whose
@@ -347,7 +347,7 @@ Spring-hosted startup in which no source supplies a capability also closes the J
 begins "Abort path".
 
 **Mapping.** An `M` statement: how this theory reads an imported theory's symbols, sentences or runs. Example:
-`prod.M2  core sentences core.X7–core.X18 ↦ ∀m. φ[m]`: each of those core sentences holds at every microlith.
+`prod.M2  core sentences core.X7–core.X37 ↦ ∀m. φ[m]`: each of those core sentences holds at every microlith.
 
 **Mapping obligation.** A PROVEN parity theorem of an interchangeable pair of `prod.M8`. The caching rule keeps it.
 Example: `D20`.
@@ -437,7 +437,7 @@ in `.file`. Example: `core.O1.subject  io.eventbob.core.JarHandlerLoader#scanAnd
 - `[∀ code-read]`, an Observation of a general fact, starting with `∀`: `prod.O9  [∀ code-read]  ∀n. ¬Dep(mCore,n)`.
 - `[evidence-only]`, an import or export that only Observations and Mappings use: `accp.X4  acc.X1–acc.X2
   [evidence-only]`.
-- `[test-scope, evidence-only]`, the same through a test-scope dependency: `acc.U1  core: …, Export core.X1–core.X18
+- `[test-scope, evidence-only]`, the same through a test-scope dependency: `acc.U1  core: …, Export core.X1–core.X37
   [test-scope, evidence-only]`.
 
 **Token (`.token`).** A literal code fragment that must occur in the Observation's `.file`. It pins the Observation to

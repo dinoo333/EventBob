@@ -21,9 +21,10 @@
         "unloadable" (its capability class extends a class that no JAR or host carries, so it
         cannot be loaded), "empty" (its only handler declares no capability, so the JAR
         contributes no capability), "interceptors" (two interceptors and no capability),
-        "failing-interceptor" (its interceptor cannot be created) and "unloadable-interceptor" (its
-        interceptor class extends a class that no JAR or host carries). The "absent" package is in
-        none of them. No broken-image module depends on this module, so these classes never reach a
+        "failing-interceptor" (its interceptor cannot be created), "unloadable-interceptor" (its
+        interceptor class extends a class that no JAR or host carries), "probe" (the capabilities
+        reply, raise and relay) and "probe-interceptors" (interceptors that mark, end, fail or
+        recover, and no capability). The "absent" package is in none of them. No broken-image module depends on this module, so these classes never reach a
         microlith's classpath.
     </description>
 
@@ -136,6 +137,32 @@
                             <classifier>unloadable-interceptor</classifier>
                             <includes>
                                 <include>io/eventbob/acceptance/capabilities/unloadableinterceptor/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>probe-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>probe</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/probe/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>probe-interceptors-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>probe-interceptors</classifier>
+                            <includes>
+                                <include>io/eventbob/acceptance/capabilities/probeinterceptors/**</include>
                             </includes>
                         </configuration>
                     </execution>

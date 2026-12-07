@@ -7,8 +7,8 @@ eliminate the chatty-application anti-pattern caused by excessive network calls 
 supplied JARs in-process, discovers the capabilities and interceptors they declare, and routes events to the
 capabilities without network overhead. It also supports location transparency: capabilities hosted in remote microliths
 are registered and routed identically to local ones, so the routing layer is agnostic to handler location.
-"TODO: It applies the interceptors to hosted capabilities as selected by an aspects configuration kept outside every
-JAR."
+It applies the interceptors to hosted capabilities as selected by an aspects configuration kept outside every
+JAR.
 
 The system is composed of Maven modules with a strict inward dependency direction: a framework-agnostic domain core,
 reusable Spring Boot and Dropwizard infrastructure libraries, concrete deployable microlith applications, and
@@ -65,7 +65,7 @@ Interactors:
     - Flow:
         - operator starts the process; the application entry point bootstraps the framework runtime
         - the wiring configuration collects the JAR locations and remote capability declarations
-        - "TODO: the wiring configuration also collects the aspects configuration location, if any."
+        - the wiring configuration also collects the aspects configuration location, if any.
         - each supplied JAR is loaded in its own class loader and its interceptors are created; its capabilities are
           registered with the router, with the built-in healthcheck; each remote capability is registered as an HTTP
           adapter
@@ -75,9 +75,9 @@ Interactors:
         - on error: if no JAR contributes a capability and no remote capability is supplied, a JAR contributes neither
           a capability nor an interceptor, a JAR cannot be loaded, a capability or an interceptor cannot be loaded or
           created, or an interceptor name is duplicated, startup aborts with a message and the process exits
-        - "TODO: on error: if the aspects configuration cannot be read, is malformed or has an invalid capability-name
+        - on error: if the aspects configuration cannot be read, is malformed or has an invalid capability-name
           pattern, or an interceptor name is unknown or listed twice by one aspect, startup aborts with a message and
-          the process exits."
+          the process exits.
 
 ---
 
@@ -104,8 +104,8 @@ Description: The innermost layer. Defines the domain model, routing abstractions
 capabilities JAR loader. Carries no framework dependencies. All other modules depend inward on this layer; this layer
 depends on nothing outside the JDK. Core also defines the interceptor contract and its name marker, and loads
 interceptors from the supplied JARs.
-"TODO: Core selects each hosted capability's interceptors, the healthcheck's included, from the aspects configuration
-it is given, and wraps the capability with them; it never reads the aspects configuration file."
+Core selects each hosted capability's interceptors, the healthcheck's included, from the aspects configuration
+it is given, and wraps the capability with them; it never reads the aspects configuration file.
 
 Components:
 
@@ -130,8 +130,8 @@ Description: The middle layer. A reusable library that bridges the framework-agn
 Provides an HTTP server adapter for inbound event processing, an HTTP client adapter for outbound remote-capability
 delegation, Spring-aware wiring that aggregates multiple handler sources, and a built-in healthcheck capability. Ships
 no entry point and no hard-coded configuration; all handler sources are provided by the importing application.
-"TODO: The wiring reads the aspects configuration from the location the application supplies, if any, and hands it to
-core; it registers no interceptor of its own."
+The wiring reads the aspects configuration from the location the application supplies, if any, and hands it to
+core; it registers no interceptor of its own.
 
 Components:
 
@@ -159,8 +159,8 @@ Description: The middle layer. A reusable library that bridges the framework-agn
 Provides an HTTP server adapter for inbound event processing, an HTTP client adapter for outbound remote-capability
 delegation, Dropwizard-aware wiring that aggregates multiple handler sources, and a built-in healthcheck capability.
 Ships no entry point and no hard-coded configuration; all handler sources are provided by the importing application.
-"TODO: The wiring reads the aspects configuration from the location the application supplies, if any, and hands it to
-core; it registers no interceptor of its own."
+The wiring reads the aspects configuration from the location the application supplies, if any, and hands it to
+core; it registers no interceptor of its own.
 
 Components:
 
@@ -187,7 +187,7 @@ Outbound Layer Dependencies: io.eventbob.core
 Description: The outermost layer. Concrete deployable microlith processes. Each application declares which capabilities
 JARs to host (by location), which capabilities to serve remotely, and on which port to listen. Contains no domain logic
 and no infrastructure code — only framework configuration.
-"TODO: Each application may also declare the location of an aspects configuration."
+Each application may also declare the location of an aspects configuration.
 
 Components:
 
@@ -236,14 +236,14 @@ Scenarios:
   and are invisible to other capabilities JARs.
 - Alternate scenario: supplied JARs contribute interceptors then each interceptor is created in its JAR's class loader
   and is available under its interceptor name.
-- "TODO: alternate scenario — an aspects configuration is supplied then it is read once; each hosted capability, the
+- Alternate scenario: an aspects configuration is supplied then it is read once; each hosted capability, the
   healthcheck included, is wrapped by the interceptors of the first aspect whose capability-name pattern matches its
-  whole name, in listed order, before the router is built; remote capability HTTP adapters are not wrapped."
+  whole name, in listed order, before the router is built; remote capability HTTP adapters are not wrapped.
 - Alternate scenario: a supplied JAR contributes interceptors and no capability then it is loaded like any JAR;
   startup does not abort for its lack of a capability.
-- "TODO: alternate scenario — no aspects configuration is supplied then the microlith behaves as with an aspects
+- Alternate scenario: no aspects configuration is supplied then the microlith behaves as with an aspects
   configuration that has no aspect, and core treats the two identically; each contributed interceptor is reported as
-  listed by no aspect."
+  listed by no aspect.
 - Alternate scenario: duplicate capability names across sources, including the healthcheck, then the capabilities JAR
   loader or the wiring configuration detects the conflict before the router is built; startup aborts.
 - Alternate scenario: no supplied JAR contributes a capability and no remote capability is supplied, checked after the
@@ -252,18 +252,18 @@ Scenarios:
   process exits without accepting requests.
 - Alternate scenario: a supplied JAR cannot be read, or a hosted capability cannot be loaded or created, then startup
   aborts; the process exits without accepting requests.
-- "TODO: alternate scenario — the aspects configuration cannot be read, is malformed, or has an invalid capability-name
-  pattern then startup aborts with a message stating the reason; the process exits without accepting requests."
+- Alternate scenario: the aspects configuration cannot be read, is malformed, or has an invalid capability-name
+  pattern then startup aborts with a message stating the reason; the process exits without accepting requests.
 - Alternate scenario: two contributed interceptors share an interceptor name then startup aborts with a message naming
   it; the process exits without accepting requests.
-- "TODO: alternate scenario — an aspect lists an interceptor name that no supplied JAR contributes, or lists one name
-  twice, then startup aborts with a message naming it; the process exits without accepting requests."
+- Alternate scenario: an aspect lists an interceptor name that no supplied JAR contributes, or lists one name
+  twice, then startup aborts with a message naming it; the process exits without accepting requests.
 - Alternate scenario: a contributed interceptor cannot be loaded or created then startup aborts with a message stating
   the reason; the process exits without accepting requests.
-- "TODO: alternate scenario — a contributed interceptor is listed by no aspect then a warning naming its interceptor
-  name is logged; the warning is no reason to abort startup."
-- "TODO: alternate scenario — the aspects configuration was edited since the previous start, and nothing else changed,
-  then this startup applies the edited configuration."
+- Alternate scenario: a contributed interceptor is listed by no aspect then a warning naming its interceptor
+  name is logged; the warning is no reason to abort startup.
+- Alternate scenario: the aspects configuration was edited since the previous start, and nothing else changed,
+  then this startup applies the edited configuration.
 
 ### Use Case: Process Inbound Event
 
@@ -275,23 +275,23 @@ Scenarios:
 - Scenario: known local capability then the inbound adapter translates the wire-format body to a domain event; the
   router resolves the capability and dispatches to the local handler in-process; the handler result is translated to
   wire format and returned as an HTTP response.
-- "TODO: alternate scenario — known local capability whose whole name matches an aspect's capability-name pattern then
+- Alternate scenario: known local capability whose whole name matches an aspect's capability-name pattern then
   only the interceptors of the first such aspect act on the invocation: on the event in listed order before the
   capability, and on the result in reverse order, each on the result as it reaches it; the caller receives the result
-  as the intercepted capability returns it."
-- "TODO: alternate scenario — an interceptor replaces the result it acts on, with a failure or a success, then the
+  as the intercepted capability returns it.
+- Alternate scenario: an interceptor replaces the result it acts on, with a failure or a success, then the
   replacement is the result that the interceptors listed before it act on as it reaches each of them; the caller
-  receives the result as the intercepted capability returns it."
-- "TODO: alternate scenario — an interceptor ends the invocation without passing the event on then neither the
+  receives the result as the intercepted capability returns it.
+- Alternate scenario: an interceptor ends the invocation without passing the event on then neither the
   interceptors listed after it nor the capability acts on that invocation; the result it returns is the result that
-  the interceptors listed before it act on, as it reaches each of them."
-- "TODO: alternate scenario — the capability acts then its result, a success or a failure, is the result its
+  the interceptors listed before it act on, as it reaches each of them.
+- Alternate scenario: the capability acts then its result, a success or a failure, is the result its
   interceptors act on, as it reaches each of them; the caller receives the result as the intercepted capability returns
-  it."
-- "TODO: alternate scenario — an interceptor fails, while acting on the event or on the result, then that failure is
+  it.
+- Alternate scenario: an interceptor fails, while acting on the event or on the result, then that failure is
   treated as a capability failure would be: it is the result that the interceptors listed before it act on, as it
   reaches each of them; when it fails while acting on the event, neither the interceptors listed after it nor the
-  capability acts on that invocation."
+  capability acts on that invocation.
 - Alternate scenario: known remote capability then the router delivers the event to the remote handler adapter, which
   forwards it via HTTP to the remote microlith; the remote result is returned to the original caller.
 - Alternate scenario: unknown capability then the router applies the error callback; an error event is returned to the
@@ -312,9 +312,9 @@ Scenarios:
   applies the error callback; the error event is returned to the original caller.
 - Alternate scenario: network failure then the transport exception is wrapped in a handling failure; if interrupted the
   interrupt flag is restored; the error is propagated to the caller.
-- "TODO: alternate scenario — an aspect's capability-name pattern matches the remote capability's name then no
+- Alternate scenario: an aspect's capability-name pattern matches the remote capability's name then no
   interceptor of this microlith acts on the forwarded event or its result, because remote handler adapters are never
-  wrapped."
+  wrapped.
 
 ### Use Case: Dispatch Between Local Capabilities
 
@@ -327,9 +327,12 @@ Scenarios:
   immediately; the caller controls the timeout via the future.
 - Alternate scenario: sync dispatch then the handler calls the dispatcher with a timeout; execution blocks until the
   result is available or the timeout expires; on timeout a handling failure is raised.
-- "TODO: alternate scenario — dispatch to a capability this microlith hosts then its intercepted capability behaves
+- Alternate scenario: sync dispatch with an error callback, and the called capability fails, including when an
+  interceptor of it fails, or no capability is registered for the target, then the router applies the caller's error
+  callback; the caller receives the resulting error event; no handling failure is raised.
+- Alternate scenario: dispatch to a capability this microlith hosts then its intercepted capability behaves
   exactly as when its event arrives over HTTP, including when an interceptor ends the invocation without passing the
-  event on and when one fails, because both paths enter the router and reach the same intercepted capability."
+  event on and when one fails, because both paths enter the router and reach the same intercepted capability.
 
 ### Use Case: Shut Down Microlith
 
@@ -362,8 +365,8 @@ Scenarios:
 - Application layer contains no domain logic and no infrastructure code: microlith application modules declare
   JAR locations, remote capabilities, and framework configuration only. They never compile against a
   JAR.
-- "TODO: Microlith application modules may also declare an aspects configuration location; they never compile against
-  a JAR that contributes interceptors."
+- Microlith application modules may also declare an aspects configuration location; they never compile against
+  a JAR that contributes interceptors.
 - Mutual exclusivity of infrastructure libraries: an application module imports and configures exactly one of
   io.eventbob.spring or io.eventbob.dropwizard as its infrastructure library, never both.
 - Location transparency: remote handler adapters are registered under capability names indistinguishable from local
@@ -380,9 +383,9 @@ Scenarios:
   both.
 - JAR loading belongs to core: hosts load supplied JARs only through the handler loader contract's factory, which also
   receives the host's built-in capabilities; no host creates its own class loader for a JAR.
-- "TODO: Interceptors attach only to hosted capabilities, the healthcheck included, by wrapping their handlers before
-  the router is built; the router never sees interceptors or aspects, and remote handler adapters are never wrapped."
-- "TODO: For a hosted capability, the handler the router holds and delivers events to is its intercepted capability, so
-  in §2 and §4 the local handler, its result and its failure mean those of the intercepted capability."
+- Interceptors attach only to hosted capabilities, the healthcheck included, by wrapping their handlers before
+  the router is built; the router never sees interceptors or aspects, and remote handler adapters are never wrapped.
+- For a hosted capability, the handler the router holds and delivers events to is its intercepted capability, so
+  in §2 and §4 the local handler, its result and its failure mean those of the intercepted capability.
 - Interceptor loading belongs to core; no host or application registers an interceptor in code.
-- "TODO: Aspect selection belongs to core too; hosts only read the aspects configuration and pass it to core."
+- Aspect selection belongs to core too; hosts only read the aspects configuration and pass it to core.
