@@ -112,7 +112,7 @@ core.V30.gloss  type c imports type d
 core.V30.origin  io.eventbob.core/docs/architecture.md §5 "No framework, library, or infrastructure import"
 core.V31  pred Public ⊆ Class
 core.V31.gloss  type c is public API of this module
-core.V31.origin  io.eventbob.core/docs/architecture.md §5 "only handler contracts, capability markers, and value objects are public"
+core.V31.origin  io.eventbob.core/docs/architecture.md §5 "only handler contracts, capability markers, the interceptor contract, the interceptor-name marker, the aspects configuration, and value objects are public"
 core.V32  pred InLoadingLayer ⊆ Class
 core.V32.gloss  type c belongs to the Loading Implementations layer
 core.V32.origin  io.eventbob.core/docs/architecture.md §3 "Hidden implementations that fulfil the handler loader contract"
@@ -170,6 +170,117 @@ core.V49.origin  io.eventbob.core/docs/architecture.md §4 "The router receives 
 core.V50  def [TC]  ∀s,s',e1,e2,r. Delegate(s,s',e1,e2,r) ↔ InFlight(s,e1) ∧ RouteInbound(s,s',e2,r) ∧ InFlight(s',e1)
 core.V50.gloss  while the handler of e1 runs, its outbound event e2 is routed by the same router
 core.V50.origin  io.eventbob.core/docs/architecture.md §4 "A running handler dispatches an outbound event to another capability within the same microlith"
+core.V51  sort IName
+core.V51.gloss  an interceptor name
+core.V51.origin  io.eventbob.core/docs/domain_spec.md §2 "The name an interceptor declares, by an annotation on its class"
+core.V52  sort AspectsConfig
+core.V52.gloss  a created aspects configuration: the aspects of one microlith, in declared order
+core.V52.origin  io.eventbob.core/docs/domain_spec.md §2 "The ordered list of the aspects of one microlith"
+core.V53  sort AspectsDecl
+core.V53.gloss  the aspects given to the creation of an aspects configuration, in declared order, before any check
+core.V53.origin  io.eventbob.core/docs/domain_spec.md §5 "An aspects configuration is checked when it is created"
+core.V54  sort Invocation
+core.V54.gloss  one delivery of an event to an intercepted capability, together with its result; independent of State
+core.V54.origin  io.eventbob.core/docs/domain_spec.md §2 "One delivery of an event to an intercepted capability, together with its result"
+core.V55  sort Result
+core.V55.gloss  an event that a step returns or a failure that it throws, as an instance; two results are equal only when they are the same instance
+core.V55.origin  io.eventbob.core/docs/domain_spec.md §2 "Its result is the event returned or the failure thrown, as the interceptors leave it"
+core.V56  sort CtxLoader
+core.V56.gloss  a class loader held as a thread's context class loader; any class loader, isolated or not
+core.V56.origin  io.eventbob.core/docs/architecture.md §4 "each interceptor runs with its own class loader as the thread context class loader"
+core.V57  pred DeclaresIName ⊆ Class × IName
+core.V57.gloss  class c declares interceptor name x by the interceptor-name marker
+core.V57.origin  io.eventbob.core/docs/architecture.md §3 "a non-repeatable declaration of an interceptor class's interceptor name"
+core.V58  pred AspectAt ⊆ AspectsConfig × ℕ
+core.V58.gloss  g has an aspect at position p; an aspect is identified by its position, counted from 1, so the declared order is < on ℕ, read as the standard naturals
+core.V58.origin  io.eventbob.core/docs/domain_spec.md §2 "Identified by its position in the aspects configuration, counted from 1"
+core.V59  pred Matches ⊆ AspectsConfig × ℕ × Name
+core.V59.gloss  the capability-name pattern of the aspect at position p of g, a java.util.regex pattern, matches the whole capability name n; a match of part of n does not count; matching is case-sensitive unless the pattern sets an inline flag
+core.V59.origin  io.eventbob.core/docs/domain_spec.md §2 "matched against the whole capability name; a match of part of the name does not count"
+core.V60  pred Lists ⊆ AspectsConfig × ℕ × IName
+core.V60.gloss  the aspect at position p of g lists interceptor name x
+core.V60.origin  io.eventbob.core/docs/domain_spec.md §2 "pairs one capability-name pattern with an ordered list of interceptor names"
+core.V61  pred ListedBefore ⊆ AspectsConfig × ℕ × IName × IName
+core.V61.gloss  the aspect at position p of g lists x before y
+core.V61.origin  io.eventbob.core/docs/domain_spec.md §2 "pairs one capability-name pattern with an ordered list of interceptor names"
+core.V62  pred Selected ⊆ AspectsConfig × Name × ℕ
+core.V62.gloss  aspect selection in g for capability name n selects the aspect at position p
+core.V62.origin  io.eventbob.core/docs/domain_spec.md §2 "Choosing, for a capability name, the aspect whose interceptors apply to that capability"
+core.V63  def ∀g,n,x. AppliesTo(g,n,x) ↔ ∃p. Selected(g,n,p) ∧ Lists(g,p,x)
+core.V63.gloss  under g, interceptor name x applies to capability name n iff the selected aspect lists x; an aspect with an empty list, or no selected aspect, applies none
+core.V63.origin  io.eventbob.core/docs/domain_spec.md §2 "exactly the interceptors it lists apply, in listed order"
+core.V64  pred Faulty ⊆ AspectsDecl × ℕ
+core.V64.gloss  the aspect at position p of d is absent, has an absent, blank or invalid capability-name pattern, has no interceptor-name list, lists an absent or blank interceptor name, or lists one interceptor name twice; one name listed by two aspects is no fault
+core.V64.origin  io.eventbob.core/docs/domain_spec.md §5 "an absent aspect, an absent, blank or invalid capability-name pattern, an absent interceptor-name list, an absent or blank interceptor name, or an interceptor name listed twice in one aspect fails its creation"
+core.V65  pred BadPattern ⊆ AspectsDecl × ℕ
+core.V65.gloss  the aspect at position p of d has an absent, blank or invalid capability-name pattern
+core.V65.origin  io.eventbob.core/docs/domain_spec.md §5 "an absent, blank or invalid capability-name pattern"
+core.V66  pred ListsTwice ⊆ AspectsDecl × ℕ × IName
+core.V66.gloss  the aspect at position p of d lists interceptor name x twice
+core.V66.origin  io.eventbob.core/docs/domain_spec.md §5 "an interceptor name listed twice in one aspect"
+core.V67  pred CreatedFrom ⊆ AspectsConfig × AspectsDecl
+core.V67.gloss  g was created from d and holds the aspects of d in their declared order
+core.V67.origin  io.eventbob.core/docs/architecture.md §3 "It checks the aspects when created and performs aspect selection for a capability name"
+core.V68  pred CreationFails ⊆ AspectsDecl × ℕ
+core.V68.gloss  creating an aspects configuration from d fails with a message naming the aspect at position p
+core.V68.origin  io.eventbob.core/docs/architecture.md §4 "creating the aspects configuration fails at the first fault, naming the aspect by its 1-based position"
+core.V69  pred InInterceptionLayer ⊆ Class
+core.V69.gloss  type c belongs to the Interception layer
+core.V69.origin  io.eventbob.core/docs/architecture.md §3 "A hidden implementation of the intercepted capability"
+core.V70  pred Intercepts ⊆ Handler × Handler
+core.V70.gloss  handler w is an intercepted capability that wraps handler h
+core.V70.origin  io.eventbob.core/docs/architecture.md §3 "a handler that wraps one handler with the interceptors that apply to it, in listed order"
+core.V71  func size : Handler → ℕ
+core.V71.gloss  the number of interceptors that intercepted capability w applies; they are its steps 1 to size(w) in listed order, and step size(w)+1 is the handler w wraps
+core.V71.origin  io.eventbob.core/docs/domain_spec.md §2 "A handler together with the interceptors that apply to it, in listed order"
+core.V72  func iloader : Handler × ℕ → CtxLoader
+core.V72.gloss  the class loader that intercepted capability w gives the interceptor at step k
+core.V72.origin  io.eventbob.core/docs/architecture.md §3 "runs each interceptor with its own class loader as the thread context class loader"
+core.V73  func cap : Invocation → Handler
+core.V73.gloss  the intercepted capability that invocation v delivers its event to
+core.V73.origin  io.eventbob.core/docs/domain_spec.md §2 "One delivery of an event to an intercepted capability"
+core.V74  func ev : Invocation → Event
+core.V74.gloss  the event of invocation v, the one its caller hands to the intercepted capability
+core.V74.origin  io.eventbob.core/docs/domain_spec.md §2 "One delivery of an event to an intercepted capability"
+core.V75  pred Acts ⊆ Invocation × ℕ × Event
+core.V75.gloss  in v, step k acts on event e: for 1 ≤ k ≤ size(cap(v)) the interceptor at step k is called on e; for k = size(cap(v))+1 the wrapped handler is called on e
+core.V75.origin  io.eventbob.core/docs/architecture.md §4 "the interceptors act on the event in listed order"; "the handler acts on the same event with the same event builder and dispatcher"
+core.V76  pred PassesOn ⊆ Invocation × ℕ
+core.V76.gloss  in v, the interceptor at step k uses its next step for the first time while it runs
+core.V76.origin  io.eventbob.core/docs/domain_spec.md §2 "or passes the same event to its next step"
+core.V77  pred IsFailure ⊆ Result
+core.V77.gloss  result r is a failure, a thrown instance of any kind; otherwise r is an event
+core.V77.origin  io.eventbob.core/docs/architecture.md §4 "the failure, of any kind"
+core.V78  pred Leaves ⊆ Invocation × ℕ × Result
+core.V78.gloss  in v, step k completes with result r: it returns the event r or throws the failure r
+core.V78.origin  io.eventbob.core/docs/architecture.md §4 "the caller receives the result as the interceptors leave it"
+core.V79  pred NextGives ⊆ Invocation × ℕ × Result
+core.V79.gloss  in v, the first use of the next step of the interceptor at step k returns the event r to it or throws the failure r to it
+core.V79.origin  io.eventbob.core/docs/domain_spec.md §2 "It passes the same event on and returns the step's result, or throws the step's failure unchanged"
+core.V80  pred CallerGets ⊆ Invocation × Result
+core.V80.gloss  the intercepted capability cap(v), called for v, returns the event r or throws the failure r to its caller
+core.V80.origin  io.eventbob.core/docs/architecture.md §4 "and then the caller as the same instance"
+core.V81  pred Misuse ⊆ Invocation × ℕ × Result
+core.V81.gloss  in v, a use of the next step of the interceptor at step k other than the first use while it runs, a second use or one after it returned or threw, throws the failure r
+core.V81.origin  io.eventbob.core/docs/architecture.md §4 "an interceptor uses its next step twice, or after it returned or threw"
+core.V82  pred ActsAgain ⊆ Invocation × ℕ
+core.V82.gloss  in v, step k is called a second time
+core.V82.origin  io.eventbob.core/docs/domain_spec.md §2 "The interceptor may use it at most once"
+core.V83  pred StartsWith ⊆ Invocation × CtxLoader
+core.V83.gloss  the context class loader of the calling thread when cap(v) is called for v
+core.V83.origin  io.eventbob.core/docs/architecture.md §4 "the one the invocation started with"
+core.V84  pred RunsWith ⊆ Invocation × ℕ × CtxLoader
+core.V84.gloss  in v, the intercepted capability calls step k with context class loader l on the thread that calls it; this fixes the loader a step is entered with, not one the step sets itself
+core.V84.origin  io.eventbob.core/docs/architecture.md §4 "each interceptor runs with its own class loader as the thread context class loader"
+core.V85  pred FinishesWith ⊆ Invocation × CtxLoader
+core.V85.gloss  the context class loader of the calling thread when cap(v), called for v, returns or throws
+core.V85.origin  io.eventbob.core/docs/architecture.md §4 "each is restored afterwards, on failure too"
+core.V86  def ∀v,k. Ends(v,k) ↔ 1 ≤ k ∧ k ≤ size(cap(v)) ∧ ¬PassesOn(v,k) ∧ ∃r. Leaves(v,k,r) ∧ ¬IsFailure(r)
+core.V86.gloss  in v, the interceptor at step k ends the invocation: it returns without passing the event on
+core.V86.origin  io.eventbob.core/docs/architecture.md §4 "it returns without passing the event on"
+core.V87  def ∀v,k. FailsOnEvent(v,k) ↔ 1 ≤ k ∧ k ≤ size(cap(v)) ∧ ¬PassesOn(v,k) ∧ ∃r. Leaves(v,k,r) ∧ IsFailure(r)
+core.V87.gloss  in v, the interceptor at step k fails on the event: it throws before passing the event on
+core.V87.origin  io.eventbob.core/docs/architecture.md §4 "it throws before passing the event on"
 ```
 
 ## 3. Axioms
@@ -296,6 +407,54 @@ core.A26.origin  io.eventbob.core/docs/architecture.md §2 "the result is return
 core.A27  [FOL]  ∀s,e,r. Fails(s,e) ∧ ¬Miss(s,e) ∧ CallbackReturns(s,e,r) → Routes(s,e,r)
 core.A27.gloss  When a handler fails, a non-null event returned by the error callback is the routing result; an error envelope is built only when the callback returns null or throws.
 core.A27.origin  io.eventbob.core/docs/architecture.md §4 "handler fails → failure propagates"; "error event returned"; io.eventbob.core/docs/domain_spec.md §2 "because the error callback returned null or itself threw"
+core.A28  [FOL]  ∀c,x,y. DeclaresIName(c,x) ∧ DeclaresIName(c,y) → x = y
+core.A28.gloss  A class declares at most one interceptor name.
+core.A28.origin  io.eventbob.core/docs/domain_spec.md §2 "so a class declares at most one interceptor name"
+core.A29  [FOL]  ∀g,p,x,y,z. (Lists(g,p,x) → AspectAt(g,p)) ∧ (ListedBefore(g,p,x,y) → Lists(g,p,x) ∧ Lists(g,p,y) ∧ ¬ListedBefore(g,p,y,x)) ∧ (ListedBefore(g,p,x,y) ∧ ListedBefore(g,p,y,z) → ListedBefore(g,p,x,z)) ∧ (Lists(g,p,x) ∧ Lists(g,p,y) ∧ x ≠ y → ListedBefore(g,p,x,y) ∨ ListedBefore(g,p,y,x))
+core.A29.gloss  The listed order of an aspect is a strict total order on the names it lists, so the list holds each name once; the list may be empty.
+core.A29.origin  io.eventbob.core/docs/domain_spec.md §2 "the list may be empty and holds each name at most once"
+core.A30  [FOL]  ∀g,n,p. Selected(g,n,p) ↔ AspectAt(g,p) ∧ Matches(g,p,n) ∧ ¬∃q. q < p ∧ AspectAt(g,q) ∧ Matches(g,q,n)
+core.A30.gloss  Aspect selection selects the first aspect, in declared order, whose pattern matches the whole capability name, so at most one; an aspect with an empty list is still selected and shadows later aspects; with no matching aspect none is selected.
+core.A30.origin  io.eventbob.core/docs/domain_spec.md §2 "The selected aspect is the first aspect, in declared order, whose capability-name pattern matches the whole capability name"; "An aspect with an empty list is still selected, so it shadows later aspects"
+core.A31  [FOL]  ∀d. ((∃g. CreatedFrom(g,d)) ↔ ¬∃p. Faulty(d,p)) ∧ ∀p. (CreationFails(d,p) ↔ Faulty(d,p) ∧ ¬∃q. q < p ∧ Faulty(d,q))
+core.A31.gloss  An aspects configuration is created from the given aspects iff no aspect is faulty; otherwise its creation fails naming the first faulty aspect by its position.
+core.A31.origin  io.eventbob.core/docs/domain_spec.md §5 "An aspects configuration is checked when it is created"; "the message names the first faulty aspect by its position"
+core.A32  [FOL]  ∀d,p,x. BadPattern(d,p) ∨ ListsTwice(d,p,x) → Faulty(d,p)
+core.A32.gloss  An aspect with an absent, blank or invalid pattern, or one that lists a name twice, is faulty.
+core.A32.origin  io.eventbob.core/docs/domain_spec.md §5 "an absent, blank or invalid capability-name pattern"; "an interceptor name listed twice in one aspect fails its creation"
+core.A33  [FOL]  ∀c. InInterceptionLayer(c) → ¬Public(c)
+core.A33.gloss  No Interception type is public.
+core.A33.origin  io.eventbob.core/docs/architecture.md §5 "The intercepted capability implementation is hidden"
+core.A34  [FOL]  (∀w,h1,h2. Intercepts(w,h1) ∧ Intercepts(w,h2) → h1 = h2) ∧ ∀v. ∃h. Intercepts(cap(v),h)
+core.A34.gloss  An intercepted capability wraps exactly one handler.
+core.A34.origin  io.eventbob.core/docs/architecture.md §3 "a handler that wraps one handler with the interceptors that apply to it, in listed order"
+core.A35  [FOL]  ∀v,k. 1 ≤ k ∧ k ≤ size(cap(v))+1 → (Acts(v,k,ev(v)) ↔ ∀k'. 1 ≤ k' ∧ k' < k → PassesOn(v,k'))
+core.A35.gloss  A step acts on the invocation's event iff every interceptor listed before it passed the event on: the first step always acts, the interceptors act in listed order, an interceptor that ends the invocation or fails on the event stops the interceptors listed after it and the handler, and when every interceptor passes the event on the handler acts.
+core.A35.origin  io.eventbob.core/docs/domain_spec.md §5 "that ends the invocation or fails while acting on the event stops the interceptors listed after it and the handler from acting on that invocation"; io.eventbob.core/docs/domain_spec.md §2 "When every interceptor passes the event on, the handler acts on that same event"
+core.A36  [FOL]  (∀v,k,e. Acts(v,k,e) → e = ev(v) ∧ 1 ≤ k ∧ k ≤ size(cap(v))+1) ∧ (∀v,k. PassesOn(v,k) → 1 ≤ k ∧ k ≤ size(cap(v)) ∧ Acts(v,k,ev(v)))
+core.A36.gloss  Every step acts only on the invocation's event, and only an acting interceptor passes the event on.
+core.A36.origin  io.eventbob.core/docs/domain_spec.md §5 "The next step passes on the event the interceptor received"
+core.A37  [FOL]  ∀v,k,r. NextGives(v,k,r) ↔ PassesOn(v,k) ∧ Leaves(v,k+1,r)
+core.A37.gloss  The next step gives an interceptor exactly the result of the step listed after it, success or failure, as the same instance; nothing between the steps catches, wraps or unwraps it.
+core.A37.origin  io.eventbob.core/docs/domain_spec.md §2 "returns the step's result, or throws the step's failure unchanged"; io.eventbob.core/docs/domain_spec.md §5 "it never catches, wraps or unwraps a failure"
+core.A38  [FOL]  ∀v,k,r1,r2. (Leaves(v,k,r1) ∧ Leaves(v,k,r2) → r1 = r2) ∧ (Leaves(v,k,r1) → Acts(v,k,ev(v)))
+core.A38.gloss  Only an acting step completes, with at most one result; with core.A37 each interceptor acts on at most one result.
+core.A38.origin  io.eventbob.core/docs/architecture.md §4 "each on the one result that reaches it"
+core.A39  [FOL]  ∀v,r. CallerGets(v,r) ↔ Leaves(v,1,r)
+core.A39.gloss  The caller of an intercepted capability receives the result the first step leaves, as the same instance.
+core.A39.origin  io.eventbob.core/docs/architecture.md §4 "the caller receives the result as the interceptors leave it"; "and then the caller as the same instance"
+core.A40  [FOL]  ∀v,k,r. ¬ActsAgain(v,k) ∧ (Misuse(v,k,r) → IsFailure(r) ∧ 1 ≤ k ∧ k ≤ size(cap(v)) ∧ ¬NextGives(v,k,r))
+core.A40.gloss  No step is called twice in one invocation; any other use of a next step fails, and its failure is never the next step's result, so an interceptor that lets it through fails with a failure of its own.
+core.A40.origin  io.eventbob.core/docs/domain_spec.md §2 "The interceptor may use it at most once, and only before it returns or throws; any other use is a failure of that interceptor"
+core.A41  [FOL]  ∀v,k,l. RunsWith(v,k,l) ∧ 1 ≤ k ∧ k ≤ size(cap(v)) → l = iloader(cap(v),k)
+core.A41.gloss  Each interceptor is entered with its own class loader as the thread context class loader.
+core.A41.origin  io.eventbob.core/docs/architecture.md §4 "each interceptor runs with its own class loader as the thread context class loader"
+core.A42  [FOL]  ∀v,l1,l2. RunsWith(v,size(cap(v))+1,l1) ∧ StartsWith(v,l2) → l1 = l2
+core.A42.gloss  The wrapped handler is entered with the context class loader the invocation started with, never an interceptor's.
+core.A42.origin  io.eventbob.core/docs/architecture.md §4 "the next step is entered with the one the invocation started with, so the handler runs with it"
+core.A43  [FOL]  ∀v,l1,l2. 1 ≤ size(cap(v)) ∧ StartsWith(v,l1) ∧ FinishesWith(v,l2) → l1 = l2
+core.A43.gloss  An intercepted capability that applies an interceptor leaves the caller's context class loader as it found it, on failure too.
+core.A43.origin  io.eventbob.core/docs/architecture.md §4 "each is restored afterwards, on failure too"
 ```
 
 ## 5. Observations
@@ -357,6 +516,84 @@ core.O9.file  io.eventbob.core/src/main/java/io/eventbob/core/EventBob.java
 core.O9.token  backgroundExecutor.awaitTermination(30, TimeUnit.SECONDS);
 core.O9.check  code-read
 core.O9.gloss  close() calls backgroundExecutor.shutdown(), then awaits termination for 30 seconds (the grace period); an InterruptedException restores the interrupt flag and close() returns; close() closes no class loader.
+core.O10  [∀ code-read]  ∀c,x,y. DeclaresIName(c,x) ∧ DeclaresIName(c,y) → x = y
+core.O10.subject  io.eventbob.core.InterceptorName#value
+core.O10.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptorName.java
+core.O10.token  public @interface InterceptorName {
+core.O10.check  absence @Repeatable
+core.O10.gloss  DeclaresIName(c,x) iff class c is annotated @InterceptorName with value x. The annotation targets types, has one String value and is not @Repeatable, so a class carries it at most once.
+core.O11  [∀ code-read]  ∀g,n,p. Selected(g,n,p) ↔ AspectAt(g,p) ∧ Matches(g,p,n) ∧ ¬∃q. q < p ∧ AspectAt(g,q) ∧ Matches(g,q,n)
+core.O11.subject  io.eventbob.core.AspectsConfiguration#interceptorNamesFor
+core.O11.file  io.eventbob.core/src/main/java/io/eventbob/core/AspectsConfiguration.java
+core.O11.token  .matcher(capabilityName).matches()
+core.O11.check  test AspectsConfigurationTest#emptyInterceptorListShadowsLaterAspects
+core.O11.gloss  Selected(g,n,p) iff interceptorNamesFor(n) on g returns the list of the aspect at 1-based position p; it returns Optional.empty() when no aspect matches. Matches(g,p,n) iff the aspect's Pattern, compiled once by the constructor without flags, gives matcher(n).matches(), a whole-name match; find() is not used. The loop returns at the first match, whether or not its list is empty.
+core.O12  [ground]  AspectAt(g0,1) ∧ AspectAt(g0,2) ∧ Selected(g0,n0,3)
+core.O12.subject  io.eventbob.core.AspectsConfiguration#interceptorNamesFor
+core.O12.file  io.eventbob.core/src/main/java/io/eventbob/core/AspectsConfiguration.java
+core.O12.token  .matcher(capabilityName).matches()
+core.O12.check  test AspectsConfigurationTest#patternMatchesWholeNameOnly
+core.O12.gloss  g0 holds the aspects ("ech", [a]), ("echo2", [b]) and ("echo", [c]); n0 = "echo"; interceptorNamesFor("echo") returns [c]. With core.O11, neither "ech" nor "echo2" matches "echo".
+core.O13  [∀ code-read]  ∀d. ((∃g. CreatedFrom(g,d)) ↔ ¬∃p. Faulty(d,p)) ∧ ∀p. (CreationFails(d,p) ↔ Faulty(d,p) ∧ ¬∃q. q < p ∧ Faulty(d,q))
+core.O13.subject  io.eventbob.core.AspectsConfiguration#compile
+core.O13.file  io.eventbob.core/src/main/java/io/eventbob/core/AspectsConfiguration.java
+core.O13.token  compiled.add(compile(number, aspect));
+core.O13.check  test AspectsConfigurationTest#reportsFirstOfTwoFaultyAspects
+core.O13.gloss  The constructor numbers the aspects from 1 in list order and compiles each; compile throws IllegalArgumentException with the aspect's number at its first fault: a null aspect, a null, blank or invalid pattern, a null name list, a null or blank name, or a name seen twice in the aspect. It makes no other check, so a name listed by two aspects passes. A null list of aspects throws NullPointerException; it is no AspectsDecl.
+core.O14  [∀ code-read]  ∀d,p,x. BadPattern(d,p) ∨ ListsTwice(d,p,x) → Faulty(d,p)
+core.O14.subject  io.eventbob.core.AspectsConfiguration#compile
+core.O14.file  io.eventbob.core/src/main/java/io/eventbob/core/AspectsConfiguration.java
+core.O14.token  if (!seen.add(name)) {
+core.O14.check  test AspectsConfigurationTest#rejectsNameListedTwiceInOneAspect
+core.O14.gloss  compilePattern throws for a null or blank pattern and for a PatternSyntaxException; compile throws when its HashSet already holds a listed name.
+core.O15  [∀ code-read]  ∀g,p,x,y,z. (Lists(g,p,x) → AspectAt(g,p)) ∧ (ListedBefore(g,p,x,y) → Lists(g,p,x) ∧ Lists(g,p,y) ∧ ¬ListedBefore(g,p,y,x)) ∧ (ListedBefore(g,p,x,y) ∧ ListedBefore(g,p,y,z) → ListedBefore(g,p,x,z)) ∧ (Lists(g,p,x) ∧ Lists(g,p,y) ∧ x ≠ y → ListedBefore(g,p,x,y) ∨ ListedBefore(g,p,y,x))
+core.O15.subject  io.eventbob.core.AspectsConfiguration#compile
+core.O15.file  io.eventbob.core/src/main/java/io/eventbob/core/AspectsConfiguration.java
+core.O15.token  return new CompiledAspect(pattern, List.copyOf(names));
+core.O15.check  test AspectsConfigurationTest#firstWholeNameMatchSelectsAspect
+core.O15.gloss  A compiled aspect keeps an immutable copy of its checked name list, free of duplicates, in the given order. ListedBefore(g,p,x,y) iff x has a lower index than y in that list.
+core.O16  [∀ code-read]  ∀v,k. (1 ≤ k ∧ k ≤ size(cap(v))+1 → (Acts(v,k,ev(v)) ↔ ∀k'. 1 ≤ k' ∧ k' < k → PassesOn(v,k'))) ∧ ∀e. (Acts(v,k,e) → e = ev(v) ∧ 1 ≤ k ∧ k ≤ size(cap(v))+1) ∧ (PassesOn(v,k) → 1 ≤ k ∧ k ≤ size(cap(v)) ∧ Acts(v,k,ev(v)))
+core.O16.subject  io.eventbob.core.InterceptedCapability#invoke
+core.O16.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
+core.O16.token  return applied.interceptor().intercept(invocation.event(), invocation.eventBuilder(), next);
+core.O16.check  test InterceptedCapabilityTest#endingInterceptorStopsLaterInterceptorsAndCapability
+core.O16.gloss  handle calls invoke(0); invoke(i) calls interceptor i+1, or the capability once i equals the list size, always with the invocation's event, event builder and dispatcher. Only Step.proceed() of interceptor i calls invoke(i+1), and Interceptor.Next has no method that takes an event. Step k of the formula is list index k-1.
+core.O17  [∀ code-read]  ∀v,k,r,r2. (NextGives(v,k,r) ↔ PassesOn(v,k) ∧ Leaves(v,k+1,r)) ∧ (Leaves(v,k,r) ∧ Leaves(v,k,r2) → r = r2) ∧ (Leaves(v,k,r) → Acts(v,k,ev(v))) ∧ (CallerGets(v,r) ↔ Leaves(v,1,r))
+core.O17.subject  io.eventbob.core.InterceptedCapability#proceed
+core.O17.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
+core.O17.token  return invoke(index, invocation);
+core.O17.check  absence catch\s*\(
+core.O17.gloss  proceed() returns what invoke returns, and handle returns invoke(0); the class has no catch clause, only finally blocks that restore the context class loader and expire the step, so any Throwable passes unchanged, as the same instance. The cited tests InterceptedCapabilityTest#capabilityFailureReachesEachInterceptorAsSameInstance and #interceptorFailureOnResultReachesEarlierInterceptors exercise it.
+core.O18  [∀ code-read]  ∀v,k,r. ¬ActsAgain(v,k) ∧ (Misuse(v,k,r) → IsFailure(r) ∧ 1 ≤ k ∧ k ≤ size(cap(v)) ∧ ¬NextGives(v,k,r))
+core.O18.subject  io.eventbob.core.InterceptedCapability#proceed
+core.O18.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
+core.O18.token  if (used.getAndSet(true)) {
+core.O18.check  test InterceptedCapabilityTest#racingProceedCallsRunTheNextStepOnce
+core.O18.gloss  Each interceptor call gets a new Step. Its AtomicBoolean is set by the first proceed() and by expire() in the finally of invoke; any later proceed() throws a new IllegalStateException naming the interceptor before it calls the next step. So the next step runs at most once, even when two threads call proceed() at once, and the thrown failure is a fresh instance, never the next step's result. InterceptedCapabilityTest#proceedTwiceFailsTheInterceptor covers the sequential case.
+core.O19  [∀ code-read]  ∀v,k,l,l2. (RunsWith(v,k,l) ∧ 1 ≤ k ∧ k ≤ size(cap(v)) → l = iloader(cap(v),k)) ∧ (RunsWith(v,size(cap(v))+1,l) ∧ StartsWith(v,l2) → l = l2)
+core.O19.subject  io.eventbob.core.InterceptedCapability#invoke
+core.O19.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
+core.O19.token  thread.setContextClassLoader(applied.classLoader());
+core.O19.check  test InterceptedCapabilityTest#interceptorRunsWithItsClassLoaderAndCapabilityWithInvocationClassLoader
+core.O19.gloss  invoke sets the interceptor's class loader before calling it; proceed() sets the loader captured by handle before calling the next step, and restores that thread's previous loader afterwards, so the interceptor resumes with the loader it held when it called proceed(); an interceptor that sets the loader itself is not constrained. The capability is called within the last proceed(), or directly by handle when the list is empty, so with the captured loader, on whichever thread calls proceed(); InterceptedCapabilityTest#proceedOnAnotherThreadRestoresThatThreadsClassLoader shows this, and that the other thread gets its own loader back.
+core.O20  [∀ code-read]  ∀v,l1,l2. 1 ≤ size(cap(v)) ∧ StartsWith(v,l1) ∧ FinishesWith(v,l2) → l1 = l2
+core.O20.subject  io.eventbob.core.InterceptedCapability#handle
+core.O20.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
+core.O20.token  thread.setContextClassLoader(previous);
+core.O20.check  test InterceptedCapabilityTest#restoresContextClassLoaderOnFailure
+core.O20.gloss  invoke(0) restores the loader it found in a finally block, so handle leaves the caller's loader on return and on throw. With an empty list, handle calls the capability directly and restores nothing, so the formula requires one interceptor.
+core.O21  [∀ code-read]  ∀c. InInterceptionLayer(c) → ¬Public(c)
+core.O21.subject  io.eventbob.core.InterceptedCapability#handle
+core.O21.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
+core.O21.token  final class InterceptedCapability implements EventHandler {
+core.O21.check  code-read
+core.O21.gloss  InInterceptionLayer holds InterceptedCapability and its nested types. InterceptedCapability and its record AppliedInterceptor are package-private; Invocation and Step are private.
+core.O22  [∀ code-read]  ∀w,h1,h2,v. (Intercepts(w,h1) ∧ Intercepts(w,h2) → h1 = h2) ∧ ∃h. Intercepts(cap(v),h)
+core.O22.subject  io.eventbob.core.InterceptedCapability#capability
+core.O22.file  io.eventbob.core/src/main/java/io/eventbob/core/InterceptedCapability.java
+core.O22.token  private final EventHandler capability;
+core.O22.check  code-read
+core.O22.gloss  Intercepts(w,h) iff w is an InterceptedCapability whose final field capability holds h. The constructor sets that field once, rejecting null, and no other code assigns it.
 ```
 
 ## 6. Export

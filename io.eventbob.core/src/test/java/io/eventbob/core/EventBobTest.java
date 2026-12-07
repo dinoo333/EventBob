@@ -619,4 +619,104 @@ class EventBobTest {
     assertThat(capturedError.get()).hasCauseInstanceOf(HandlerNotFoundException.class);
     assertThat(errorResult.getPayload()).isEqualTo("handler not found error handled");
   }
+
+  @Test
+  void syncDispatchToFailingHandler_appliesErrorCallbackAndReturnsErrorEvent() throws Exception {
+    EventHandlingException failure = new EventHandlingException("Simulated failure");
+    AtomicReference<Throwable> callbackError = new AtomicReference<>();
+    AtomicReference<Event> received = new AtomicReference<>();
+    AtomicReference<Throwable> callerError = new AtomicReference<>();
+    EventHandler failingHandler = (event, eventBuilder, dispatcher) -> {
+      throw failure;
+    };
+    EventHandler callingHandler = (event, eventBuilder, dispatcher) -> {
+      Event request = Event
+          .builder()
+          .source("caller")
+          .target("fail")
+          .build();
+      received.set(dispatcher.send(request, (err, evt) -> {
+        callbackError.set(err);
+        return evt
+            .toBuilder()
+            .payload("error handled")
+            .build();
+      }, 1000));
+      return received.get();
+    };
+
+    try (EventBob bob = EventBob
+        .builder()
+        .handler("fail", failingHandler)
+        .handler("caller", callingHandler)
+        .build()) {
+      Event event = Event
+          .builder()
+          .source("test")
+          .target("caller")
+          .build();
+
+      Event result = bob
+          .processEvent(event, (err, evt) -> {
+            callerError.set(err);
+            return null;
+          })
+          .get(1, TimeUnit.SECONDS);
+
+      assertThat(callbackError.get()).hasCause(failure);
+      assertThat(callbackError
+          .get()
+          .getCause()).isSameAs(failure);
+      assertThat(received
+          .get()
+          .getPayload()).isEqualTo("error handled");
+      assertThat(result).isSameAs(received.get());
+      assertThat(callerError.get()).isNull();
+    }
+  }
+
+  @Test
+  void syncDispatchWhenErrorCallbackThrows_raisesHandlingFailure() throws Exception {
+    IllegalStateException callbackFailure = new IllegalStateException("Callback failure");
+    AtomicReference<EventHandlingException> raised = new AtomicReference<>();
+    EventHandler failingHandler = (event, eventBuilder, dispatcher) -> {
+      throw new EventHandlingException("Simulated failure");
+    };
+    EventHandler callingHandler = (event, eventBuilder, dispatcher) -> {
+      Event request = Event
+          .builder()
+          .source("caller")
+          .target("fail")
+          .build();
+      try {
+        return dispatcher.send(request, (err, evt) -> {
+          throw callbackFailure;
+        }, 1000);
+      } catch (EventHandlingException e) {
+        raised.set(e);
+        return event;
+      }
+    };
+
+    try (EventBob bob = EventBob
+        .builder()
+        .handler("fail", failingHandler)
+        .handler("caller", callingHandler)
+        .build()) {
+      Event event = Event
+          .builder()
+          .source("test")
+          .target("caller")
+          .build();
+
+      bob
+          .processEvent(event, (err, evt) -> null)
+          .get(1, TimeUnit.SECONDS);
+
+      assertThat(raised.get()).hasMessage("Failed to send event");
+      assertThat(raised
+          .get()
+          .getCause()).isSameAs(callbackFailure);
+    }
+  }
 }
