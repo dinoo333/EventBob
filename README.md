@@ -44,6 +44,7 @@ public class EchoHandler implements EventHandler {
 ```java
 
 @SpringBootApplication
+@ComponentScan(basePackages = {"io.eventbob.spring", "com.example.mymicrolith"})
 @Import(EventBobConfig.class)
 public class MyMicrolith {
 
@@ -60,6 +61,18 @@ public class MyMicrolith {
 }
 ```
 
+The component scan must include `io.eventbob.spring`, where the `POST /events` controller lives.
+
+`io.eventbob.spring` brings Spring JDBC and Flyway onto the classpath. Exclude their auto-configuration in
+`application.properties`, as the example microliths do:
+
+```properties
+server.port=8080
+spring.autoconfigure.exclude=\
+  org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,\
+  org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+```
+
 ### 4. Send Events
 
 ```bash
@@ -72,12 +85,14 @@ curl -X POST http://localhost:8080/events \
   }'
 ```
 
-Response:
+Response (the response swaps source and target):
 
 ```json
 {
-  "source": "client",
-  "target": "echo",
+  "source": "echo",
+  "target": "client",
+  "parameters": {},
+  "metadata": {},
   "payload": "hello world"
 }
 ```
@@ -160,19 +175,23 @@ curl -X POST http://localhost:8180/events \
   }'
 ```
 
-Response:
+Response (the response swaps source and target):
 
 ```json
 {
-  "source": "client",
-  "target": "echo",
+  "source": "echo",
+  "target": "client",
+  "parameters": {},
+  "metadata": {},
   "payload": "hello world"
 }
 ```
 
 ## Architecture
 
-EventBob follows Clean Architecture with three layers:
+EventBob follows Clean Architecture. The diagram shows the three layers a microlith is built from. Capabilities JARs
+form a fourth layer: they are loaded at runtime from their location, integrate only against core, and no layer depends
+on them.
 
 ```
                     Core (Domain Model)
@@ -217,8 +236,10 @@ dependencies.
 | `io.eventbob.dropwizard`                     | Dropwizard infrastructure library           | core + Dropwizard  |
 | `io.eventbob.example.microlith.dw.echo`      | Echo microlith (Dropwizard app)             | dropwizard         |
 | `io.eventbob.example.microlith.dw.upper`     | Upper microlith (Dropwizard app)            | dropwizard         |
+| `io.eventbob.acceptance.parent`              | Docker acceptance tests and their fixtures  | fixtures: core (provided), spring, dropwizard; tests: built JARs, Testcontainers |
 
-The microliths do not depend on the handler modules. They load the handler modules' JARs as capabilities JARs from
+The example modules live under the `io.eventbob.example` aggregator directory. The microliths do not depend on the
+handler modules. They load the handler modules' JARs as capabilities JARs from
 `/capabilities/` at startup.
 
 ## Location Transparency
@@ -256,7 +277,8 @@ The "upper" capability is proxied to a remote EventBob server via HTTP. Client c
 
 ### Example: Echo Microlith Calling Upper Microlith
 
-The echo microlith loads echo and lower handlers locally, and delegates upper capability to a remote microlith:
+The echo microlith loads `echo.jar` (capabilities `echo` and `invert`) and `lower.jar` locally, and delegates the
+`upper` capability to a remote microlith:
 
 ```java
 
@@ -378,8 +400,10 @@ Each capabilities JAR is loaded by its own class loader, which no other JAR can 
 - While a capability is created and while it handles an event, the thread context class loader is its JAR's class
   loader.
 
-Startup aborts, naming the JAR and the class, if a capabilities JAR cannot be read, a capability class cannot be loaded
-or created, or two capabilities share a name. On shutdown, in-flight events complete before the JARs' class loaders
+Startup aborts if a capabilities JAR cannot be read or contributes no capability, a capability class cannot be loaded
+or created, or two capabilities share a name across the JARs, the remote capabilities and the built-in `healthcheck`.
+Each message names the JAR, the class or the capability. Startup also aborts when neither a capabilities JAR nor a
+remote capability is supplied. On shutdown, in-flight events complete before the JARs' class loaders
 close.
 
 ### HandlerLoader
@@ -408,10 +432,21 @@ mvn clean install
 mvn test
 ```
 
-### Run Integration Tests
+### Run Acceptance Tests
+
+The acceptance tests in `io.eventbob.acceptance.parent` run the real microliths in Docker containers (Testcontainers).
+They need a running Docker daemon.
 
 ```bash
 mvn verify
+```
+
+### Run the CI Build
+
+The `ci` profile adds checkstyle to `verify`:
+
+```bash
+mvn -P ci verify -T 1C
 ```
 
 ### Provide the Capabilities JARs
@@ -430,17 +465,24 @@ The echo microliths host `echo.jar` and `lower.jar`; the upper microliths host `
 
 ### Run Example Microliths (Spring)
 
+`mvn spring-boot:run` in a module resolves the sibling modules from the local Maven repository. Install them first,
+from the repository root (`-DskipTests` also skips the Docker acceptance tests):
+
+```bash
+mvn install -DskipTests
+```
+
 Start the upper microlith (port 8081):
 
 ```bash
-cd io.eventbob.example.microlith.spring.upper
+cd io.eventbob.example/io.eventbob.example.microlith.spring.upper
 mvn spring-boot:run
 ```
 
 In another terminal, start the echo microlith (port 8080):
 
 ```bash
-cd io.eventbob.example.microlith.spring.echo
+cd io.eventbob.example/io.eventbob.example.microlith.spring.echo
 mvn spring-boot:run
 ```
 
@@ -471,14 +513,14 @@ Start the upper microlith first (app port 8082, admin port 8083) — the echo mi
 to it:
 
 ```bash
-cd io.eventbob.example.microlith.dw.upper
+cd io.eventbob.example/io.eventbob.example.microlith.dw.upper
 java -jar target/io.eventbob.example.microlith.dw.upper-1.0.0-SNAPSHOT.jar server src/main/resources/config.yml
 ```
 
 In another terminal, start the echo microlith (app port 8180, admin port 8181):
 
 ```bash
-cd io.eventbob.example.microlith.dw.echo
+cd io.eventbob.example/io.eventbob.example.microlith.dw.echo
 java -jar target/io.eventbob.example.microlith.dw.echo-1.0.0-SNAPSHOT.jar server src/main/resources/config.yml
 ```
 
@@ -554,8 +596,8 @@ Response:
 
 ```json
 {
-  "source": "client",
-  "target": "healthcheck",
+  "source": "healthcheck",
+  "target": "client",
   "parameters": {},
   "metadata": {},
   "payload": true
@@ -564,7 +606,13 @@ Response:
 
 ## Documentation
 
+- [Business Use Cases](docs/business_use_cases.md) - Roles, business use cases and acceptance criteria
+- [Domain Spec](docs/domain_spec.md) - Ubiquitous language and invariants
 - [Architecture Details](docs/architecture.md) - Clean architecture layers, dependency rules, and location transparency
+- [Deployment Refactoring Guide](docs/deployment_refactoring_guide.md) - Moving capabilities JARs between microliths
+- [Reading the Theory Files](docs/theory_reading_guide.md) - How to read `theory.md` and `theory_conclusions.md`
+- [Reading Theory Expressions](docs/theory_expression_manual.md) - The symbols and formulas of the theory files
+- [Core Architecture](io.eventbob.core/docs/architecture.md) - Core module architecture
 - [Spring Implementation](io.eventbob.spring/README.md) - Spring Boot infrastructure library documentation
 - [Dropwizard Architecture](io.eventbob.dropwizard/docs/architecture.md) - Dropwizard infrastructure library
   architecture
@@ -583,11 +631,12 @@ EventBob follows these principles:
 
 ## Technology Stack
 
-- Java 21
-- Spring Boot 3.2.2 (infrastructure layer only)
+- Java 25
+- Spring Boot 3.5.16 (infrastructure layer only)
 - Dropwizard 5.0.1 (alternative infrastructure layer)
 - Maven (multi-module build)
-- JUnit 5 + AssertJ + Mockito (testing)
+- JUnit 5 + AssertJ + Mockito + WireMock + ArchUnit (testing)
+- Testcontainers (Docker acceptance tests)
 
 ## License
 

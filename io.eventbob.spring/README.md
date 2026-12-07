@@ -66,8 +66,13 @@ public class MyAppConfig {
 ```
 
 Each JAR is loaded by its own class loader and must carry every library its capabilities need. Startup fails if a JAR
-cannot be read, a capability class cannot be loaded or created, or two capabilities share a name, including the
-built-in `healthcheck`.
+cannot be read or contributes no capability, a capability class cannot be loaded or created, or two capabilities share
+a name, including the built-in `healthcheck`. Startup also fails when neither a capabilities JAR nor a remote capability
+is supplied.
+
+The application imports `EventBobConfig` and component-scans `io.eventbob.spring`, where `EventController` lives. This
+module brings Spring JDBC and Flyway onto the classpath, so the application excludes `DataSourceAutoConfiguration` and
+`FlywayAutoConfiguration` (see the example microliths' `application.properties`).
 
 ### 2. Implement Event Handlers
 
@@ -100,8 +105,10 @@ Response:
 
 ```json
 {
-  "source": "client",
-  "target": "echo",
+  "source": "echo",
+  "target": "client",
+  "parameters": {},
+  "metadata": {},
   "payload": "hello world"
 }
 ```
@@ -184,8 +191,9 @@ public class EchoHandler implements EventHandler {
   public Event handle(Event event, EventBuilder eventBuilder, Dispatcher dispatcher) {
     // Call remote upper capability via HTTP
     Event upperResult = dispatcher
-        .dispatch(
-            eventBuilder.request(event, "upper").payload(event.getPayload()).build()
+        .send(
+            eventBuilder.request(event, "upper").payload(event.getPayload()).build(),
+            (error, evt) -> null
         )
         .join();
 
@@ -215,7 +223,7 @@ curl -X POST http://localhost:8080/events \
 3. `HttpEventHandlerAdapter` makes HTTP POST to http://localhost:8081/events
 4. Upper microlith (8081) processes event and returns uppercased payload
 5. Echo handler receives result and prepends "Echo: "
-6. Response: `{"source":"client","target":"echo","payload":"Echo: HELLO WORLD"}`
+6. Response: `{"source":"echo","target":"client","parameters":{},"metadata":{},"payload":"Echo: HELLO WORLD"}`
 
 ## Testing
 

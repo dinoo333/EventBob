@@ -2,21 +2,40 @@
 
 ## Overview
 
-EventBob's location transparency enables configuration-only reorganization of microliths. Handlers can be moved between
-microliths, microliths can be merged or split, and capabilities can be consolidated—all without changing handler code.
+EventBob's location transparency lets you reorganize microliths without changing capability code. Capabilities JARs can
+be moved between microliths, microliths can be merged or split, and capabilities can be consolidated.
 
 **Key insight:** The routing layer treats local (JAR-loaded) and remote (HTTP-wrapped) handlers identically. Moving a
-capability from local to remote is purely a configuration change.
+capability from local to remote changes only the microlith application's handler sources: its capabilities JAR paths
+and its remote capabilities. Both are declared in the application's Java code, so the application is rebuilt and
+redeployed. No capabilities JAR changes.
 
 ## Configuration Mechanics
 
-EventBob microliths are configured via Spring `@Bean` declarations in the application class, not via `application.yml`
-property binding. There are two bean types:
+A microlith application declares two handler sources: the capabilities JAR paths and the remote capabilities. A Spring
+microlith declares them as `@Bean` methods in the application class, not via `application.yml` property binding. A
+Dropwizard microlith passes them to the `EventBobBundle` constructor (see
+[Dropwizard](#dropwizard-eventbobbundle-constructor-arguments) below). The scenarios use the Spring form; each change
+applies to the Dropwizard constructor arguments in the same way.
 
-### Capabilities JARs (`List<Path>` named `handlerJarPaths`)
+Within one microlith, a capability name is either local or remote, never both. Startup aborts with a message
+containing:
 
-Declare a `List<Path>` bean named exactly `handlerJarPaths`. Each path is loaded at startup as a capabilities JAR, by its
-own class loader. A capabilities JAR carries every library its capabilities need, so moving it to another microlith
+- `Duplicate capability: <name> (remote capabilities)` when a remote capability has the name of a capability from a
+  capabilities JAR;
+- `Duplicate capability: <name> (<first JAR>, <second JAR>)` when two capabilities JARs declare the same name;
+- `Duplicate capability: <name> (<first URI>, <second URI>)` when two remote capabilities have the same name.
+
+A Spring microlith prefixes these messages with `Handler loading failed:`. A capability moves from remote to local, or
+back, in one deployment of that microlith.
+
+The two Spring bean types:
+
+### Capabilities JARs (`List<Path>`)
+
+Declare a single `List<Path>` bean (any name; the examples call it `handlerJarPaths`). Spring injects it by type. Do not
+declare two `List<Path>` beans: Spring then injects none, and no JAR is loaded. Each path is loaded at startup as a
+capabilities JAR, by its own class loader. A capabilities JAR carries every library its capabilities need, so moving it to another microlith
 moves its dependencies with it.
 
 ```java
@@ -42,6 +61,25 @@ public List<RemoteCapability> remoteCapabilities() {
     );
 }
 ```
+
+### Dropwizard (`EventBobBundle` constructor arguments)
+
+A Dropwizard microlith passes both lists to the bundle. Either list may be `null` or empty, but not both.
+
+```java
+private final EventBobBundle bundle = new EventBobBundle(
+    List.of(Path.of("/opt/handlers/echo.jar"), Path.of("/opt/handlers/lower.jar")),
+    List.of(new RemoteCapability("upper", URI.create("http://microlith-b:8080")))
+);
+
+@Override
+public void initialize(Bootstrap<Configuration> bootstrap) {
+    bootstrap.addBundle(bundle);
+}
+```
+
+In the scenarios, "the `handlerJarPaths` bean" is the first argument and "the `remoteCapabilities` bean" is the second.
+Removing the `remoteCapabilities` bean corresponds to passing `null` or an empty list.
 
 ## Refactoring Scenarios
 
@@ -70,6 +108,13 @@ public List<Path> handlerJarPaths() {
     return List.of(
         Path.of("/opt/handlers/echo.jar"),
         Path.of("/opt/handlers/lower.jar")
+    );
+}
+
+@Bean
+public List<RemoteCapability> remoteCapabilities() {
+    return List.of(
+        new RemoteCapability("upper", URI.create("http://microlith-b:8081"))
     );
 }
 ```
@@ -129,6 +174,13 @@ public List<Path> handlerJarPaths() {
         Path.of("/opt/handlers/echo.jar")
     );
 }
+
+@Bean
+public List<RemoteCapability> remoteCapabilities() {
+    return List.of(
+        new RemoteCapability("lower", URI.create("http://microlith-a:8080"))
+    );
+}
 ```
 
 #### Configuration Changes
@@ -138,7 +190,8 @@ public List<Path> handlerJarPaths() {
 - **Microlith B:** Add `echo.jar` to the `handlerJarPaths` bean, remove the `"echo"` entry from the `remoteCapabilities`
   bean
 
-**Zero code changes to handlers.** Routing layer adapts automatically.
+**Zero changes to capability code.** Only the two microlith applications change. The routing layer adapts
+automatically.
 
 ---
 
@@ -358,16 +411,20 @@ For load-balanced microliths with multiple instances:
 **Example:** Moving `echo.jar` from Microlith A (3 instances: A1, A2, A3) to Microlith B (3 instances: B1, B2, B3).
 
 ```
-1. Deploy Microlith B with echo.jar added to handlerJarPaths
+1. Deploy Microlith B with echo.jar added to handlerJarPaths and the "echo" entry
+   removed from remoteCapabilities, in the same deployment
 2. Rolling restart: B1 → B2 → B3
 
 State during rollout:
 ├── Microlith A (all instances): Handle echo locally ✓
-├── Microlith B (updated instances): Can handle echo locally ✓
-└── Microlith B (pending instances): No echo yet (doesn't matter—A is authoritative)
+├── Microlith B (updated instances): Handle echo locally ✓
+└── Microlith B (pending instances): Forward echo to A ✓
 
-Risk: None. A handles all production traffic.
+Risk: Low. Every instance serves echo, locally or by forwarding to A.
 ```
+
+If B keeps its `"echo"` remote entry while adding `echo.jar`, B's startup aborts with a message containing
+`Duplicate capability: echo (remote capabilities)`.
 
 #### Health Check Gate
 
@@ -461,9 +518,10 @@ high-risk migrations.
 
 ### Health Checks
 
-EventBob provides a built-in `healthcheck` capability registered unconditionally on every microlith. Load balancers and
-orchestrators can verify microlith availability by routing an event to the `healthcheck` target and checking for a
-successful response.
+EventBob provides a built-in `healthcheck` capability registered unconditionally on every microlith, Spring and
+Dropwizard alike. Load balancers and orchestrators can verify microlith availability by sending an event with target
+`healthcheck` to `POST /events` and checking for a response with payload `true`. No capabilities JAR and no remote
+capability may use the name `healthcheck`.
 
 ### Monitoring
 
@@ -555,16 +613,16 @@ Result: Latency increase, chatty network calls.
 
 ## Summary
 
-| Refactoring Scenario     | Configuration Change                              | Code Change | Deployment Order  |
-|--------------------------|---------------------------------------------------|-------------|-------------------|
-| Move JAR                 | Update `handlerJarPaths` and `remoteCapabilities` | None        | Destination first |
-| Merge microliths         | Add JARs to target, decommission source           | None        | Target first      |
-| Extract to new           | Remove JAR from source, create new microlith      | None        | New first         |
-| Consolidate capabilities | Move JARs to same microlith                       | None        | Destination first |
+| Refactoring Scenario     | Microlith Application Change                      | Capability Code Change | Deployment Order  |
+|--------------------------|---------------------------------------------------|------------------------|-------------------|
+| Move JAR                 | Update `handlerJarPaths` and `remoteCapabilities` | None                   | Destination first |
+| Merge microliths         | Add JARs to target, decommission source           | None                   | Target first      |
+| Extract to new           | Remove JAR from source, create new microlith      | None                   | New first         |
+| Consolidate capabilities | Move JARs to same microlith                       | None                   | Destination first |
 
 **Key principles:**
 
-1. Location transparency enables configuration-only refactoring
+1. Location transparency enables refactoring without capability code changes
 2. Deploy destination first, source second (zero downtime)
 3. Health checks between phases prevent cascading failures
 4. Rolling restarts minimize blast radius
