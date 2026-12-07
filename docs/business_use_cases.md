@@ -29,12 +29,12 @@ Structure per business use case: **Role → Business Use Case (+ value, linked t
 
 ### Operate a microlith as a running service
 
-**Value:** so that a misconfigured microlith — one supplied neither a capabilities JAR nor a
-remote capability, one supplied a capabilities JAR that contributes no capability, one with
-duplicate capability names, or one with a capability that cannot be loaded or created — fails
-fast at startup without accepting requests; capabilities become available/unavailable without
-half-initialized state; and in-flight work is given the shutdown grace period to complete when
-the microlith stops.
+**Value:** so that a misconfigured microlith — one supplied neither a JAR that contributes a
+capability nor a remote capability, one supplied a JAR that contributes neither a capability
+nor an interceptor, one with duplicate capability names, or one with a capability that cannot
+be loaded or created — fails fast at startup without accepting requests; capabilities become
+available/unavailable without half-initialized state; and in-flight work is given the shutdown
+grace period to complete when the microlith stops.
 
 **System use cases:** [Bootstrap Microlith](../docs/architecture.md#use-case-bootstrap-microlith),
 [Shut Down Microlith](../docs/architecture.md#use-case-shut-down-microlith) (top-level);
@@ -50,10 +50,14 @@ refined per-realization as Assemble Microlith / Shut Down Library in
   startup aborts and the process exits without accepting requests.
 - Given two handler sources declare the same capability name, when the microlith starts,
   then the conflict is detected before the router is built and startup aborts.
-- Given the microlith is supplied no capabilities JAR and no remote capability, when the
-  microlith starts, then startup aborts and the process exits without accepting requests.
-- Given a capabilities JAR supplied to the microlith contributes no capability, when the
-  microlith starts, then startup aborts and the process exits without accepting requests.
+- Given the microlith is supplied no JAR that contributes a capability and no remote
+  capability, when the microlith starts, then startup aborts and the process exits without
+  accepting requests.
+- Given a JAR supplied to the microlith contributes neither a capability nor an interceptor,
+  when the microlith starts, then startup aborts and the process exits without accepting
+  requests.
+- Given a JAR supplied to the microlith contributes interceptors and no capability, when the
+  microlith starts, then startup does not abort because that JAR contributes no capability.
 - Given a running microlith, when it receives a stop signal, then in-flight handler
   executions are given the shutdown grace period to complete before the microlith stops.
 
@@ -109,11 +113,12 @@ server-started log line.
   `EventBobBundleTest` and `EventBobConfigTest`, each
   `#shouldThrowOnDuplicateCapabilityAcrossJarAndRemote`,
   `#shouldThrowWhenJarDeclaresHealthcheck` and `#shouldThrowWhenRemoteDeclaresHealthcheck`.
-- No capabilities JAR and no remote capability supplied:
+- No JAR that contributes a capability and no remote capability supplied:
   `BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests`;
   `EventBobBundleTest` and `EventBobConfigTest`, each `#shouldAbortWhenBothSourcesAreNull` and
-  `#shouldAbortWhenBothSourcesAreEmpty`.
-- Capabilities JAR contributes no capability:
+  `#shouldAbortWhenBothSourcesAreEmpty` (no JAR supplied at all). Only JARs that contribute
+  interceptors and no capability, with no remote capability: not yet tested.
+- JAR contributes neither a capability nor an interceptor:
   `BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests`
   (the JAR holds only a handler without a capability declaration);
   `JarHandlerLoaderTest#loadHandlers_withEmptyJar_aborts`,
@@ -121,6 +126,7 @@ server-started log line.
   `#loadHandlers_withEmptyJarAfterCapabilityJar_abortsBeforeAnyCapabilityIsCreated`;
   `EventBobBundleTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes` and
   `EventBobConfigTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes`.
+- JAR contributes interceptors and no capability: not yet tested.
 - Stop signal: `ShutDownMicrolithAcceptanceTest#inFlightWork_completesWithinShutdownGracePeriod`
   (a request in flight when SIGTERM arrives returns its capability's result, and the process
   exits without being killed) and `#stopSignal_shutsDownCleanly` (the process exits on SIGTERM
@@ -195,6 +201,102 @@ JARs only by location, and the microliths' own fat jars carry no capability clas
 
 ---
 
+### Attach interceptors to capabilities by configuration
+
+**Value:** so that I can make interceptors available by supplying their JAR alone, and choose
+which hosted capabilities they apply to, and in which order, through the aspects configuration.
+Once an aspects configuration is supplied, editing it alone changes that choice at the next
+startup, with no change to Java code, to any JAR, or to the host application. Interceptors
+apply to a hosted capability whether its event arrives over HTTP or is dispatched to it by
+another hosted capability, so its interceptors do not depend on where its caller runs.
+Forwarding an event to a remote capability applies none of them. Interceptors use the
+dependencies their JAR carries, isolated from those of other JARs. Startup fails fast without
+accepting requests when the aspects configuration cannot be read, is malformed, or has an
+invalid capability-name pattern; when two interceptors share an interceptor name; when an
+aspect lists an unknown interceptor name or lists one twice; or when an interceptor cannot be
+loaded or created. An interceptor that no aspect lists is reported.
+
+**System use cases:** [Bootstrap Microlith](../docs/architecture.md#use-case-bootstrap-microlith),
+[Process Inbound Event](../docs/architecture.md#use-case-process-inbound-event),
+[Dispatch Between Local Capabilities](../docs/architecture.md#use-case-dispatch-between-local-capabilities),
+[Forward Event to Remote Capability](../docs/architecture.md#use-case-forward-event-to-remote-capability)
+(top-level).
+
+**Acceptance criteria:**
+- Given a microlith supplied a JAR that contributes interceptors, when the microlith starts,
+  then each of those interceptors is available to the aspects configuration under its
+  interceptor name, without any code, framework setup, or configuration for it in the host
+  application beyond the JAR's location.
+- Given a JAR that contributes interceptors and carries its own dependencies, when a microlith
+  hosts it alongside other JARs, then its interceptors use the dependencies it carries, even
+  where the host application or another JAR has other versions of them; its dependencies are
+  not visible to the capabilities and interceptors of other JARs, and theirs are not visible
+  to its interceptors.
+- Given a capability the microlith hosts, when it is invoked by an event received over HTTP or
+  dispatched to it by another hosted capability, then the interceptors that apply to that
+  invocation are exactly those listed by the first aspect, in declared order, whose
+  capability-name pattern matches the capability's whole name; when no aspect's
+  capability-name pattern matches its whole name, no interceptor applies to that invocation.
+  Only the interceptors that apply to that invocation act on it.
+- Given a remote capability, when the microlith forwards an event to it, then no interceptor of
+  the forwarding microlith acts on the forwarded event or on its result, whether or not an
+  aspect's capability-name pattern matches the remote capability's name.
+- Given a microlith whose aspects configuration was edited and nothing else was changed (no
+  Java code, no JAR, and no host application), when the microlith starts, then the
+  interceptors that apply to each invocation of a hosted capability are those listed by the
+  first aspect, in declared order, of the edited aspects configuration whose capability-name
+  pattern matches the capability's whole name.
+- Given a capability the microlith hosts, and the first aspect, in declared order, whose
+  capability-name pattern matches its whole name lists interceptors, when the capability is
+  invoked, then those interceptors act on the invocation in listed order: the first listed acts
+  first on the event and last on the result, and each acts on the result as it reaches it. If
+  one of them ends the invocation without passing the event on, neither the interceptors listed
+  after it nor the capability acts on that invocation, and the result it returns is the result
+  that the interceptors listed before it act on, as it reaches each of them. If one of them
+  fails while acting on the event, neither the interceptors listed after it nor the capability
+  acts on that invocation.
+- Given interceptors that act on an invocation of a hosted capability, when the capability acts
+  on it, then the capability's result, a success or a failure, is the result those interceptors
+  act on, as it reaches each of them.
+- Given interceptors that act on an invocation of a hosted capability, when one of them fails,
+  then that failure is treated as a capability failure would be: it is the result that the
+  interceptors listed before it act on, as it reaches each of them.
+- Given interceptors that act on an invocation of a hosted capability, when one of them replaces
+  the result it acts on, a failure or a success, then the replacement is the result that the
+  interceptors listed before it act on, as it reaches each of them, and the caller receives the
+  result as the intercepted capability returns it.
+- Given a microlith supplied no aspects configuration, when the microlith starts, then startup
+  does not abort because no aspects configuration is supplied, and the microlith behaves as if
+  supplied an aspects configuration with no aspect.
+- Given an aspects configuration that cannot be read, is malformed, or has an invalid
+  capability-name pattern, when the microlith starts, then startup aborts with a message
+  stating the reason, and the process exits without accepting requests.
+- Given two contributed interceptors have the same interceptor name, when the microlith starts,
+  then startup aborts with a message naming that interceptor name, and the process exits
+  without accepting requests.
+- Given an aspect lists an interceptor name that no supplied JAR contributes, when the
+  microlith starts, then startup aborts with a message naming that interceptor name, and the
+  process exits without accepting requests.
+- Given an aspect lists the same interceptor name twice, when the microlith starts, then
+  startup aborts with a message naming that interceptor name, and the process exits without
+  accepting requests.
+- Given a supplied JAR contributes an interceptor that cannot be loaded or created, when the
+  microlith starts, then startup aborts with a message stating the reason, and the process
+  exits without accepting requests.
+- Given a supplied JAR contributes an interceptor that no aspect lists, when the microlith
+  starts, then a warning naming its interceptor name is reported, and startup does not abort
+  because no aspect lists it.
+- Given the same unmodified JARs and the same aspects configuration, when they are hosted by a
+  Dropwizard-based or by a Spring-based microlith, then each criterion above holds in both.
+
+**Sequence diagram:** Not yet built.
+
+**Code:** Not yet implemented.
+
+**Existing test coverage:** Not yet tested.
+
+---
+
 ## As an HTTP Client
 
 ### Invoke a capability over HTTP and get a result
@@ -211,11 +313,11 @@ realized as Process Inbound HTTP Event in
 
 **Acceptance criteria:**
 - Given a known local capability, when an event is posted, then it is routed in-process to
-  the handler and the result is returned.
+  the intercepted capability and its result is returned.
 - Given an unknown capability, when an event is posted, then the error callback is applied
   and an error event is returned (HTTP 200 with an error-shaped payload — confirmed
   intended, not a gap).
-- Given a handler raises a failure, when processing the event, then the error callback is
+- Given an intercepted capability fails, when processing the event, then the error callback is
   applied and the error event is returned.
 
 **Sequence diagram:** [InvokeCapabilityOverHttp.mermaid](../diagrams/businessUseCases/InvokeCapabilityOverHttp.mermaid)
@@ -285,7 +387,8 @@ client making multiple calls.
   is returned immediately and the caller controls the timeout.
 - Given a handler dispatches synchronously with a timeout, when it calls another capability,
   then execution blocks until the result is available or the timeout expires, raising a
-  handling failure on timeout, interruption, or handler failure.
+  handling failure on timeout or interruption; when the called intercepted capability fails,
+  the error callback is applied and the error event is returned.
 
 **Sequence diagram:** [DispatchBetweenLocalCapabilities.mermaid](../diagrams/businessUseCases/DispatchBetweenLocalCapabilities.mermaid)
 
@@ -307,14 +410,15 @@ Developer" below.
 **Value:** so that I can determine whether the microlith is available.
 
 **System use cases:** [Process Inbound Event](../docs/architecture.md#use-case-process-inbound-event)
-against the unconditional, un-overridable "healthcheck" capability, realized as the "Provide
-Healthcheck" interactor documented under
+against the unconditional "healthcheck" capability, whose name no JAR or remote capability may
+claim, realized as the "Provide Healthcheck" interactor documented under
 [Dropwizard](../io.eventbob.dropwizard/docs/architecture.md#border-dropwizard-infrastructure-library) /
 [Spring](../io.eventbob.spring/docs/architecture.md#border-spring-infrastructure-library).
 
 **Acceptance criteria:**
 - Given the microlith is running, when a healthcheck event is posted (payload omitted or
-  explicit null), then the response payload is `true` (live-verified in the top-level
+  explicit null), then the response payload is what the intercepted healthcheck capability
+  returns; the healthcheck capability itself returns `true` (live-verified in the top-level
   README's Dropwizard walkthrough).
 
 **Sequence diagram:** [CheckMicrolithAlive.mermaid](../diagrams/businessUseCases/CheckMicrolithAlive.mermaid)

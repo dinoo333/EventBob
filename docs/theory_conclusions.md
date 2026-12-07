@@ -79,7 +79,7 @@ D6.derivation  5. core.O8 gives a second route, a throwing callback that leaves 
 ```text
 D10.G1.HS1  [FOL]  ∀m. SourcesAvailable(m) ∧ Starts(m) → (∀x,c. SourceDeclares(m,x,c) → Serves(m,c)) ∧ Serves(m,Healthcheck) ∧ AcceptsRequests(m)
 D10.G1.HS1.claim  Under HS1, T entails prod.G1.
-D10.G1.HS1.premises  prod.G1, prod.G2, prod.G3, prod.G5, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M30, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A17, dw.A19, dw.A21, dw.V20, dw.V28, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37, prod.A21, prod.V51, prod.M37, D29, D30
+D10.G1.HS1.premises  prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.M20, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M30, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A17, dw.A19, dw.A21, dw.V20, dw.V28, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37, prod.A21, prod.V51, prod.M37, D29, D30
 D10.G1.HS1.delta  Δ_dw; Δ_term
 D10.G1.HS1.verdict  UNPROVEN
 D10.G1.HS1.conformance  OPEN
@@ -91,7 +91,7 @@ D10.G1.HS1.derivation  3. SourceDeclares is Offers (prod.M15; Hosted(m) by prod.
 D10.G1.HS1.derivation  4. jarSource offers c through a declaring class k of a supplied JAR. Only dw.T4 sets RouterBuilt (D30), and its pre-state has JarsLoaded (dw.V23), so k has an instance h there. From prod.V47 only core.T2 adds an instance, and it binds h under every name k declares. No Step removes Bound, so dw.A10 gives Registered(s*,c,h) and Serves(m,c).
 D10.G1.HS1.derivation  5. Under HS1 (dw.A17), two remote declarations with one name are one source, but DuplicateRemote holds (dw.V28) and dw.A21 blocks the router. prod.M23 counts such a microlith as misconfigured, and line 6 applies to it.
 D10.G1.HS1.derivation  6. Countermodel to T ∪ Δ ⊢ φ: a supplied JAR whose class declares healthcheck. dw.A2 blocks the router, so AcceptsRequests fails, while the abort path of D29 gives Starts(m) and SourcesAvailable(m). core.A19 is idle there, so the case is not vacuous.
-D10.G1.HS1.derivation  7. T ⊬ ¬φ: a model of T in which no microlith starts satisfies φ. Verdict UNPROVEN, also under Δ. Cause: the Given of the AC behind prod.G1 does not exclude the misconfigurations of prod.G2, prod.G3 and prod.G5.
+D10.G1.HS1.derivation  7. T ⊬ ¬φ: a model of T in which no microlith starts satisfies φ. Verdict UNPROVEN, also under Δ. Cause: the Given of the AC behind prod.G1 does not exclude the misconfigurations of prod.G2, prod.G3, prod.G4 and prod.G5. prod.G4 now reaches a microlith whose supplied JARs contribute no capability, and it has SourcesAvailable(m) (prod.M14, prod.M20).
 D10.G1.HS1.derivation  8. Conformance: acc.O1, acc.O9 and acc.O12, read under prod.M7 with DwHosted from prod.V12 and prod.O10, show valid runs answering the healthcheck, a local capability and a delegation to a remote one without an error envelope. They agree with φ but give no Serves instance, which needs ServerStarted and Registered in one state, and no ∀ code-read Observation covers φ. OPEN.
 ```
 
@@ -100,7 +100,7 @@ D10.G1.HS1.derivation  8. Conformance: acc.O1, acc.O9 and acc.O12, read under pr
 ```text
 D10.G1.HS2  [FOL]  ∀m. SourcesAvailable(m) ∧ Starts(m) → (∀x,c. SourceDeclares(m,x,c) → Serves(m,c)) ∧ Serves(m,Healthcheck) ∧ AcceptsRequests(m)
 D10.G1.HS2.claim  Under HS2, T entails prod.G1.
-D10.G1.HS2.premises  prod.G1, prod.G2, prod.G3, prod.G5, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M31, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A18, dw.A19, dw.A21, dw.V20, dw.V28, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37, prod.A21, prod.V51, prod.M37, D29, D30
+D10.G1.HS2.premises  prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.M20, prod.M5, prod.M12, prod.M13, prod.M14, prod.M15, prod.M16, prod.M17, prod.M23, prod.M31, prod.V47, dw.A1, dw.A2, dw.A6, dw.A9, dw.A10, dw.A14, dw.A18, dw.A19, dw.A21, dw.V20, dw.V28, dw.V23, dw.V25, dw.T1, dw.T4, dw.T5, core.T2, core.A19, core.V37, prod.A21, prod.V51, prod.M37, D29, D30
 D10.G1.HS2.delta  Δ_dw; Δ_term
 D10.G1.HS2.verdict  UNPROVEN
 D10.G1.HS2.conformance  OPEN
@@ -112,7 +112,7 @@ D10.G1.HS2.derivation  3. SourceDeclares is Offers (prod.M15; Hosted(m) by prod.
 D10.G1.HS2.derivation  4. jarSource offers c through a declaring class k of a supplied JAR. Only dw.T4 sets RouterBuilt (D30), and its pre-state has JarsLoaded (dw.V23), so k has an instance h there. From prod.V47 only core.T2 adds an instance, and it binds h under every name k declares. No Step removes Bound, so dw.A10 gives Registered(s*,c,h) and Serves(m,c).
 D10.G1.HS2.derivation  5. Under HS2 (dw.A18), two remote declarations with one name are distinct sources. DuplicateAcrossSources holds and dw.A1 blocks the router; DuplicateRemote (dw.V28) and dw.A21 block it under either reading. Line 6 applies to such a microlith.
 D10.G1.HS2.derivation  6. Countermodel to T ∪ Δ ⊢ φ: a supplied JAR whose class declares healthcheck. dw.A2 blocks the router, so AcceptsRequests fails, while the abort path of D29 gives Starts(m) and SourcesAvailable(m). core.A19 is idle there, so the case is not vacuous.
-D10.G1.HS2.derivation  7. T ⊬ ¬φ: a model of T in which no microlith starts satisfies φ. Verdict UNPROVEN, also under Δ. Cause: the Given of the AC behind prod.G1 does not exclude the misconfigurations of prod.G2, prod.G3 and prod.G5.
+D10.G1.HS2.derivation  7. T ⊬ ¬φ: a model of T in which no microlith starts satisfies φ. Verdict UNPROVEN, also under Δ. Cause: the Given of the AC behind prod.G1 does not exclude the misconfigurations of prod.G2, prod.G3, prod.G4 and prod.G5. prod.G4 now reaches a microlith whose supplied JARs contribute no capability, and it has SourcesAvailable(m) (prod.M14, prod.M20).
 D10.G1.HS2.derivation  8. Conformance: acc.O1, acc.O9 and acc.O12, read under prod.M7 with DwHosted from prod.V12 and prod.O10, show valid runs answering the healthcheck, a local capability and a delegation to a remote one without an error envelope. They agree with φ but give no Serves instance, which needs ServerStarted and Registered in one state, and no ∀ code-read Observation covers φ. OPEN.
 ```
 
@@ -177,38 +177,38 @@ D10.G3.HS2.derivation  6. The proof is not vacuous: by D29, RegisterHealthcheck 
 ## D10.G4
 
 ```text
-D10.G4  [FOL]  ∀m. ¬(∃j. JarSupplied(m,j)) ∧ ¬(∃c. RemoteSupplied(m,c)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+D10.G4  [FOL]  ∀m. ¬(∃j,c. JarSupplied(m,j) ∧ JarContributes(m,j,c)) ∧ ¬(∃c. RemoteSupplied(m,c)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
 D10.G4.claim  T entails prod.G4.
-D10.G4.premises  prod.M5, prod.M13, prod.M17, prod.M18, prod.M19, prod.M20, prod.M21, prod.V47, dw.V21, dw.A3, dw.A14, dw.A19, dw.T1, dw.T5, prod.V51, prod.V52, prod.M37, prod.M38, spring.V16, spring.A16, spring.T1, spring.T5
-D10.G4.delta  Δ_dw
+D10.G4.premises  prod.M1, prod.M5, prod.M13, prod.M17, prod.M18, prod.M19, prod.M20, prod.M21, prod.M22, prod.M33, prod.V47, prod.A21, core.V33, core.V43, dw.V21, dw.A3, dw.A14, dw.A19, dw.A20, dw.T1, dw.T5, prod.V51, prod.V52, prod.M37, prod.M38, spring.V16, spring.A16, spring.A17, spring.T1, spring.T5, D27, D29
+D10.G4.delta  Δ_dw; Δ_term
 D10.G4.verdict  UNPROVEN
 D10.G4.conformance  OPEN
 D10.G4.delta_m  none; under Δ_M = {Starts(M_noCaps)}, acc.O5, read under prod.M7 with DwHosted(M_noCaps) from prod.V12 and prod.O22, gives Aborts and ¬AcceptsRequests at M_noCaps, and no Observation formula carries Exits
 D10.G4.evidence  acc.O5; BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests (realized by DropwizardBootstrapMicrolithAcceptanceTest); EventBobBundleTest#shouldAbortWhenBothSourcesAreNull, EventBobBundleTest#shouldAbortWhenBothSourcesAreEmpty, EventBobConfigTest#shouldAbortWhenBothSourcesAreNull, EventBobConfigTest#shouldAbortWhenBothSourcesAreEmpty
-D10.G4.derivation  1. prod.M20 and prod.M21 turn the antecedent into no SuppliedJar[m] and no SuppliedRemote[m], so ¬∃x. Supplied[m](x) (dw.V21).
-D10.G4.derivation  2. dw.A3 and dw.A14 under prod.M5 give ∀s. ¬ServerStarted[m](s), so ¬AcceptsRequests(m) (prod.M17).
-D10.G4.derivation  3. prod.M13 gives a Pre start (prod.V47) with a StepDw step. dw.T1 needs a supplied source, and every other disjunct of dw.A19 except dw.T5 needs Merged, RouterBuilt or ServerStarted, which prod.V47 excludes. The step is dw.T5, which sets AssemblyAborted, so Aborts(m) (prod.M18) follows without Δ_term.
-D10.G4.derivation  4. prod.M19 leaves Exits unbridged, so the Exits conjunct is unconstrained. Verdict UNPROVEN; the Aborts and ¬AcceptsRequests conjuncts are PROVEN UNDER ASSUMPTIONS with Δ_dw alone.
-D10.G4.derivation  5. Conformance: acc.O5 is one instance without Exits, and no ∀ code-read Observation covers every start without a source. OPEN.
-D10.G4.derivation  6. At a Spring-hosted m (prod.V51), prod.M38 gives a start state (prod.V52) whose only enabled disjunct of spring.A16 is spring.T5, since spring.T1 needs a source (spring.V16); so Aborts(m) holds there too. Δ_dw stays because AcceptsRequests is unbridged at a Spring-hosted m (prod.M37).
+D10.G4.derivation  1. prod.M20, prod.M21 and prod.M22 turn the antecedent into: no SuppliedRemote[m], and no class of a supplied JAR declares a name. Case A: no SuppliedJar[m] either, so ¬∃x. Supplied[m](x) (dw.V21). Case B: some SuppliedJar[m](j); its classes are all skipped (core.V33), so InvalidJars[m] holds (core.V43 under prod.M1).
+D10.G4.derivation  2. Case A: dw.A3 and dw.A14 under prod.M5 give ∀s. ¬ServerStarted[m](s), so ¬AcceptsRequests(m) (prod.M17). prod.M13 gives a Pre start (prod.V47); dw.T1 needs a supplied source, and every other disjunct of dw.A19 except dw.T5 needs Merged, RouterBuilt or ServerStarted. The step is dw.T5, so Aborts(m) (prod.M18) follows without Δ_term.
+D10.G4.derivation  3. Case B: dw.A20 and dw.A14 give ∀s. ¬RouterBuilt[m](s) ∧ ¬ServerStarted[m](s), so ¬AcceptsRequests(m). dw.T1 is enabled, so line 2 does not apply; Δ_term with prod.A21 reaches ServerStarted or AssemblyAborted, only AssemblyAborted remains, and Aborts(m) follows. The abort path of D29 under InvalidJars shows that Case B is not vacuous.
+D10.G4.derivation  4. prod.M19 leaves Exits unbridged, so a model of Case A or B with ¬Exits(m) fails φ. T ⊬ ¬φ: a model of T in which no microlith starts satisfies φ. Verdict UNPROVEN; the Aborts and ¬AcceptsRequests conjuncts are PROVEN UNDER ASSUMPTIONS, with Δ_dw alone in Case A and with Δ_term as well in Case B.
+D10.G4.derivation  5. At a Spring-hosted m (prod.V51), prod.M38 gives a start state (prod.V52). In Case A the only enabled disjunct of spring.A16 is spring.T5, since spring.T1 needs a source (spring.V16). In Case B spring.A17 under prod.M33 blocks the router, and Δ_term with D27 gives Aborts(m). Δ_dw stays because AcceptsRequests is unbridged at a Spring-hosted m (prod.M37).
+D10.G4.derivation  6. Conformance: acc.O5 is one Case A instance without Exits. No Observation gives a Case B run without a remote capability, and no ∀ code-read Observation covers φ. OPEN.
 ```
 
 ## D10.G5
 
 ```text
-D10.G5  [FOL]  ∀m,j. JarSupplied(m,j) ∧ ¬(∃c. JarContributes(m,j,c)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
+D10.G5  [FOL]  ∀m,j. JarSupplied(m,j) ∧ ¬(∃c. JarContributes(m,j,c)) ∧ ¬(∃i. JarContributesInterceptor(m,j,i)) ∧ Starts(m) → Aborts(m) ∧ Exits(m) ∧ ¬AcceptsRequests(m)
 D10.G5.claim  T entails prod.G5.
-D10.G5.premises  prod.M1, prod.M5, prod.M13, prod.M17, prod.M18, prod.M19, prod.M20, prod.M22, prod.V47, core.V33, core.V37, core.V43, core.A19, core.T7, dw.A14, dw.A19, dw.A20, dw.V23, dw.V25, dw.T1, dw.T5, prod.A21, prod.V51, prod.M33, prod.M37, prod.M38, spring.A17, D27, D29
+D10.G5.premises  prod.V56, prod.M1, prod.M5, prod.M13, prod.M17, prod.M18, prod.M19, prod.M20, prod.M22, prod.V47, core.V33, core.V37, core.V43, core.A19, core.T7, dw.A14, dw.A19, dw.A20, dw.V23, dw.V25, dw.T1, dw.T5, prod.A21, prod.V51, prod.M33, prod.M37, prod.M38, spring.A17, D27, D29
 D10.G5.delta  Δ_dw; Δ_term
 D10.G5.verdict  UNPROVEN
 D10.G5.conformance  OPEN
-D10.G5.delta_m  none; under Δ_M = {Starts(M_emptyJar)}, acc.O6, read under prod.M7 with DwHosted(M_emptyJar) from prod.V12 and prod.O22, is an instance of the Aborts and ¬AcceptsRequests conjuncts, and no Observation formula carries Exits
+D10.G5.delta_m  none; under Δ_M = {Starts(M_emptyJar), ¬∃j,i. JarContributesInterceptor(M_emptyJar,j,i)}, acc.O6, read under prod.M7 with DwHosted(M_emptyJar) from prod.V12 and prod.O22, is an instance of the Aborts and ¬AcceptsRequests conjuncts, and no Observation formula carries Exits
 D10.G5.evidence  acc.O6, brdw.O7, acc.O39, caps.O9, caps.O10, prod.M43, prod.M46; BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests (realized by DropwizardBootstrapMicrolithAcceptanceTest); EventBobBundleTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes, EventBobConfigTest#shouldAbortWhenJarContributesNoCapabilityEvenWithRemotes
-D10.G5.derivation  1. prod.M20 and prod.M22 give a supplied JAR j none of whose classes declares a name. Every class of j is skipped (core.V33), so InvalidJars[m] holds (core.V43 under prod.M1).
+D10.G5.derivation  1. prod.M20 and prod.M22 give a supplied JAR j none of whose classes declares a name. Every class of j is skipped (core.V33), so InvalidJars[m] holds (core.V43 under prod.M1). The conjunct on JarContributesInterceptor (prod.V56) is unbridged and unused.
 D10.G5.derivation  2. dw.A20 and dw.A14 under prod.M5 give ∀s. ¬RouterBuilt[m](s) ∧ ¬ServerStarted[m](s), so ¬AcceptsRequests(m) (prod.M17) follows with Δ_dw alone.
 D10.G5.derivation  3. prod.M13 gives a Pre start (prod.V47) whose StepDw step is a StepProd step (prod.A21), and Hosted(m) holds (prod.V51). Δ_term reaches ServerStarted or AssemblyAborted, line 2 leaves AssemblyAborted, and prod.M18 gives Aborts(m).
 D10.G5.derivation  4. The result is not vacuous: by D29, the abort path (dw.T1, core.T7, dw.T5) gives a model with Starts(m), and core.A19 is idle there.
-D10.G5.derivation  5. prod.M19 leaves Exits unbridged, so that model with ¬Exits(m) fails φ. T ⊬ ¬φ: a model of T in which no microlith starts satisfies φ. Verdict UNPROVEN; the Aborts and ¬AcceptsRequests conjuncts are PROVEN UNDER ASSUMPTIONS.
+D10.G5.derivation  5. prod.M19 leaves Exits unbridged, so that model with ¬Exits(m) and no JarContributesInterceptor fact fails φ. T ⊬ ¬φ: a model of T in which no microlith starts satisfies φ. Verdict UNPROVEN; the Aborts and ¬AcceptsRequests conjuncts are PROVEN UNDER ASSUMPTIONS.
 D10.G5.derivation  6. dw.A20 carries the abort that io.eventbob.core/docs/domain_spec.md §5 states for such a JAR. It excludes the former countermodel, which built the router because JarsLoaded holds vacuously (dw.V23).
 D10.G5.derivation  7. Conformance: acc.O6 shows the configuration of line 1 aborting without ServerStarted at M_emptyJar, consistent with lines 2–3. brdw.O7 (prod.M43), acc.O39, caps.O9 and caps.O10 (prod.M46) give that configuration from code. φ is universal and Exits has no Observation, so OPEN.
 D10.G5.derivation  8. At a Spring-hosted m, spring.A17 under prod.M33 blocks the router, and Δ_term with prod.M38 and D27 gives Aborts(m) as in line 3. Δ_dw stays because AcceptsRequests is unbridged at a Spring-hosted m (prod.M37).
@@ -235,17 +235,17 @@ D10.G6.derivation  5. acc.O18 shows only ServerStarted at M_stop. The clean exit
 ## D10.P1
 
 ```text
-D10.P1  [FOL]  ∀m. Starts(m) ∧ ((¬(∃j. JarSupplied(m,j)) ∧ ¬(∃c. RemoteSupplied(m,c))) ∨ (∃j. JarSupplied(m,j) ∧ ¬∃c. JarContributes(m,j,c)) ∨ DuplicateNames(m) ∨ (∃c. CannotLoadOrCreate(m,c))) → Aborts(m) ∧ ¬AcceptsRequests(m)
-D10.P1.claim  The Goals prod.G1–prod.G6 entail the Value clause prod.P1.
-D10.P1.premises  prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.G6, prod.V38, prod.P1
+D10.P1  [FOL]  ∀m. Starts(m) ∧ ((¬(∃j,c. JarSupplied(m,j) ∧ JarContributes(m,j,c)) ∧ ¬(∃c. RemoteSupplied(m,c))) ∨ (∃j. JarSupplied(m,j) ∧ ¬(∃c. JarContributes(m,j,c)) ∧ ¬(∃i. JarContributesInterceptor(m,j,i))) ∨ DuplicateNames(m) ∨ (∃c. CannotLoadOrCreate(m,c))) → Aborts(m) ∧ ¬AcceptsRequests(m)
+D10.P1.claim  The Goals prod.G1–prod.G7 of its business use case entail the Value clause prod.P1.
+D10.P1.premises  prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.G6, prod.G7, prod.V38, prod.V56, prod.P1
 D10.P1.delta  none
 D10.P1.verdict  UNPROVEN
 D10.P1.conformance  OPEN
 D10.P1.delta_m  none; under Δ_M = {Starts(M_dup), Starts(M_noCaps), Starts(M_emptyJar)}, acc.O4, acc.O5 and acc.O6, read under prod.M7 with DwHosted from prod.V12 and prod.O22, are instances of ψ (prod.M20–prod.M23), and none refutes it
 D10.P1.evidence  acc.O4, acc.O5, acc.O6; BootstrapMicrolithAcceptanceTest#duplicateCapability_abortsStartupWithoutAcceptingRequests, BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests, BootstrapMicrolithAcceptanceTest#capabilitiesJarContributesNoCapability_abortsStartupWithoutAcceptingRequests (realized by DropwizardBootstrapMicrolithAcceptanceTest)
-D10.P1.derivation  1. prod.G4, prod.G5 and prod.G2 give Aborts ∧ ¬AcceptsRequests for the no-source, empty-JAR and cannot-load-or-create disjuncts of ψ.
+D10.P1.derivation  1. prod.G4, prod.G5 and prod.G2 give Aborts ∧ ¬AcceptsRequests for the disjuncts of ψ with no capability-contributing JAR and no remote, with a JAR that contributes neither a capability nor an interceptor (prod.V56), and with a capability that cannot be loaded or created.
 D10.P1.derivation  2. No Goal mentions DuplicateNames (prod.V38). prod.G3 speaks of two distinct handler sources that declare one capability, and concludes Aborts only.
-D10.P1.derivation  3. Countermodel over the business signature: DuplicateNames(m), Starts(m), AcceptsRequests(m), ¬Aborts(m), one supplied JAR that contributes a capability, no SourceDeclares, ¬SourcesAvailable(m). Every Goal holds and ψ fails.
+D10.P1.derivation  3. Countermodel over the business signature: DuplicateNames(m), Starts(m), AcceptsRequests(m), ¬Aborts(m), one supplied JAR that contributes a capability and no interceptor, no SourceDeclares, ¬SourcesAvailable(m). Every Goal holds, prod.G7 vacuously, and ψ fails.
 D10.P1.derivation  4. ⋀G ⊬ ¬ψ: a structure in which every business atom is false satisfies every Goal and ψ. Verdict UNPROVEN.
 D10.P1.derivation  5. Cause: no Goal entails the duplicate-names clause of the Value. This is a Value/AC gap of the business use case.
 D10.P1.derivation  6. Conformance: ψ is universal, and no ∀ code-read Observation covers it. OPEN.
@@ -255,14 +255,14 @@ D10.P1.derivation  6. Conformance: ψ is universal, and no ∀ code-read Observa
 
 ```text
 D10.P2  [none]  no formula: "capabilities become available/unavailable without half-initialized state"
-D10.P2.claim  The Goals prod.G1–prod.G6 entail the Value clause prod.P2.
-D10.P2.premises  prod.P2, prod.W1, prod.V22, prod.V43, core.V1
+D10.P2.claim  The Goals prod.G1–prod.G7 of its business use case entail the Value clause prod.P2.
+D10.P2.premises  prod.P2, prod.W1, prod.V22, prod.V43, prod.V56, prod.V58, core.V1
 D10.P2.delta  none
 D10.P2.verdict  INEXPRESSIBLE
 D10.P2.conformance  N/A
 D10.P2.delta_m  none
 D10.P2.evidence  none
-D10.P2.derivation  1. The business signature (prod.V22–prod.V43) has no state or time, so no formula over it names an intermediate state.
+D10.P2.derivation  1. The business signature of these Goals (prod.V22–prod.V43, prod.V56, prod.V58) has no state or time, so no formula over it names an intermediate state.
 D10.P2.derivation  2. Without a formula, ⋀G ⊢ ψ cannot be posed. The pre-verdict is INEXPRESSIBLE, as prod.P2 records.
 D10.P2.derivation  3. The structure signature has states (core.V1), but no spec defines "half-initialized", so a structure reading would be UNSOURCED. Conformance N/A.
 ```
@@ -271,15 +271,15 @@ D10.P2.derivation  3. The structure signature has states (core.V1), but no spec 
 
 ```text
 D10.P3  [FOL]  ∀m,x. Stops(m) ∧ InFlightAtStop(m,x) → GivenGrace(m,x)
-D10.P3.claim  The Goals prod.G1–prod.G6 entail the Value clause prod.P3.
-D10.P3.premises  prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.G6, prod.P3, prod.M28, prod.V51, core.A18
+D10.P3.claim  The Goals prod.G1–prod.G7 of its business use case entail the Value clause prod.P3.
+D10.P3.premises  prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.G6, prod.G7, prod.P3, prod.M28, prod.V51, core.A18
 D10.P3.delta  none
 D10.P3.verdict  UNPROVEN
 D10.P3.conformance  OPEN
 D10.P3.delta_m  none; core.O9 admits ShutdownInterrupted in place of GraceElapsed, and no run observes an interrupted stop
 D10.P3.evidence  core.O9, acc.O19, acc.O38; ShutDownMicrolithAcceptanceTest#inFlightWork_completesWithinShutdownGracePeriod (realized by DropwizardShutDownMicrolithAcceptanceTest and SpringShutDownMicrolithAcceptanceTest)
 D10.P3.derivation  1. prod.G6 gives GivenGrace only for a microlith with Running(m) ∧ StopSignal(m). ψ needs it whenever Stops(m) ∧ InFlightAtStop(m,x).
-D10.P3.derivation  2. No Goal links Stops or InFlightAtStop to Running or StopSignal. Countermodel: Stops(m), InFlightAtStop(m,x), ¬GivenGrace(m,x) and no other atom true. Every Goal holds and ψ fails.
+D10.P3.derivation  2. No Goal links Stops or InFlightAtStop to Running or StopSignal. Countermodel: Stops(m), InFlightAtStop(m,x), ¬GivenGrace(m,x) and no other atom true. Every Goal holds, prod.G7 vacuously, and ψ fails.
 D10.P3.derivation  3. ⋀G ⊬ ¬ψ: a structure in which every business atom is false satisfies every Goal and ψ. Verdict UNPROVEN.
 D10.P3.derivation  4. Under the bridges, T ∪ Δ_host ⊢ ψ, because core.A18 and prod.M28 give GivenGrace for every execution of a hosted m (prod.V51). The gap lies between the Value and the ACs only.
 D10.P3.derivation  5. Conformance: as for the grace conjunct of prod.G6, core.O9 admits ShutdownInterrupted. OPEN.
@@ -359,7 +359,7 @@ D25.derivation  4. dw.V21 and spring.V16 have one formula, but Supplied is a pai
 ```text
 D27  [FOL]  ∀m. SpringHosted(m) → (Starts(m) ↔ ∃s,s'. StepSpring[m](s,s') ∧ FreshStart(m,s))
 D27.claim  Parity: a Spring-hosted microlith starts when a spring transition leaves a fresh state, as prod.M13 states for a Dropwizard-hosted one.
-D27.premises  prod.M38, prod.M13, prod.M5, prod.A21, prod.V47, prod.V52, dw.A14, prod.M15, prod.M18, prod.M19, prod.M29, prod.M37, prod.M39, prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.G6
+D27.premises  prod.M38, prod.M13, prod.M5, prod.A21, prod.V47, prod.V52, dw.A14, prod.M15, prod.M18, prod.M19, prod.M29, prod.M37, prod.M39, prod.G1, prod.G2, prod.G3, prod.G4, prod.G5, prod.G6, prod.G7, prod.V56, prod.V58
 D27.delta  none
 D27.verdict  PROVEN
 D27.conformance  CONFIRMED UNDER Δ_M
@@ -371,7 +371,8 @@ D27.derivation  3. prod.M38 adds no constraint on structure symbols: at a microl
 D27.derivation  4. Conformance: no Observation states dw.A14 or excludes a microlith with both hosts. Under Δ_M only line 1 applies, and φ, translated through prod.V47, prod.V52 and prod.M38, is valid. CONFIRMED UNDER Δ_M.
 D27.derivation  5. Goals at a Spring-hosted m: prod.M38 bridges Starts and prod.M39 bridges SourcesAvailable. Every symbol of prod.G3 is now bridged there, with prod.M15 and prod.M18.
 D27.derivation  6. prod.G4 and prod.G5 keep Exits (prod.M19) and AcceptsRequests (prod.M37) unbridged, and prod.G2 also CannotLoadOrCreate (prod.M29). prod.G1 keeps Serves and AcceptsRequests, and prod.G6 keeps Running (prod.M37).
-D27.derivation  7. prod.M38 names no outcome, and no bridge states that startup terminates. Deriving Aborts(m) at a Spring-hosted m needs Δ_term, whose Spring clause has RouterBuilt in place of ServerStarted.
+D27.derivation  7. prod.G5 and prod.G7 also use JarContributesInterceptor (prod.V56), and prod.G7 uses AbortsForNoCapability (prod.V58); no bridge names either at any host.
+D27.derivation  8. prod.M38 names no outcome, and no bridge states that startup terminates. Deriving Aborts(m) at a Spring-hosted m needs Δ_term, whose Spring clause has RouterBuilt in place of ServerStarted.
 ```
 
 ## D29

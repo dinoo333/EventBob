@@ -14,7 +14,9 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
 
 - **Virtual-thread executor**: `EventBob` creates `Executors.newVirtualThreadPerTaskExecutor()` at construction time.
   All handler invocations run on virtual threads, providing high concurrency without explicit pool tuning. Errors are
-  caught via `CompletableFuture.exceptionally()` and converted to error events.
+  caught via `CompletableFuture.exceptionally()` and converted to error events. "TODO: interceptors run inside this
+  conversion, so they see a capability's failure as thrown, and a failure an interceptor throws reaches the same
+  conversion as a capability's failure."
 
 - **Blocking close with interrupt preservation**: `EventBob.close()` calls `shutdown()` then
   `awaitTermination(30, TimeUnit.SECONDS)`. `InterruptedException` restores the interrupt flag via
@@ -25,20 +27,28 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
   that wraps the async `send(Event, BiFunction)`. Each of the three checked exception types (`InterruptedException`,
   `ExecutionException`, `TimeoutException`) is handled distinctly: interrupt restores the flag, execution exception
   unwraps the cause to avoid double-wrapping, timeout carries a timeout-specific message. No catch-all `Exception` block
-  is used.
+  is used. "TODO: through the router, a failure of the called capability, intercepted or not, applies the error
+  callback and returns the error event, because `processEvent` converts it in `exceptionally()`; a handling failure is
+  raised on timeout or interruption, not on that failure. The `@throws` javadoc of this method overstates the router
+  path and must be corrected when the interceptor slice lands.
+  `DispatcherTest#sendWithTimeoutHandlesEventHandlingExceptionFromHandler` and
+  `#sendWithTimeoutUnwrapsCauseFromExecutionException` use stub dispatchers and do not exercise the router path."
 
 - **Two-phase, all-or-nothing JAR loading**: `JarHandlerLoader.loadHandlers()` first scans every JAR, loads and checks
   every capability class, and rejects duplicate capability names across all JARs. Only then does it create the
   capabilities, so no constructor runs before every check has passed. A class that declares several capabilities is
   created once, and every name it declares maps to that instance. On any failure the loader closes the class loaders it
-  opened and rethrows.
+  opened and rethrows. "TODO: aspects select interceptors per registered capability name, not per instance, because
+  different aspects may match different names of one class; each name gets its own interceptors around the shared
+  instance."
 
 - **Per-JAR child-first class loader**: `CapabilitiesJarClassLoader` (package-private, parallel-capable) extends
   `URLClassLoader` with `EventHandler.class.getClassLoader()` as parent. `loadClass` resolves `io.eventbob.core.*` from
   the parent, JDK classes from the platform class loader, and every other class from the JAR first, then from the
   parent. `getResource` and `getResources` also search the JAR first, overriding the JDK's parent-first default. The
   loaders stay open until `JarHandlerLoader.close()`, so a capability can load classes and read resources from its JAR
-  while it handles events.
+  while it handles events. "TODO: a JAR's interceptor classes load in the same `CapabilitiesJarClassLoader` as its
+  capability classes, and the interceptor contract they implement must resolve from the host, as `EventHandler` does."
 
 - **Class-file scan instead of class loading**: `JarHandlerLoader` opens each JAR as a multi-release-aware `JarFile`
   (`Runtime.version()`) and iterates `versionedStream()`, so it reads the class files the class loader defines. Each
@@ -52,7 +62,14 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
   loader around `handle()`. Dynamic lookups such as `ServiceLoader` thus follow the JAR-first rule. The dispatcher passed
   to the capability is wrapped in `ContextClassLoaderDispatcher`, which restores the caller's context class loader while
   it submits an event, so a handler reached by dispatch does not inherit the JAR's class loader. `EventBob` routes by
-  capability name and never inspects these package-private wrappers.
+  capability name and never inspects these package-private wrappers. "TODO: each interceptor runs with its own JAR's
+  class loader as the thread context class loader, and the capability it wraps keeps its own JAR's, so dynamic lookups
+  follow the JAR whose code runs. Calling the next interceptor or the capability restores the context class loader the
+  invocation started with. `ContextClassLoaderEventHandler` captures the caller's context class loader when `handle()`
+  starts, and `ContextClassLoaderDispatcher` restores it while the capability dispatches; without that restore, a
+  handler dispatched from the capability inherits the interceptor's JAR class loader. `EventBob.processEvent` also
+  runs remote adapters and cannot tell them from hosted capabilities, so interceptors cannot be applied there without
+  breaking location transparency."
 
 - **Route-keyed extension point with a dedicated key record**: `EventBuilder` keys its per-route
   callback lists with a private `RouteKey(String source, String target)` record rather than a
@@ -113,7 +130,10 @@ loaded capability class and its capabilities JAR. JUL is part of the JDK, so cor
 - The "contributes no capability" check runs per JAR in `scanAndLoad`, right after the class-file scan and before that
   JAR's class loader is created. It counts capability-declaring class files, not loaded handlers, so it never depends
   on another JAR. An empty path list still returns an empty map: requiring at least one capability source is a host
-  rule, checked by each host before it loads anything.
+  rule, checked by each host before it loads anything. "TODO: the per-JAR check counts interceptor-declaring class
+  files with capability-declaring ones, so a JAR that contributes only interceptors passes it and only a JAR that
+  contributes neither aborts. A non-empty path list may then yield no capability, so the host rule needs the
+  capabilities the JARs contributed, not only the supplied paths."
 - A class whose class file carries `Capability` or `Capabilities` but whose reflection finds no `Capability` aborts
   loading. This guards annotation identity and rejects `@Capabilities({})`.
 - Only `io.eventbob.core.*` must resolve from the host. A capabilities JAR that carries its own copy of core still
