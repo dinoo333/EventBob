@@ -5,8 +5,10 @@
 ```text
 lower.I1  artifactId = io.eventbob.example.lower
 lower.I1.origin  io.eventbob.example/io.eventbob.example.lower/pom.xml <artifactId>
+
 lower.I2  packaging = jar
 lower.I2.origin  io.eventbob.example/io.eventbob.example.lower/pom.xml (no <packaging>: the Maven default)
+
 lower.I3  kind = capabilities JAR
 lower.I3.origin  docs/architecture.md §3 "Layer: Capabilities JARs"
 ```
@@ -24,6 +26,7 @@ lower.U1.origin  io.eventbob.example/io.eventbob.example.lower/pom.xml <dependen
 lower.V1  const nLower : Name
 lower.V1.gloss  the capability name lower, a code literal of this module
 lower.V1.origin  io.eventbob.example/io.eventbob.example.lower/src/main/java/io/eventbob/example/lower/LowerHandler.java "Handler that provides lowercase transformation capability"
+
 lower.V2  const cLower : Class
 lower.V2.gloss  the handler class LowerHandler
 lower.V2.origin  io.eventbob.example/io.eventbob.example.lower/src/main/java/io/eventbob/example/lower/LowerHandler.java "public class LowerHandler implements EventHandler"
@@ -39,6 +42,7 @@ lower.A0  none: lower has no spec document; its only axiom is the transition-clo
 
 ```text
 lower.T0  none: lower defines no Transformation
+
 lower.A1  [FOL][closed-world]  ∀s,s'. StepLower(s,s') ↔ ⊥
 lower.A1.gloss  StepLower, the transition relation of lower, is empty; the lower handler runs inside the core Steps of the microlith that hosts it (core.A25).
 lower.A1.origin  method: transition closure of a module without a use case of its own (lower.T0); io.eventbob.example/io.eventbob.example.lower/pom.xml "Example service implementing toLowerCase capability"
@@ -46,7 +50,7 @@ lower.A1.origin  method: transition closure of a module without a use case of it
 
 ## 5. Observations
 
-[ground] fixes its states as constants; it may quantify over any sort except State. [∀ code-read] starts with ∀. A subject <Class>#<Class> names the class declaration: its annotations, its header and its members.
+[ground] fixes its states as constants, such as s0, or binds them by ∃ inside a run fact M_k ⊨ φ; it never binds a state by ∀, and it uses ∃ only inside a run fact. [∀ code-read] starts with ∀. A subject <Class>#<Class> names the class declaration: its annotations, its header and its members.
 
 ```text
 lower.O1  [ground]  Declares(cLower,nLower)
@@ -55,6 +59,7 @@ lower.O1.file  io.eventbob.example/io.eventbob.example.lower/src/main/java/io/ev
 lower.O1.token  @Capability("lower")
 lower.O1.check  code-read
 lower.O1.gloss  LowerHandler carries one capability declaration, lower.
+
 lower.O2  [∀ code-read]  ∀n. Declares(cLower,n) → n = nLower
 lower.O2.subject  io.eventbob.example.lower.LowerHandler#LowerHandler
 lower.O2.file  io.eventbob.example/io.eventbob.example.lower/src/main/java/io/eventbob/example/lower/LowerHandler.java

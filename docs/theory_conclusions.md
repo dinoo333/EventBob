@@ -5,8 +5,8 @@ theory without Goals and without Observations. Obs is the set of all Observation
 
 - Verdict (about T): PROVEN (T ⊢ φ), DISPROVEN (T ⊢ ¬φ), UNPROVEN (neither), PROVEN UNDER ASSUMPTIONS (T ∪ Δ ⊢ φ),
   CONTRADICTED (T ⊢ ⊥). The pre-verdicts are INEXPRESSIBLE (the logic cannot state φ) and UNSOURCED (no spec defines its symbols).
-- Conformance (about Obs only): CONFIRMED (Obs ⊢ φ), REFUTED (Obs ∪ {φ} ⊢ ⊥, minimal `.core`), OPEN, CONFIRMED UNDER Δ_M,
-  N/A (φ out of signature).
+- Conformance (about Obs only): CONFIRMED (Obs ⊢ φ), REFUTED (Obs ∪ {φ} ⊢ ⊥, minimal `.core`), OPEN, CONFIRMED UNDER Δ_M
+  (Obs ∪ Δ_M ⊢ φ, Δ_M in `.delta_m`), N/A (φ out of signature).
 - Observations are translated into the signature of φ through definitions and Mappings only, in .derivation; no
   premise other than φ and Observations enters .core.
 - core and dw Observations carry over to every Dropwizard-hosted microlith for the symbols prod.M1 and prod.M4 image.
