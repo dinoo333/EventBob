@@ -86,7 +86,7 @@ statement.
 | `pred P ⊆ A` | "P is a yes/no fact about an A" | `boolean p(A a)` | `prod.V27  pred Starts ⊆ Microlith` |
 | `func f : A → B` | "f gives a B for each A" | `B f(A a)` that always returns | `core.V8  func classOf : Handler → Class` |
 | `func f : A × B → C` | "f gives a C for each A and B" | `C f(A a, B b)` | `prod.V95  func reaching : Microlith × Invocation × Interceptor → Result` |
-| `def …` | "this name means, by definition, …" | a helper method | `core.V33  def ∀c. Skipped(c) ↔ ¬∃n. Declares(c,n)` |
+| `def …` | "this name means, by definition, …" | a helper method | `core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x))` |
 
 A `func` gives exactly one result for each input. A `def` adds no new fact: it names a longer formula.
 
@@ -190,10 +190,11 @@ Made up: `∀o. Late(o) ↔ Shipped(o) ∧ ¬OnTime(o)` reads "an order is late 
 Real:
 
 ```text
-core.V33  def ∀c. Skipped(c) ↔ ¬∃n. Declares(c,n)
+core.V33  def ∀c. Skipped(c) ↔ ¬(∃n. Declares(c,n)) ∧ ¬(∃x. DeclaresIName(c,x))
 ```
 
-Read: "A class c is skipped exactly when there is no name n that c declares."
+Read: "A class c is skipped exactly when there is no capability name n that c declares and no interceptor name x that c
+declares."
 
 **Misreading.** `↔` is stronger than `→`. `A ↔ B` says both `A → B` and `B → A`.
 
@@ -558,22 +559,26 @@ remote capability, and starts, then it aborts, exits and does not accept request
 
 ```text
 D10.G4.conformance  OPEN
-D10.G4.delta_m  none; under Δ_M = {Starts(M_noCaps)}, acc.O5, read under prod.M7 with DwHosted(M_noCaps) from prod.V12 and prod.O22, gives Aborts and ¬AcceptsRequests at M_noCaps, and no Observation formula carries Exits
-D10.G4.evidence  acc.O5; BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests (realized by DropwizardBootstrapMicrolithAcceptanceTest); EventBobBundleTest#shouldAbortWhenBothSourcesAreNull, EventBobBundleTest#shouldAbortWhenBothSourcesAreEmpty, EventBobConfigTest#shouldAbortWhenBothSourcesAreNull, EventBobConfigTest#shouldAbortWhenBothSourcesAreEmpty
+D10.G4.delta_m  none; under Δ_M = {Starts(M_noCaps), Starts(M_intOnly)}, acc.O5 and acc.O41, read under prod.M7 with DwHosted from prod.V12 and prod.O22, give Aborts and ¬AcceptsRequests at M_noCaps (Case A) and at M_intOnly (Case B), and no Observation formula carries Exits
+D10.G4.evidence  acc.O5, acc.O41, brdw.O8, acc.O39, caps.O11, caps.O12, caps.O13, dw.O13, spring.O14, prod.M43, prod.M46; BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests, BootstrapMicrolithAcceptanceTest#onlyInterceptorJars_abortsStartupWithoutAcceptingRequests (realized by DropwizardBootstrapMicrolithAcceptanceTest); EventBobBundleTest#shouldAbortWhenBothSourcesAreNull, EventBobBundleTest#shouldAbortWhenBothSourcesAreEmpty, EventBobBundleTest#shouldThrowWhenOnlyInterceptorJarsAndNoRemote, EventBobConfigTest#shouldAbortWhenBothSourcesAreNull, EventBobConfigTest#shouldAbortWhenBothSourcesAreEmpty, EventBobConfigTest#shouldThrowWhenOnlyInterceptorJarsAndNoRemote
 ```
 
 The chain, step by step:
 
 1. The test `BootstrapMicrolithAcceptanceTest#noCapabilitiesSupplied_abortsStartupWithoutAcceptingRequests` runs the
    broken application with no capabilities. `acc.O5` records what it observes (5.2).
-2. `prod.M7` maps `M_noCaps` to a Microlith constant hosted by the module `mAccBrokenDw`.
-3. `prod.O22` observes `Dep(mAccBrokenDw,mDw)`. With `prod.V12`, this makes `M_noCaps` Dropwizard-hosted.
-4. The `.delta_m` value is "none": no assumption makes the conformance hold. It records that under
-   Δ_M = {Starts(M_noCaps)}, `acc.O5` shows two of the three outcomes at `M_noCaps`: Aborts and ¬AcceptsRequests.
-5. No Observation formula carries Exits.
-6. `D10.G4.derivation` line 6 concludes: one instance, and no Observation covers every case. Conformance OPEN.
+2. The test `BootstrapMicrolithAcceptanceTest#onlyInterceptorJars_abortsStartupWithoutAcceptingRequests` runs it with
+   a JAR that holds only interceptors. `acc.O41` records what it observes.
+3. `prod.M7` maps `M_noCaps` and `M_intOnly` to Microlith constants hosted by the module `mAccBrokenDw`.
+4. `prod.O22` observes `Dep(mAccBrokenDw,mDw)`. With `prod.V12`, this makes both microliths Dropwizard-hosted.
+5. The `.delta_m` value is "none": no assumption makes the conformance hold. It records that under
+   Δ_M = {Starts(M_noCaps), Starts(M_intOnly)}, `acc.O5` and `acc.O41` show two of the three outcomes, Aborts and
+   ¬AcceptsRequests: at `M_noCaps`, where no JAR is supplied (Case A), and at `M_intOnly`, where a JAR is supplied
+   (Case B).
+6. `D10.G4.derivation` line 7 concludes: no Observation carries Exits, so conformance OPEN.
 
-One run shows the Goal's outcomes once. The Goal speaks about every microlith, so one run cannot confirm it.
+Each run shows the Goal's outcomes once, without Exits. The Goal speaks about every microlith, so runs alone cannot
+confirm it.
 
 ### 5.5 The verdicts in plain words
 
@@ -592,7 +597,7 @@ The header of `docs/theory_conclusions.md` defines each value. The tables list t
 | CONFIRMED | `Obs ⊢ φ` | The Observations prove the claim. | `D20`, through the code-read Observation `spring.O10` |
 | CONFIRMED UNDER Δ_M | `Obs ∪ Δ_M ⊢ φ` | The Observations, together with the assumptions Δ_M stated in `.delta_m`, prove the claim. | `D27` (Δ_M: no microlith has both hosts) |
 | REFUTED | `Obs ∪ {φ} ⊢ ⊥` | The Observations contradict the claim. | `D4`, with `.core  φ, core.O1` |
-| OPEN | none | Neither confirmed nor refuted. | `D10.G4` |
+| OPEN | none | Neither CONFIRMED, CONFIRMED UNDER Δ_M nor REFUTED. | `D10.G4` |
 | N/A | none | The claim is outside the Observations' vocabulary. | `D10.P2` |
 
 `D20` claims: an aborted Spring-hosted startup with no supplied source also closes the capabilities JAR loader. `D4`
@@ -734,12 +739,15 @@ Each example gives the formula verbatim, a word-by-word reading, a plain sentenc
 ### 10.1 Axiom: core.A1
 
 ```text
-core.A1  [FOL]  ∀s,n,h. Bound(s,n,h) → ¬Skipped(classOf(h))
+core.A1  [FOL]  ∀s,n,h. Bound(s,n,h) → ∃n2. Declares(classOf(h),n2)
 ```
 
-- Word by word: for every state s, name n and handler h: if in s, n is bound to h, then the class of h is not skipped.
-- `Skipped` is defined by `core.V33` (4.6): a class is skipped when it declares no capability name.
-- Sentence: the loader binds a name only to a handler whose class declares a capability.
+- Word by word: for every state s, name n and handler h: if in s, n is bound to h, then there is a name n2 that the
+  class of h declares.
+- `Declares(c,n2)` reads "class c carries a capability declaration naming n2" (`core.V11`). The `∃n2` asks for at
+  least one such name; it need not be n.
+- Sentence: the loader binds a name only to a handler whose class declares a capability. A class that declares only an
+  interceptor name has no such n2, so its instances are never bound (`core.A1.gloss`).
 - Code: `JarHandlerLoader` registers only classes annotated with `@Capability`.
 
 ### 10.2 Definition with "no earlier": prod.V70
