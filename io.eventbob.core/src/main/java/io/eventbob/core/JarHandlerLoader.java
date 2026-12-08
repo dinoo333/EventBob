@@ -72,6 +72,7 @@ final class JarHandlerLoader implements HandlerLoader {
   private final AspectsConfiguration aspects;
   private final Map<String, EventHandler> builtInCapabilities;
   private final List<CapabilitiesJarClassLoader> classLoaders = new ArrayList<>();
+  private final RecordedRun run = RecordedRun.bound();
 
   /**
    * Creates a loader for the given JARs, aspects and built-in capabilities.
@@ -85,6 +86,14 @@ final class JarHandlerLoader implements HandlerLoader {
     this.jarPaths = List.copyOf(jarPaths);
     this.aspects = Objects.requireNonNull(aspects, "aspects");
     this.builtInCapabilities = Map.copyOf(builtInCapabilities);
+    run.loader(this.jarPaths, this.aspects, this.builtInCapabilities);
+  }
+
+  /**
+   * Returns the recorded run captured at construction; the no-op run when none was bound.
+   */
+  RecordedRun recordedRun() {
+    return run;
   }
 
   @Override
@@ -92,11 +101,13 @@ final class JarHandlerLoader implements HandlerLoader {
     List<CapabilitiesJarClassLoader> opened = new ArrayList<>();
     try {
       LoadedClasses loaded = scanAndLoad(opened);
+      run.scanReturned();
       Map<String, EventHandler> handlers = create(loaded);
       classLoaders.addAll(opened);
       return handlers;
     } catch (Throwable failure) {
       closeAll(opened, failure);
+      run.abortStartup(opened, failure);
       throw failure;
     }
   }
@@ -120,6 +131,7 @@ final class JarHandlerLoader implements HandlerLoader {
         }
       }
     }
+    run.loaderClosed(classLoaders);
     if (failure != null) {
       throw failure;
     }
@@ -157,8 +169,10 @@ final class JarHandlerLoader implements HandlerLoader {
       CapabilitiesJarClassLoader classLoader = new CapabilitiesJarClassLoader(
           jarPath.toUri().toURL(), EventHandler.class.getClassLoader());
       opened.add(classLoader);
+      run.createdFor(classLoader, jarPath);
       for (String className : scanned.capabilityClassNames()) {
         CapabilityClass capabilityClass = load(jarPath, classLoader, className);
+        run.discovered(jarPath, capabilityClass.handlerClass());
         for (DiscoveredHandler declaration : capabilityClass.declarations()) {
           if (builtInCapabilities.containsKey(declaration.capability())) {
             throw new IllegalStateException("Duplicate capability: " + declaration.capability()
@@ -174,6 +188,7 @@ final class JarHandlerLoader implements HandlerLoader {
       }
       for (String className : scanned.interceptorClassNames()) {
         InterceptorClass interceptorClass = loadInterceptor(jarPath, classLoader, className);
+        run.discovered(jarPath, interceptorClass.interceptorClass());
         Path previousJar = jarByInterceptorName.putIfAbsent(interceptorClass.name(), jarPath);
         if (previousJar != null) {
           throw new IllegalStateException("Duplicate interceptor name: " + interceptorClass.name()
@@ -181,6 +196,7 @@ final class JarHandlerLoader implements HandlerLoader {
         }
         interceptorClasses.add(interceptorClass);
       }
+      run.scanJarForHandlers(jarPath, classLoader);
     }
     aspects.requireKnownInterceptorNames(jarByInterceptorName.keySet());
     Set<String> listed = aspects.listedInterceptorNames();
@@ -201,7 +217,10 @@ final class JarHandlerLoader implements HandlerLoader {
   private Map<String, EventHandler> create(LoadedClasses loaded) {
     Map<String, InterceptedCapability.AppliedInterceptor> interceptors = new HashMap<>();
     for (InterceptorClass interceptorClass : loaded.interceptorClasses()) {
-      interceptors.put(interceptorClass.name(), interceptorClass.create());
+      InterceptedCapability.AppliedInterceptor applied = interceptorClass.create();
+      interceptors.put(interceptorClass.name(), applied);
+      run.instantiateHandler(interceptorClass.interceptorClass(), applied.interceptor(),
+          List.of());
       logger.log(Level.INFO, "Loaded interceptor " + interceptorClass.name() + " ("
           + interceptorClass.interceptorClass().getName() + ") from " + interceptorClass.jarPath());
     }
@@ -216,6 +235,7 @@ final class JarHandlerLoader implements HandlerLoader {
             intercept(declaration.capability(), handler, interceptors));
         capabilities.add(declaration.capability());
       }
+      run.instantiateHandler(capabilityClass.handlerClass(), handler, capabilities);
       logger.log(Level.INFO, "Loaded capabilities " + capabilities + " ("
           + capabilityClass.handlerClass().getName() + ") from " + capabilityClass.jarPath());
     }
