@@ -1,0 +1,13 @@
+diff --git a/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java b/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+index a0365ac..577c3a0 100644
+--- a/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
++++ b/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+@@ -175,7 +175,7 @@ final class JarHandlerLoader implements HandlerLoader {
+       for (String className : scanned.interceptorClassNames()) {
+         InterceptorClass interceptorClass = loadInterceptor(jarPath, classLoader, className);
+         Path previousJar = jarByInterceptorName.putIfAbsent(interceptorClass.name(), jarPath);
+-        if (previousJar != null) {
++        if (previousJar != null && !previousJar.equals(jarPath)) {
+           throw new IllegalStateException("Duplicate interceptor name: " + interceptorClass.name()
+               + " (" + previousJar + ", " + jarPath + ")");
+         }

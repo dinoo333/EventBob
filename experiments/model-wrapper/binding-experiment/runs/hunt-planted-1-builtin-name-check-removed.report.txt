@@ -1,0 +1,70 @@
+unit tests: 164 run, 1 failures, 0 errors
+Tests run: 52, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 1.370 s <<< FAILURE! -- in io.eventbob.core.JarHandlerLoaderTest
+io.eventbob.core.JarHandlerLoaderTest.loadHandlers_withJarClaimingBuiltInName_throws <<< FAILURE!
+trace: 59 worlds, 0 facts dropped outside a world, 0 probe failures
+bound symbols: BuiltIn, InJar, Declares, DeclaresIName, MarkedNameless, Instantiated, classOf, CreatedFor
+bound symbols never true in any world: none
+verdicts: 2 VIOLATED, 7 HELD, 0 NOT EXERCISED, 45 NOT BOUND
+
+core.A4   VIOLATED       in 2 of 59 worlds; first: ModelHuntTest#sameJarOfACreatableClassListedTwice
+                         s=5  l1=CapabilitiesJarClassLoader#2  j=twice.jar  l2=CapabilitiesJarClassLoader#3
+                         CreatedFor at io.eventbob.core.CapabilitiesJarClassLoader.<init>:43
+core.A5   HELD           premise true in 49 of 59 worlds
+core.A7   HELD           premise true in 2 of 59 worlds
+core.A9   HELD           premise true in 15 of 59 worlds
+core.A10  HELD           premise true in 1 of 59 worlds
+core.A11  HELD           premise true in 25 of 59 worlds
+core.A28  HELD           premise true in 19 of 59 worlds
+core.A44  HELD           premise true in 3 of 59 worlds
+core.A45  VIOLATED       in 1 of 59 worlds; first: ModelHuntTest#creatableClassClaimsBuiltInName
+                         c=hunt1.Claims@claims.jar  j=claims.jar  n=healthcheck  b=ModelHuntTest$$Lambda/0x00007fff0122b130#4  s=5  h=Claims#6
+                         InJar at io.eventbob.core.JarHandlerLoader.annotationDescriptors
+                         Declares at io.eventbob.core.DiscoveredHandler.<init>:36
+                         BuiltIn at io.eventbob.core.JarHandlerLoader.<init>:88
+                         Instantiated at io.eventbob.core.JarHandlerLoader.instantiate:434
+
+core.A1   NOT BOUND      Bound
+core.A2   NOT BOUND      Discovered
+core.A3   NOT BOUND      Discovered, Sees
+core.A6   NOT BOUND      Discovered
+core.A8   NOT BOUND      Loadable
+core.A12  NOT BOUND      Bound
+core.A13  NOT BOUND      Closed, Registered, RouterClosed
+core.A14  NOT BOUND      Routes
+core.A15  NOT BOUND      Fails, Registered, target
+core.A16  NOT BOUND      CallbackReturns, Registered, Routes, target
+core.A17  NOT BOUND      CallbackReturns, ErrorEnvelope, Fails, Routes
+core.A18  NOT BOUND      GraceElapsed, InFlight, RouterClosed
+core.A19  NOT BOUND      LoaderClosed, Registered, RouterClosed
+core.A20  NOT BOUND      DependsOn, InCore, InJdk
+core.A21  NOT BOUND      InLoadingLayer, Public
+core.A22  NOT BOUND      InCore, Sees
+core.A23  NOT BOUND      Sees
+core.A24  NOT BOUND      CallbackReturns, CallbackThrows
+core.A25  NOT BOUND      AbortStartup, InstantiateHandler, ProduceErrorEnvelope, RouteEvent.begin, RouteEvent.end, ScanJarForHandlers, ShutdownMicrolith, Step
+core.A26  NOT BOUND      Routes
+core.A27  NOT BOUND      CallbackReturns, Fails, Registered, Routes, target
+core.A29  NOT BOUND      AspectAt, ListedBefore, Lists
+core.A30  NOT BOUND      AspectAt, Matches, Selected
+core.A31  NOT BOUND      BadEntry, BadPattern, CreatedFrom, CreationFails, ListsTwice
+core.A32  NOT BOUND      BadEntry, BadPattern, ListsTwice
+core.A33  NOT BOUND      InInterceptionLayer, Public
+core.A34  NOT BOUND      Intercepts, cap
+core.A35  NOT BOUND      Acts, PassesOn, cap, ev, size
+core.A36  NOT BOUND      Acts, PassesOn, cap, ev, size
+core.A37  NOT BOUND      Leaves, NextGives, PassesOn
+core.A38  NOT BOUND      Acts, Leaves, ev
+core.A39  NOT BOUND      CallerGets, Leaves
+core.A40  NOT BOUND      ActsAgain, IsFailure, Misuse, NextGives, cap, size
+core.A41  NOT BOUND      RunsWith, cap, iloader, size
+core.A42  NOT BOUND      RunsWith, StartsWith, cap, size
+core.A43  NOT BOUND      FinishesWith, StartsWith, cap, size
+core.A46  NOT BOUND      Lists
+core.A47  NOT BOUND      Bound, ImplementsHandler, InterceptedAs, Intercepts, Lists, Loadable, size
+core.A48  NOT BOUND      InterceptedAs, ListedBefore, Lists, Selected, StepIs, size
+core.A49  NOT BOUND      IsFailure, ret
+core.A50  NOT BOUND      CallerGets, Fails, Intercepts, IsFailure, Registered, RouterClosed, Routes, cap, ev, ret, target
+core.A51  NOT BOUND      Discovered, ImplementsHandler, Lists, Loadable, Warned
+core.A52  NOT BOUND      Loadable
+core.A53  NOT BOUND      Loadable
+core.A54  NOT BOUND      Closed, InterceptedAs, Registered, RouterClosed, StepIs

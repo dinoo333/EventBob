@@ -1,0 +1,35 @@
+statements: 231  (A 54, I 3, M 1, O 31, S 2, T 7, U 1, V 95, X 37)
+formulas parsed and printed back identical to the source: 126 of 129
+kept as text (not a formula of the grammar): core.V37 [cannot read at: ̄. P(s,x̄) ↔ P(s',x̄), fo], core.O5 [cannot read at: ^M = io.eventbob.core.Eve], core.O6 [cannot read at: ^M = this::processEvent o]
+variables with no inferred sort: none
+sort conflicts: none
+variable names used with more than one sort: 9 of 53 names
+  d: AspectsDecl, Class
+  k: Jar, ℕ
+  l: ClassLoader, CtxLoader
+  l1: ClassLoader, CtxLoader
+  l2: ClassLoader, CtxLoader
+  r: Event, Result
+  r1: Event, Result
+  r2: Event, Result
+  x: Event, Handler, IName, Result
+observations whose formula is the text of an axiom: 14 of 31
+  core.O10 restates core.atMostOneInterceptorNamePerClass
+  core.O11 restates core.firstMatchingAspectIsSelected
+  core.O13 restates core.aspectsConfigurationCreatedIffNoAspectIsFaulty
+  core.O14 restates core.badPatternOrRepeatedNameIsFaulty
+  core.O15 restates core.listedOrderIsAStrictTotalOrder
+  core.O18 restates core.noStepIsCalledTwice
+  core.O20 restates core.contextLoaderIsRestored
+  core.O21 restates core.interceptionLayerIsNotPublic
+  core.O23 restates core.duplicateInterceptorNameBlocksInstantiation
+  core.O24 restates core.builtInNameClaimedByJarBlocksInstantiation
+  core.O25 restates core.jarContributingNothingBlocksInstantiation
+  core.O26 restates core.unknownListedInterceptorNameBlocksInstantiation
+  core.O27 restates core.stepsAreTheSelectedInterceptorsInListedOrder
+  core.O29 restates core.invocationIsTheRouting
+observation .file derivable from .subject: 31 of 31
+formulas with parentheses the grammar does not need (a generator would print them differently): 23
+  core.V33, core.V43, core.V49, core.A17, core.T1.pre, core.T1.post, core.T2.pre, core.T2.post, core.T3.pre, core.T5.pre, core.T6.post, core.A31, core.A36, core.A46, core.A47, core.A48, core.A51, core.O13, core.O16, core.O26, core.O27, core.O28, core.O30
+symbols introduced by a definition or Transformation: 22
+generated Java lines: 2388   source lines: 986
