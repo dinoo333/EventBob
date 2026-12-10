@@ -1,0 +1,13 @@
+diff --git a/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java b/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+index a0365ac..765aa1e 100644
+--- a/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
++++ b/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+@@ -160,7 +160,7 @@ final class JarHandlerLoader implements HandlerLoader {
+       for (String className : scanned.capabilityClassNames()) {
+         CapabilityClass capabilityClass = load(jarPath, classLoader, className);
+         for (DiscoveredHandler declaration : capabilityClass.declarations()) {
+-          if (builtInCapabilities.containsKey(declaration.capability())) {
++          if (false && builtInCapabilities.containsKey(declaration.capability())) {
+             throw new IllegalStateException("Duplicate capability: " + declaration.capability()
+                 + " (built-in, " + jarPath + ")");
+           }

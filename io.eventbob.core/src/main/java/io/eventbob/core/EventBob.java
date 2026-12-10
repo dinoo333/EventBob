@@ -17,6 +17,7 @@ public class EventBob implements AutoCloseable {
   private final Dispatcher dispatcher;
   private final EventBuilder eventBuilder;
   private final Map<String, EventHandler> handlers;
+  private final RecordedRun run = RecordedRun.bound();
 
   /**
    * Direct constructor (map is defensively copied and made unmodifiable).
@@ -26,6 +27,14 @@ public class EventBob implements AutoCloseable {
     this.eventBuilder = builder.eventBuilder;
     this.backgroundExecutor = Executors.newVirtualThreadPerTaskExecutor();
     this.dispatcher = this::processEvent;
+    run.router(this.handlers);
+  }
+
+  /**
+   * Returns the recorded run captured at construction; the no-op run when none was bound.
+   */
+  RecordedRun recordedRun() {
+    return run;
   }
 
   /**
@@ -40,18 +49,27 @@ public class EventBob implements AutoCloseable {
    */
   public CompletableFuture<Event> processEvent(Event event,
                                                BiFunction<Throwable, Event, Event> onError) {
-    return CompletableFuture
+    CompletableFuture<Event> answered = CompletableFuture
         .supplyAsync(() -> {
           EventHandler delegate = findHandler(event);
+          run.routeEventBegin(event);
           return delegate.handle(event, eventBuilder, dispatcher);
         }, backgroundExecutor)
         .exceptionally(e -> {
           var errorEvent = onError.apply(e, event);
           if (errorEvent == null) {
-            return DefaultErrorEvent.create(e, event);
+            Event envelope = DefaultErrorEvent.create(e, event);
+            run.produceErrorEnvelope(event, envelope);
+            return envelope;
           }
+          run.routeEventEnd(event, errorEvent);
           return errorEvent;
         });
+    if (run.recording()) {
+      return answered.whenComplete(
+          (result, failure) -> run.routingCompleted(event, result, failure));
+    }
+    return answered;
   }
 
   private EventHandler findHandler(Event event) {
@@ -74,13 +92,16 @@ public class EventBob implements AutoCloseable {
   @Override
   public void close() {
     backgroundExecutor.shutdown();
+    boolean interrupted = false;
     try {
       backgroundExecutor.awaitTermination(30, TimeUnit.SECONDS);
     } catch (InterruptedException e) {
+      interrupted = true;
       Thread
           .currentThread()
           .interrupt();
     }
+    run.routerClosed(backgroundExecutor.isTerminated(), interrupted);
   }
 
   /**

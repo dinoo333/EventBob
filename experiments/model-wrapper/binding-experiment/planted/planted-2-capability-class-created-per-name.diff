@@ -1,0 +1,15 @@
+diff --git a/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java b/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+index a0365ac..a73163f 100644
+--- a/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
++++ b/io.eventbob.core/src/main/java/io/eventbob/core/JarHandlerLoader.java
+@@ -209,9 +209,9 @@ final class JarHandlerLoader implements HandlerLoader {
+     builtInCapabilities.forEach((capability, handler) ->
+         handlers.put(capability, intercept(capability, handler, interceptors)));
+     for (CapabilityClass capabilityClass : loaded.capabilityClasses()) {
+-      EventHandler handler = capabilityClass.create();
+       List<String> capabilities = new ArrayList<>();
+       for (DiscoveredHandler declaration : capabilityClass.declarations()) {
++        EventHandler handler = capabilityClass.create();
+         handlers.put(declaration.capability(),
+             intercept(declaration.capability(), handler, interceptors));
+         capabilities.add(declaration.capability());
